@@ -462,16 +462,33 @@ impl Camera {
     }
 
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
+        self.view_proj_reaching(aspect, None)
+    }
+
+    /// [`Camera::view_proj`] with the far clip past every point of `bounds` (the scene's), so
+    /// zooming in close to a large model never clips the rest of it away. The near clip, which
+    /// sets the depth precision, still follows the distance.
+    pub fn view_proj_reaching(&self, aspect: f32, bounds: Option<(Vec3, Vec3)>) -> Mat4 {
         let aspect = aspect.max(1e-3);
+        // How far from the eye the scene's farthest corner is.
+        let reach = bounds.map_or(0.0, |(lo, hi)| {
+            let eye = self.eye();
+            let far_corner = Vec3::new(
+                if (eye.x - lo.x).abs() > (eye.x - hi.x).abs() { lo.x } else { hi.x },
+                if (eye.y - lo.y).abs() > (eye.y - hi.y).abs() { lo.y } else { hi.y },
+                if (eye.z - lo.z).abs() > (eye.z - hi.z).abs() { lo.z } else { hi.z },
+            );
+            (far_corner - eye).length() * 1.01 + 1.0
+        });
         // wgpu clip space: depth 0..1, Y up (glam's DirectX convention).
         let proj = if self.perspective {
             let near = (self.distance * 0.01).max(0.01);
-            let far = self.distance * 100.0;
+            let far = (self.distance * 100.0).max(reach);
             glam::camera::rh::proj::directx::perspective(self.fov, aspect, near, far)
         } else {
             // Parallel: the eye moves back so nothing between it and the target is clipped.
             let h = self.half_height();
-            let depth = self.distance * 100.0;
+            let depth = (self.distance * 100.0).max(reach);
             glam::camera::rh::proj::directx::orthographic(
                 -h * aspect,
                 h * aspect,
@@ -863,6 +880,34 @@ mod tests {
         assert_eq!(hit(&all, &ghosted), Some(2));
         assert_eq!(iso.opacity(Some(ElementId(11))), Some(1.0));
         assert_eq!(iso.opacity(None), None);
+    }
+
+    #[test]
+    fn zooming_in_close_keeps_a_large_model_inside_the_far_clip() {
+        // A 300 m model, zoomed in to the closest distance at one end of it.
+        let bounds = (Vec3::new(-150.0, -150.0, 0.0), Vec3::new(150.0, 150.0, 40.0));
+        for perspective in [true, false] {
+            let mut cam = Camera { perspective, target: Vec3::new(-140.0, -140.0, 1.0), ..Camera::default() };
+            while cam.distance > 0.1 + 1e-4 {
+                cam.zoom(1.0);
+            }
+            let m = cam.view_proj_reaching(4.0 / 3.0, Some(bounds));
+            let ahead = cam.target - cam.direction() * 1.0;
+            for corner in [bounds.0, bounds.1, Vec3::new(150.0, 150.0, 0.0), ahead] {
+                let c = m * corner.extend(1.0);
+                let depth = c.z / c.w;
+                // In front of the eye: inside the depth range (corners behind it are not drawn).
+                if c.w > 0.0 || !perspective {
+                    assert!((0.0..=1.0).contains(&depth), "{perspective}: {corner} at depth {depth}");
+                }
+            }
+            // Without the bounds the far clip follows the distance (10 m here).
+            let beyond = cam.target - cam.direction() * 100.0;
+            let c = cam.view_proj(4.0 / 3.0) * beyond.extend(1.0);
+            assert!(c.z / c.w > 1.0, "{perspective}");
+            let c = cam.view_proj_reaching(4.0 / 3.0, Some((beyond, beyond))) * beyond.extend(1.0);
+            assert!((0.0..=1.0).contains(&(c.z / c.w)), "{perspective}");
+        }
     }
 
     #[test]

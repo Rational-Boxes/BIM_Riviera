@@ -237,6 +237,8 @@ pub struct WgpuViewport {
     hidden: bool,
     adapter: String,
     scene: RenderScene,
+    /// The scene's bounds, for the far clip.
+    reach: Option<(glam::Vec3, glam::Vec3)>,
     /// Per scene mesh: whether it is a closed solid, and whether its winding is inward.
     solids: Vec<Option<bool>>,
     highlight: std::collections::HashSet<riviera_core::ElementId>,
@@ -536,6 +538,7 @@ impl WgpuViewport {
             hidden: false,
             adapter: format!("{} ({:?})", info.name, info.backend),
             scene: RenderScene::default(),
+            reach: None,
             solids: Vec::new(),
             highlight: Default::default(),
             visibility: Default::default(),
@@ -831,6 +834,9 @@ impl RenderBackend for WgpuViewport {
 
     fn set_scene(&mut self, scene: &RenderScene) {
         self.scene = scene.clone();
+        // Everything drawn, virtual volumes too: the far clip reaches past all of it.
+        let mut points = self.scene.meshes.iter().flat_map(|m| m.positions.iter()).map(|p| glam::Vec3::from(*p));
+        self.reach = points.next().map(|first| points.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))));
         self.solids = self.scene.meshes.iter().map(solid).collect();
         self.upload();
     }
@@ -1053,7 +1059,7 @@ impl WgpuViewport {
             return Ok(());
         }
         let aspect = self.size.0 as f32 / self.size.1 as f32;
-        let view_proj = camera.view_proj(aspect).to_cols_array_2d();
+        let view_proj = camera.view_proj_reaching(aspect, self.reach).to_cols_array_2d();
         let clip = match &self.plan {
             Some(p) => [p.top + 1e-4, p.bottom, PLAN_LIGHTEN, 0.0],
             None => NO_CLIP,
