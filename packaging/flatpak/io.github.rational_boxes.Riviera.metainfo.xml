@@ -78,6 +78,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.0~pre.21" date="2026-12-02" type="development">
+      <description>
+        <p>Twenty-first pre-release (tag 0.1.0-pre.21), for testing. New 3D navigation: a left press sets the rotation point, marked with a small sphere on the model (or the camera itself over empty space), and dragging orbits about it; in perspective views the mouse wheel moves the camera forward toward the cursor in steps that slow near the rotation point's plane (never below 5 cm) and pass through it, and panning keeps pace with it; isometric views and plans still zoom about the cursor. The section box, slice planes and grips keep a fixed line width at any distance.</p>
+      </description>
+    </release>
     <release version="0.1.0~pre.20" date="2026-12-01" type="development">
       <description>
         <p>Twentieth pre-release (tag 0.1.0-pre.20), for testing. Fixes: zooming in close to a large model no longer clips the view away (the far clip now reaches the whole model); Move and Copy in 3D views show the selection translucent with a 3D arrow per axis, drag a solid copy along an arrow and take exact distances in a box beside it; and new: Rotate in 3D views turns the selection with a ring per axis, exact angles and a 45/90 degree snap, tilting placed components and masses, with Esc cancelling a drag.</p>
