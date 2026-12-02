@@ -424,6 +424,14 @@ impl Default for Camera {
 /// The largest pitch: straight down onto the model (or straight up).
 pub const MAX_PITCH: f32 = std::f32::consts::FRAC_PI_2;
 
+/// The share of the distance to the pivot plane that one wheel notch moves a perspective camera
+/// (UI-NAV-001; the previous zoom's 0.85 per notch).
+pub const NAV_STEP: f32 = 0.15;
+
+/// The least distance navigation takes the pivot plane to be, metres (UI-NAV-001, E-142): one
+/// wheel notch never moves less than `NAV_STEP` of it (0.05 m), and pan never slower than at it.
+pub const NAV_MIN_DEPTH: f32 = 1.0 / 3.0;
+
 impl Camera {
     /// Unit vector from the target to the eye.
     pub fn direction(&self) -> Vec3 {
@@ -574,6 +582,60 @@ impl Camera {
         self.target += (-self.right() * dx + self.up() * dy) * scale;
     }
 
+    /// The view direction: from the eye toward the target.
+    pub fn forward(&self) -> Vec3 {
+        -self.direction()
+    }
+
+    /// How far in front of the eye `p` lies along the view direction (negative behind it).
+    pub fn depth_of(&self, p: Vec3) -> f32 {
+        (p - self.eye()).dot(self.forward())
+    }
+
+    /// Metres per pixel, in a view `height` pixels tall, on the plane `depth` in front of the eye
+    /// (perspective), or anywhere (parallel).
+    pub fn metres_per_pixel(&self, depth: f32, height: f32) -> f32 {
+        let half = if self.perspective {
+            depth.abs().max(1e-3) * (self.fov * 0.5).tan()
+        } else {
+            self.half_height()
+        };
+        2.0 * half / height.max(1.0)
+    }
+
+    /// Moves the eye `steps` wheel notches (positive forward) along the unit `ray`, keeping the
+    /// view direction (UI-NAV-001). `depth` is how far in front of the eye the pivot plane is:
+    /// each notch moves [`NAV_STEP`] of the distance to it, at least [`NAV_MIN_DEPTH`] of it, so
+    /// the steps shrink toward the plane, pass through it and grow again beyond it. The target
+    /// is left on the pivot plane (at least `NAV_MIN_DEPTH` ahead), which keeps the near clip in
+    /// proportion.
+    pub fn dolly(&mut self, steps: f32, ray: Vec3, depth: f32) {
+        let ray = ray.normalize_or_zero();
+        if ray == Vec3::ZERO || !steps.is_finite() {
+            return;
+        }
+        let f = self.forward();
+        let (mut eye, mut depth) = (self.eye(), depth);
+        let mut left = steps.abs();
+        while left > 1e-6 {
+            let part = left.min(1.0);
+            let step = NAV_STEP * depth.abs().max(NAV_MIN_DEPTH) * part * steps.signum();
+            eye += ray * step;
+            depth -= step * ray.dot(f);
+            left -= part;
+        }
+        self.distance = depth.abs().max(NAV_MIN_DEPTH);
+        self.target = eye + f * self.distance;
+    }
+
+    /// Pans a perspective view by a mouse drag in pixels so that a point on the plane `depth` in
+    /// front of the eye (at least [`NAV_MIN_DEPTH`]) follows the cursor; parallel views pan as
+    /// [`Camera::pan`].
+    pub fn pan_at(&mut self, dx: f32, dy: f32, height: f32, depth: f32) {
+        let scale = self.metres_per_pixel(depth.abs().max(NAV_MIN_DEPTH), height);
+        self.target += (-self.right() * dx + self.up() * dy) * scale;
+    }
+
     /// Zooms by wheel steps (positive is closer).
     pub fn zoom(&mut self, steps: f32) {
         self.distance = (self.distance * 0.85f32.powf(steps)).max(0.1);
@@ -709,6 +771,9 @@ pub trait RenderBackend {
     /// Transient geometry drawn over the scene, such as the preview of a wall being drawn.
     /// Cheap to replace on every mouse move; the scene is not uploaded again.
     fn set_overlay(&mut self, meshes: &[SceneMesh]);
+    /// Markers drawn over the model, never hidden by it, such as the orbit pivot's sphere
+    /// (UI-NAV-001). Cheap to replace on every frame.
+    fn set_marker(&mut self, _meshes: &[SceneMesh]) {}
     /// Transient lines drawn over the scene (tool previews in plans), unlit.
     fn set_overlay_lines(&mut self, lines: &[plan::Lines]);
     /// Lines that belong to the view rather than to a tool (the section box and slice planes
@@ -880,6 +945,59 @@ mod tests {
         assert_eq!(hit(&all, &ghosted), Some(2));
         assert_eq!(iso.opacity(Some(ElementId(11))), Some(1.0));
         assert_eq!(iso.opacity(None), None);
+    }
+
+    #[test]
+    fn wheel_moves_the_eye_along_the_ray_and_through_the_pivot_plane() {
+        let mut cam = Camera::default();
+        let (dir, f) = (cam.direction(), cam.forward());
+        let pivot = cam.target;
+        let ray = (f + cam.right() * 0.2).normalize();
+        let mut depth = cam.depth_of(pivot);
+        let mut last = f32::INFINITY;
+        let mut crossed = false;
+        let mut steps = Vec::new();
+        for _ in 0..80 {
+            let before = cam.eye();
+            cam.dolly(1.0, ray, depth);
+            let moved = cam.eye() - before;
+            // Along the ray, the view direction kept.
+            assert!(moved.normalize().dot(ray) > 0.9999);
+            assert!((cam.direction() - dir).length() < 1e-5);
+            let step = moved.length();
+            steps.push(step);
+            let new_depth = cam.depth_of(pivot);
+            if depth > 0.0 && new_depth <= 0.0 {
+                crossed = true;
+            }
+            // Never below the floor; shrinking before the plane.
+            assert!(step >= NAV_STEP * NAV_MIN_DEPTH - 1e-4, "{step}");
+            if !crossed && depth > 1.0 {
+                assert!(step < last);
+            }
+            last = step;
+            depth = new_depth;
+        }
+        assert!(crossed, "the eye passes the pivot plane");
+        // Beyond it the steps grow again.
+        assert!(steps[79] > steps[60] * 1.5, "{} {}", steps[60], steps[79]);
+        // Back the other way: a notch back undoes a notch forward far from the plane.
+        let mut c = Camera::default();
+        let eye = c.eye();
+        c.dolly(1.0, f, 20.0);
+        c.dolly(-1.0, f, c.depth_of(eye + f * 20.0));
+        assert!((c.eye() - eye).length() < 0.6);
+    }
+
+    #[test]
+    fn pan_keeps_a_point_on_the_pivot_plane_under_the_cursor() {
+        let mut cam = Camera { target: Vec3::new(5.0, 2.0, 1.0), distance: 30.0, ..Camera::default() };
+        let p = cam.target + cam.forward() * 8.0 + cam.right() * 2.0;
+        let (x0, y0) = cam.project(p, 800.0, 600.0).unwrap();
+        let depth = cam.depth_of(p);
+        cam.pan_at(40.0, -25.0, 600.0, depth);
+        let (x1, y1) = cam.project(p, 800.0, 600.0).unwrap();
+        assert!((x1 - x0 - 40.0).abs() < 0.5 && (y1 - y0 + 25.0).abs() < 0.5, "{x1} {y1}");
     }
 
     #[test]

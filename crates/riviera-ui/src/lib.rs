@@ -181,10 +181,11 @@ const CLICK_SLOP: i32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Drag {
-    /// Orbit about a pivot (the selection's centre, the point under the cursor, or the view's
-    /// target).
+    /// Orbit about a pivot (the point the press met, the eye, or the view's target).
     Orbit(glam::Vec3),
-    Pan,
+    /// Pan; perspective views keep the point on the plane this far in front of the eye under
+    /// the cursor (UI-NAV-001).
+    Pan(f32),
     /// Turning the Orientation Cube (or, on its ring, turning about the vertical only).
     Cube {
         ring: bool,
@@ -646,6 +647,7 @@ impl Gui {
         self.update_legend_graphics(index);
         self.update_inspection(index);
         self.update_gizmo(index, scale);
+        self.update_pivot_marker(index);
         self.update_hud(index, scale);
         let view = &mut self.views[index];
         if let Some(v) = &mut view.viewport
@@ -3316,7 +3318,7 @@ fn attach_view_handlers(gui: &Rc<RefCell<Gui>>, id: u32, panel: Panel, frame: Fr
                     };
                     let kind = match (button, cube) {
                         _ if editing.is_some() => editing.expect("checked"),
-                        _ if plan => Drag::Pan,
+                        _ if plan => Drag::Pan(0.0),
                         (0, Some(hit)) => {
                             if let Some(v) = g.active_view_mut() {
                                 v.nav.cube_press = Some(hit);
@@ -3326,9 +3328,14 @@ fn attach_view_handlers(gui: &Rc<RefCell<Gui>>, id: u32, panel: Panel, frame: Fr
                             }
                         }
                         (0, None) if walking => Drag::Look,
-                        (0, None) => Drag::Orbit(g.pivot(x, y)),
-                        (1, _) if shift && !walking => Drag::Orbit(g.pivot(x, y)),
-                        _ => Drag::Pan,
+                        (0, None) => {
+                            // The pivot sphere moves at once (UI-NAV-001).
+                            let pivot = g.press_pivot(x, y);
+                            p.refresh(false, None);
+                            Drag::Orbit(pivot)
+                        }
+                        (1, _) if shift && !walking => Drag::Orbit(g.current_pivot()),
+                        _ => Drag::Pan(g.pivot_depth(x, y)),
                     };
                     if !matches!(kind, Drag::Cube { .. }) {
                         g.remember();
@@ -3556,9 +3563,13 @@ fn attach_view_handlers(gui: &Rc<RefCell<Gui>>, id: u32, panel: Panel, frame: Fr
                     Drag::Cube { ring: false } => v.camera.orbit(dx, dy),
                     Drag::Cube { ring: true } => v.camera.orbit(dx, 0.0),
                     Drag::Look => v.camera.look(dx, dy),
-                    Drag::Pan => {
+                    Drag::Pan(depth) => {
                         let h = p.get_client_size().height as f32;
-                        v.camera.pan(dx, dy, h);
+                        if v.camera.perspective && !v.is_2d() {
+                            v.camera.pan_at(dx, dy, h, depth);
+                        } else {
+                            v.camera.pan(dx, dy, h);
+                        }
                     }
                     Drag::MoveInsert { .. }
                     | Drag::Grip { .. }
@@ -3605,7 +3616,17 @@ fn attach_view_handlers(gui: &Rc<RefCell<Gui>>, id: u32, panel: Panel, frame: Fr
                 }
                 g.remember_wheel();
                 let size = p.get_client_size();
+                // Perspective 3D: forward along the cursor ray, paced by the pivot plane
+                // (UI-NAV-001); parallel and 2D views change scale about the cursor.
+                let depth = at.map(|(x, y)| g.pivot_depth(x, y));
                 let Some(v) = g.active_view_mut() else { return };
+                if v.camera.perspective && !v.is_2d() {
+                    let (x, y) = at.map_or((size.width as f32 * 0.5, size.height as f32 * 0.5), |(x, y)| (x as f32, y as f32));
+                    let (_, ray) = v.camera.ray(x, y, size.width as f32, size.height as f32);
+                    let depth = depth.unwrap_or_else(|| v.camera.depth_of(v.camera.target));
+                    v.camera.dolly(steps, ray, depth);
+                    return;
+                }
                 match at {
                     Some((x, y)) => v.camera.zoom_at(
                         steps,

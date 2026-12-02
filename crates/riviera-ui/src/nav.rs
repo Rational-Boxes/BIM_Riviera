@@ -3,7 +3,8 @@
 
 //! View navigation (spec Ch 1 §1.19): the Orientation Cube, standard and isometric views with
 //! animated transitions, Home, perspective and parallel projection, Previous/Next pan/zoom, orbit
-//! about the selection, and walk mode.
+//! about the pivot (the point a left press met, marked with a sphere), wheel motion along the
+//! cursor ray paced by the pivot plane, and walk mode.
 //!
 //! Navigation changes only the view's camera: it adds no undo entries and does not mark the model
 //! modified (UI-NAV-001).
@@ -27,9 +28,31 @@ pub const EYE_HEIGHT: f32 = 1.75;
 /// Walking speed in metres per second; Shift runs at three times this.
 const WALK_SPEED: f32 = 1.4;
 
+/// What a 3D view orbits about, and where the wheel and pan take their pace from (UI-NAV-001).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Pivot {
+    /// The view's target, until the first press (unmarked).
+    #[default]
+    Target,
+    /// The last press met nothing: orbit turns about the eye.
+    Camera,
+    /// The point of the model the last press met, marked with a sphere.
+    At(Vec3),
+    /// The view's target where the wheel or a pan first used it, held still so that the camera
+    /// can pass it (unmarked; a camera jump returns it to `Target`).
+    Held(Vec3),
+}
+
+/// The pivot sphere's diameter on screen, pixels.
+const PIVOT_PX: f32 = 8.0;
+/// The pivot sphere's colour (linear RGBA).
+const PIVOT_COLOR: [f32; 4] = [0.95, 0.42, 0.05, 1.0];
+
 /// Navigation state of one view.
 #[derive(Default)]
 pub struct Nav {
+    /// The orbit pivot (UI-NAV-001).
+    pub pivot: Pivot,
     pub cube: ViewCube,
     /// What of the cube is under the cursor.
     pub hover: Option<CubeHit>,
@@ -110,6 +133,9 @@ impl Gui {
         let Some(v) = self.active_view_mut() else {
             return;
         };
+        if matches!(v.nav.pivot, Pivot::Held(_)) {
+            v.nav.pivot = Pivot::Target;
+        }
         v.nav.anim = Some((v.camera, to, Instant::now()));
         self.start_timer();
     }
@@ -287,15 +313,60 @@ impl Gui {
         })
     }
 
-    /// The orbit centre for a drag from pixel (`x`, `y`) (UI-NAV-001): the selection's centre,
-    /// else the point of the model under the cursor (what the view shows: clipping, hidden
-    /// elements and translucency as for picking), else the view's target.
-    pub(crate) fn pivot(&mut self, x: i32, y: i32) -> Vec3 {
-        if let Some((lo, hi)) = self.selection_bounds() {
-            return (lo + hi) * 0.5;
+    /// A left press at pixel (`x`, `y`) sets the pivot (UI-NAV-001): the point of the model
+    /// under the cursor (what the view shows: clipping, hidden elements and translucency as for
+    /// picking), else the camera. Returns the point to orbit about.
+    pub(crate) fn press_pivot(&mut self, x: i32, y: i32) -> Vec3 {
+        let hit = self.point_under(x, y);
+        let Some(v) = self.active_view_mut() else { return Vec3::ZERO };
+        v.nav.pivot = hit.map_or(Pivot::Camera, Pivot::At);
+        hit.unwrap_or_else(|| v.camera.eye())
+    }
+
+    /// The point the active view orbits about now (Shift + middle drag keeps the pivot).
+    pub(crate) fn current_pivot(&self) -> Vec3 {
+        let Some(v) = self.active_view() else { return Vec3::ZERO };
+        match v.nav.pivot {
+            Pivot::At(p) | Pivot::Held(p) => p,
+            Pivot::Camera => v.camera.eye(),
+            Pivot::Target => v.camera.target,
         }
-        self.point_under(x, y)
-            .unwrap_or_else(|| self.camera().target)
+    }
+
+    /// How far in front of the eye the active view's pivot plane is, for the wheel's and pan's
+    /// pace at pixel (`x`, `y`) (UI-NAV-001). With the pivot at the camera: the distance to the
+    /// model under the cursor, else the model's size.
+    pub(crate) fn pivot_depth(&mut self, x: i32, y: i32) -> f32 {
+        if let Some(v) = self.active_view_mut()
+            && v.nav.pivot == Pivot::Target
+        {
+            v.nav.pivot = Pivot::Held(v.camera.target);
+        }
+        let Some(v) = self.active_view() else { return 1.0 };
+        match v.nav.pivot {
+            Pivot::At(p) | Pivot::Held(p) => v.camera.depth_of(p),
+            Pivot::Target => v.camera.depth_of(v.camera.target),
+            Pivot::Camera => match self.point_under(x, y) {
+                Some(p) => v.camera.depth_of(p),
+                None => self.scene().bounds().map_or(10.0, |(lo, hi)| (hi - lo).length()),
+            },
+        }
+    }
+
+    /// Hands view `index` its pivot sphere, sized for the current camera.
+    pub(crate) fn update_pivot_marker(&mut self, index: usize) {
+        let v = &mut self.views[index];
+        let height = v.panel.get_client_size().height as f32;
+        let marker = match v.nav.pivot {
+            Pivot::At(p) if v.nav.walk.is_none() && !v.is_2d() && v.camera.depth_of(p) > 1e-3 => {
+                let r = 0.5 * PIVOT_PX * v.camera.metres_per_pixel(v.camera.depth_of(p), height);
+                vec![sphere(p, r, PIVOT_COLOR)]
+            }
+            _ => Vec::new(),
+        };
+        if let Some(viewport) = &mut v.viewport {
+            viewport.set_marker(&marker);
+        }
     }
 
     /// Where the ray through pixel (`x`, `y`) of the active 3D view first meets the model.
@@ -603,5 +674,42 @@ impl Gui {
         );
         g.rect = g.rect.map(|c| c * scale as f32);
         viewport.set_gizmo(Some(g));
+    }
+}
+
+/// A sphere of radius `r` about `c`, as a mesh.
+fn sphere(c: Vec3, r: f32, color: [f32; 4]) -> riviera_render::SceneMesh {
+    const RINGS: u32 = 8;
+    const SEGMENTS: u32 = 12;
+    let mut positions = Vec::new();
+    for i in 0..=RINGS {
+        let polar = std::f32::consts::PI * i as f32 / RINGS as f32;
+        for j in 0..SEGMENTS {
+            let az = std::f32::consts::TAU * j as f32 / SEGMENTS as f32;
+            let n = Vec3::new(polar.sin() * az.cos(), polar.sin() * az.sin(), polar.cos());
+            positions.push((c + n * r).to_array());
+        }
+    }
+    let mut indices = Vec::new();
+    for i in 0..RINGS {
+        for j in 0..SEGMENTS {
+            let (a, b) = (i * SEGMENTS + j, i * SEGMENTS + (j + 1) % SEGMENTS);
+            let (c2, d) = (a + SEGMENTS, b + SEGMENTS);
+            indices.extend([a, c2, b, b, c2, d]);
+        }
+    }
+    riviera_render::SceneMesh { element: None, class: "Pivot".into(), positions, indices, color }
+}
+
+#[cfg(test)]
+mod pivot_tests {
+    use super::*;
+
+    #[test]
+    fn the_pivot_sphere_is_closed_and_round() {
+        let m = sphere(Vec3::new(1.0, 2.0, 3.0), 0.5, PIVOT_COLOR);
+        assert!(m.positions.iter().all(|p| ((Vec3::from(*p) - Vec3::new(1.0, 2.0, 3.0)).length() - 0.5).abs() < 1e-5));
+        assert!(m.indices.iter().all(|i| (*i as usize) < m.positions.len()));
+        assert_eq!(m.indices.len() % 3, 0);
     }
 }

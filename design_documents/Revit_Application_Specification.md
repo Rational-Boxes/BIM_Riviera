@@ -2021,8 +2021,13 @@ The following context panels are part of the default layout. Owners are authorit
 **ID:** UI-NAV-001 · **Priority:** P0 · **Ref:** research/01 §16.1
 
 **Behaviour & rules.**
-- **Middle-drag** pans; **wheel** zooms about the cursor; **double-click middle** zooms to fit.
-- **Shift + middle-drag** (3D) orbits about the pivot: the selection's centre if something is selected, else the point of the model under the cursor where the drag starts (the first visible surface the ray meets), else the model's visible extents centre, else a user-defined centre set with **Define Centre of Rotation** (R3, right-click in 3D).
+- **Middle-drag** pans; **double-click middle** zooms to fit.
+- **Pivot (rotation point, owner request 2026-12-02).** Every left press in a 3D view that is not taken by a tool, grip or the Orientation Cube sets the pivot, whether it then becomes a click (select) or a drag (orbit): the point where the ray through the cursor first meets the visible model (clipping, hidden and translucent elements as for picking), or, when it meets nothing, the camera itself. The selection no longer moves the pivot. A pivot on the model is shown by a small sphere of constant on-screen size (about 8 px across) until the next press moves it; a pivot at the camera shows nothing. Until the first press the pivot is the view's target (the model's centre after Zoom to Fit), unmarked. A user-defined centre can also be set with **Define Centre of Rotation** (R3, right-click in 3D) or `view.set_pivot`.
+- **Left-drag** and **Shift + middle-drag** (3D) orbit about the pivot; with the pivot at the camera they turn the view about the eye.
+- **Wheel, perspective 3D: forward motion, not zoom.** Each wheel notch moves the camera along the ray through the cursor, keeping its view direction (forward away from you, back toward you). The step is 15 % of the distance from the eye to the **pivot plane** (the plane through the pivot square to the view direction), but never less than 0.05 m (E-142), so steps shrink as the camera nears the plane without stalling there; the camera passes through it, and beyond it the steps grow again with the distance past it. With the pivot at the camera the step is 15 % of the distance to the model along the cursor ray, or of the model's size when the ray meets nothing.
+- **Pan, perspective 3D,** moves the view so that a point on the pivot plane stays under the cursor, the plane taken as at least 1/3 m away (the wheel's floor, E-142); with the pivot at the camera, the plane through the point under the cursor where the drag starts (or the model's size when it is over nothing).
+- **Wheel, parallel 3D views and 2D views** (plans, sections, elevations, sheets) changes the scale about the cursor, keeping the model point under it fixed: moving forward changes nothing in a parallel projection.
+- **Guide lines keep their width.** In 3D views the view's own lines (section box, slice planes, grips, tool previews) are drawn at a fixed width in pixels whatever the camera's distance; only plans, sections, elevations and sheets draw lines at their paper widths at the drawing scale.
 - **Ctrl + Shift + middle-drag** (3D, Riviera addition) looks around from the eye point in perspective views.
 - **F8** starts orbit with the left button until Esc (for users without a middle button). A preference offers **left-button navigation profile** for trackpads: Alt+drag orbit, Alt+Ctrl+drag pan (P1).
 - Trackpads: two-finger scroll pans, pinch zooms, Shift+two-finger scroll orbits in 3D (P1).
@@ -2034,8 +2039,10 @@ The following context panels are part of the default layout. Owners are authorit
 **Commands.** `view.zoom(view_id?, mode: in_region|out|fit|all_fit|sheet_size|previous|next, rect?)`, `view.pan(view_id?, dx, dy)`, `view.orbit(view_id?, yaw_deg, pitch_deg, pivot?)`, `view.set_camera(view_id, eye, target, up, projection?: orthographic|perspective, fov?) -> ()`, `view.get_camera(view_id) -> Camera`, `view.set_pivot(view_id, point)`, `view.zoom_to_elements(view_id?, element_ids)`.
 
 **Acceptance criteria.**
-- [ ] Wheel zoom keeps the model point under the cursor fixed to within one pixel.
-- [ ] Shift+middle-drag with a door selected orbits about the door.
+- [ ] In plans and parallel 3D views, wheel zoom keeps the model point under the cursor fixed to within one pixel.
+- [ ] In a perspective 3D view, wheel steps move the eye along the cursor ray without turning the view; the step shrinks toward the pivot plane to no less than 0.05 m, passes through it and grows again beyond it.
+- [ ] A left press on a door puts the pivot sphere on the door's face and a following drag orbits about that point; a press on the sky puts the pivot at the camera and a drag turns the view about the eye.
+- [ ] The section box's lines keep the same pixel width from Zoom to Fit down to 0.1 m from a wall.
 - [ ] `view.zoom_to_elements` from MCP frames the given elements in the active view.
 
 ### 1.19.2 Orientation Cube

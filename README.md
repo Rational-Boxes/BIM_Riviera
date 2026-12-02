@@ -1915,10 +1915,13 @@ simulation sessions, and the first engine runners (see [Not built yet](#not-buil
   types. With a tool running and nothing selected it shows the tool's type. With nothing
   selected it shows the active view (name, view range, projection, section box).
 - **Navigation**: an Orientation Cube in each 3D view (26 click regions, compass, Home, and a
-  perspective/isometric toggle), standard views with animated transitions, wheel zoom about the
-  cursor, Previous/Next pan/zoom, and walk mode (WASD or arrow keys, drag to look). Dragging
-  orbits about the selection's centre, or about the point of the model under the cursor; the
-  middle or right button pans, and Shift + middle drag orbits.
+  perspective/isometric toggle), standard views with animated transitions, Previous/Next
+  pan/zoom, and walk mode (WASD or arrow keys, drag to look). A left press sets the rotation
+  point (a small sphere on the model, or the camera when it meets nothing) and dragging orbits
+  about it; in perspective the wheel moves the camera forward along the cursor's ray, in steps
+  paced by the distance to that point's plane (at least 5 cm, passing through it), while
+  isometric views and plans zoom about the cursor. The middle or right button pans, and Shift +
+  middle drag orbits. 3D guide lines (section box, slices, grips) keep their pixel width.
 - **Platform**: Linux (X11, and Wayland through a native subsurface) and Windows 10/11 (also
   under Wine, where Help falls back to wxWidgets' HTML window and the view draws with OpenGL);
   wxWidgets and `wgpu` keep macOS within reach.

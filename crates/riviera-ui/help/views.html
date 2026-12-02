@@ -83,12 +83,19 @@ projection.</p>
 
 <h2 id="navigate">Navigating</h2>
 <table>
-  <tr><td>Orbit (3D)</td><td>Left drag on empty space or the model. The view turns about the
-    selection's centre, or about the point of the model under the cursor. <kbd>Shift</kbd> +
-    middle drag also orbits.</td></tr>
-  <tr><td>Pan</td><td>Middle or right drag. In plans, a left drag on nothing draws a selection
-    box instead.</td></tr>
-  <tr><td>Zoom</td><td>The mouse wheel, about the cursor.</td></tr>
+  <tr><td>Rotation point (3D)</td><td>Every left press sets it: the point of the model under
+    the cursor, shown by a small orange sphere, or, on empty space, the camera itself (no
+    sphere). It stays until the next press.</td></tr>
+  <tr><td>Orbit (3D)</td><td>Left drag. The view turns about the rotation point, or about the
+    camera (looking around) when the press met nothing. <kbd>Shift</kbd> + middle drag also
+    orbits, about the same point.</td></tr>
+  <tr><td>Pan</td><td>Middle or right drag. In perspective views the pan keeps pace with the
+    rotation point's distance. In plans, a left drag on nothing draws a selection box
+    instead.</td></tr>
+  <tr><td>Mouse wheel</td><td>In perspective 3D views the camera moves forward (or back) toward
+    the cursor without turning. Steps get smaller as it nears the plane through the rotation
+    point, never below 5 cm, and it passes through and speeds up again beyond it. In isometric
+    3D views and in plans, sections and sheets the wheel zooms about the cursor.</td></tr>
   <tr><td>Zoom to Fit <kbd>ZF</kbd></td><td>Shows the whole model, or the selection.</td></tr>
   <tr><td>Previous / Next Pan/Zoom <kbd>ZP</kbd> <kbd>ZN</kbd></td><td>Steps back and forward
     through the views you had.</td></tr>

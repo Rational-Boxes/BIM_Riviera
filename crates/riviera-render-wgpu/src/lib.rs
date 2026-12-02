@@ -171,6 +171,9 @@ fn fs(i: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 "#;
 
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+/// Pixels per paper millimetre of lines in 3D views (96 dpi): a 0.35 mm line is about 1.3 px.
+const LINE_PX_PER_MM: f32 = 96.0 / 25.4;
 /// Multisampling (anti-aliasing); 4 is supported for every renderable format in WebGPU.
 const SAMPLES: u32 = 4;
 /// Background of plan views: paper white.
@@ -213,6 +216,8 @@ pub struct WgpuViewport {
     opaque: Option<(wgpu::Buffer, u32)>,
     transparent: Option<(wgpu::Buffer, u32)>,
     overlay: Option<(wgpu::Buffer, u32)>,
+    /// Markers over the model (the orbit pivot's sphere).
+    marker: Option<(wgpu::Buffer, u32)>,
     overlay_lines: Option<(wgpu::Buffer, u32)>,
     view_lines: Option<(wgpu::Buffer, u32)>,
     gizmo_pipeline: wgpu::RenderPipeline,
@@ -544,6 +549,7 @@ impl WgpuViewport {
             visibility: Default::default(),
             clipping: Default::default(),
             overlay: None,
+            marker: None,
             overlay_lines: None,
             view_lines: None,
             gizmo_pipeline,
@@ -875,6 +881,11 @@ impl RenderBackend for WgpuViewport {
         self.overlay = self.buffer(&v);
     }
 
+    fn set_marker(&mut self, meshes: &[riviera_render::SceneMesh]) {
+        let v = plain_vertices(meshes, &Default::default());
+        self.marker = self.buffer(&v);
+    }
+
     fn set_overlay_lines(&mut self, lines: &[riviera_render::plan::Lines]) {
         let v = line_vertices(lines);
         self.overlay_lines = self.buffer(&v);
@@ -1064,16 +1075,14 @@ impl WgpuViewport {
             Some(p) => [p.top + 1e-4, p.bottom, PLAN_LIGHTEN, 0.0],
             None => NO_CLIP,
         };
-        // Pixels per paper millimetre: pixels per metre at the target, times metres per paper
-        // millimetre at the drawing scale (1:100 when there is no plan).
-        let scale = self.plan.as_ref().map_or(100.0, |p| p.scale);
-        let px_per_m = self.size.1 as f32 / (2.0 * camera.half_height()).max(1e-6);
-        let screen = [
-            self.size.0 as f32,
-            self.size.1 as f32,
-            px_per_m * scale / 1000.0,
-            0.0,
-        ];
+        // Pixels per paper millimetre: in plans, sections and sheets, pixels per metre at the
+        // target times metres per paper millimetre at the drawing scale; in 3D views a fixed
+        // width on screen, whatever the camera's distance (UI-NAV-001).
+        let px_per_mm = match &self.plan {
+            Some(p) => self.size.1 as f32 / (2.0 * camera.half_height()).max(1e-6) * p.scale / 1000.0,
+            None => LINE_PX_PER_MM,
+        };
+        let screen = [self.size.0 as f32, self.size.1 as f32, px_per_mm, 0.0];
         // Clip planes: a 3D view's section box and slices; in plans and sections, which have their
         // own range, only the crop region's (DOC-GFX-015), which the window sends alone there.
         let mut planes = [[0.0; 4]; PLANES];
@@ -1171,6 +1180,7 @@ impl WgpuViewport {
                 (&self.transparent_pipeline, &self.transparent, true),
                 (&self.xray_pipeline, &self.xray, true),
                 (&self.transparent_pipeline, &self.overlay, false),
+                (&self.xray_pipeline, &self.marker, false),
             ] {
                 if model && look_up {
                     continue;
