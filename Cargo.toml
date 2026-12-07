@@ -22,8 +22,8 @@ members = [
     "crates/riviera-ui",
     "clients/rsp/rust",
     "clients/compute/rust",
-    "clients/dstv/rust",
-    "clients/precast-cam/rust",
+    "crates/riviera-dstv",
+    "crates/riviera-precast-cam",
     "crates/riviera-compute",
 ]
 default-members = ["apps/riviera"]
@@ -57,8 +57,8 @@ riviera-lua = { path = "crates/riviera-lua" }
 riviera-mcp = { path = "crates/riviera-mcp" }
 riviera-ui = { path = "crates/riviera-ui" }
 riviera-rsp = { path = "clients/rsp/rust" }
-riviera-dstv = { path = "clients/dstv/rust" }
-riviera-precast-cam = { path = "clients/precast-cam/rust" }
+riviera-dstv = { path = "crates/riviera-dstv" }
+riviera-precast-cam = { path = "crates/riviera-precast-cam" }
 riviera-compute-proto = { path = "clients/compute/rust" }
 riviera-compute = { path = "crates/riviera-compute" }
 # Common
