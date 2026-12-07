@@ -19,8 +19,7 @@
 //! and [`register`] calls them in turn. Registered with the core commands by
 //! [`crate::builtin::register`].
 
-use crate::command::{CommandContext, CommandMeta, CommandRegistry, Effect};
-use crate::error::Result;
+use crate::command::CommandRegistry;
 
 macro_rules! edit_command {
     ($ty:ident, $name:literal, $summary:literal, $desc:literal, $txn:literal, [$($eff:expr),*], $params:ty, $out:ty, $f:expr) => {
@@ -50,8 +49,6 @@ macro_rules! edit_command {
     };
 }
 
-pub(crate) use edit_command;
-
 macro_rules! read_command {
     ($ty:ident, $name:literal, $summary:literal, $desc:literal, [$($eff:expr),*], $params:ty, $out:ty, $f:expr) => {
         #[derive(Debug)]
@@ -79,8 +76,6 @@ macro_rules! read_command {
         read_command!($ty, $name, $summary, $desc, [Effect::Read], $params, $out, $f);
     };
 }
-
-pub(crate) use read_command;
 
 mod mep_systems;
 mod mep_runs;

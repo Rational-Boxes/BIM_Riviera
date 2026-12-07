@@ -5,9 +5,7 @@
 
 use crate::command::{Command, CommandContext, CommandMeta, CommandRegistry, Effect};
 use crate::error::Result;
-use crate::id::ElementId;
 
-use super::{edit_command, read_command};
 
 pub(crate) fn register(registry: &mut CommandRegistry) {
     let results = [
