@@ -5,20 +5,75 @@ design_documents/screenshots/
 design_documents/research/
 
 # IDE and editor files
+# IntelliJ IDEA / Android Studio / Fleet
 .idea/
 *.iml
-.vscode/
+*.iws
 .fleet/
-.zed/
+/out/
+# Visual Studio Code
+.vscode/
+.vscode-test/
 *.code-workspace
+# Visual Studio (Windows)
+.vs/
+*.suo
+*.user
+# Eclipse / NetBeans
+.classpath
+.project
+.settings/
+.metadata/
+nbproject/
+nbbuild/
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+# Qt Creator
+.qtcreator/
+CMakeLists.txt.user
+# Sublime, Zed, Helix, Kakoune
 *.sublime-project
 *.sublime-workspace
+.zed/
+.helix/
+.kak/
+# Vim / Emacs / Kate and editor backups and lock files
 *.swp
+*.swo
 *~
+*.bak
+*.orig
+*.rej
+.viminfo
+.netrwhist
+\#*\#
+.kate-swp
+
+# Agentic coding tools: local state, caches and per-machine configuration
+# (Aider, Claude Code, OpenCode, Cursor, Windsurf/Codeium, Continue, Cline,
+# Roo Code, Amazon Q, Junie, Copilot and shared agent scratch space.
+# Deliberately committed shared guidance such as AGENTS.md is not ignored.)
+.aider*
+.claude/
+.opencode/
+.cursor/
+.windsurf/
+.codeium/
+.continue/
+.cline/
+.roo/
+.agents/
+.amazonq/
+.junie/
+.copilot/
 
 # OS files
 .DS_Store
 Thumbs.db
+._*
+.directory
 
 # Python
 __pycache__/
