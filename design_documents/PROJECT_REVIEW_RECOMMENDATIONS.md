@@ -373,3 +373,25 @@ the safety net, without a flag-day refactor.
 *Prepared 2026-12-07 from repository state at `60c1e6e`. This document makes
 no code changes; each recommendation is intended to be accepted, amended, or
 rejected by the project owner and then tracked as ordinary work.*
+
+## 8. Refactor progress (2026-12-07, branch `refactor/split-god-modules-2026-12-07`)
+
+R1 (god-module breakup, discipline split) was accepted and begun. Done so far,
+each slice verified by `cargo test -p riviera-core --lib` (225 passed) and by
+mechanical before/after comparison of the registered command-name sets:
+
+| Commit | Change |
+|---|---|
+| `b7bc264` | `builtin_arc.rs` (8,900 lines, 640 commands) → 12 per-discipline submodules under `builtin_arc/` (structure ×4, architecture ×3, interiors, transport, site, organisation, documentation); macro definitions kept in the parent |
+| `491a392` | `builtin_mep.rs` (2,849 lines, 236 commands) → 6 sub-discipline submodules under `builtin_mep/` |
+| `aa826b5` | `builtin.rs` Modify/standards section (133 commands) extracted verbatim to `builtin/modify_commands.rs`; shared helpers stay in the parent |
+| `662fa57` | Unused imports trimmed in all new submodules; `riviera-core` builds warning-free and `cargo clippy -p riviera-core` reports no warnings in touched files (18 pre-existing warnings in untouched files remain) |
+| `c7b5a5f` | `riviera-dstv` / `riviera-precast-cam` moved `clients/` → `crates/` (pure codec libraries core legitimately depends on) |
+
+Not yet done under R1: splitting `riviera-ui/src/lib.rs` (5,682 lines) and
+`riviera-store/src/local.rs` (4,813 lines) — real code rather than shims, needs
+bespoke decomposition; splitting large domain-logic files (`mep_runs.rs`,
+`beams.rs`, `pools.rs`, …); extracting disciplines into satellite crates.
+Note: local `cargo fmt` would reformat 556 files at the base commit (the tree
+is not rustfmt-default-clean), so moved code was kept verbatim rather than
+mass-reformatted.
