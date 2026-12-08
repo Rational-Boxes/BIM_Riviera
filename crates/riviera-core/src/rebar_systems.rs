@@ -742,7 +742,8 @@ struct UsSheet {
 }
 
 fn fabric_data() -> FabricData {
-    serde_json::from_str(include_str!("../data/rebar/fabric.json")).expect("the fabric table parses")
+    let text = crate::standards_data::load_data("data/rebar/fabric.json", include_str!("../data/rebar/fabric.json")).expect("the fabric table reads");
+    serde_json::from_str(&text).expect("the fabric table parses")
 }
 
 const IN: f64 = 0.0254;

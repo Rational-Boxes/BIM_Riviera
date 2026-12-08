@@ -43,16 +43,16 @@ pub const LANDING_HEIGHT: f64 = 2.03;
 
 /// The published pack schema (MIT).
 pub const SCHEMA: &str = include_str!("../../../schemas/vt/riviera.vt-rules-1.schema.json");
-const SHIPPED: &[&str] = &[
-    include_str!("../../../schemas/vt/packs/us_ibc_ada.json"),
-    include_str!("../../../schemas/vt/packs/us_a17.json"),
-    include_str!("../../../schemas/vt/packs/us_a18.json"),
-    include_str!("../../../schemas/vt/packs/practice_us.json"),
-    include_str!("../../../schemas/vt/packs/en81.json"),
-    include_str!("../../../schemas/vt/packs/en81_70.json"),
-    include_str!("../../../schemas/vt/packs/en115.json"),
-    include_str!("../../../schemas/vt/packs/england_adm.json"),
-    include_str!("../../../schemas/vt/packs/practice_en.json"),
+const SHIPPED: &[(&str, &str)] = &[
+    ("us_ibc_ada", include_str!("../../../schemas/vt/packs/us_ibc_ada.json")),
+    ("us_a17", include_str!("../../../schemas/vt/packs/us_a17.json")),
+    ("us_a18", include_str!("../../../schemas/vt/packs/us_a18.json")),
+    ("practice_us", include_str!("../../../schemas/vt/packs/practice_us.json")),
+    ("en81", include_str!("../../../schemas/vt/packs/en81.json")),
+    ("en81_70", include_str!("../../../schemas/vt/packs/en81_70.json")),
+    ("en115", include_str!("../../../schemas/vt/packs/en115.json")),
+    ("england_adm", include_str!("../../../schemas/vt/packs/england_adm.json")),
+    ("practice_en", include_str!("../../../schemas/vt/packs/practice_en.json")),
 ];
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
@@ -556,10 +556,11 @@ pub fn parse(v: &Value) -> Result<Pack> {
     Ok(pack)
 }
 
-/// The packs that ship with Riviera.
+/// The packs that ship with Riviera: runtime files when an installed/user `rules/vt/` tree
+/// exists (correctable without recompiling), else the embedded copies.
 pub fn shipped() -> &'static [Pack] {
     static P: OnceLock<Vec<Pack>> = OnceLock::new();
-    P.get_or_init(|| SHIPPED.iter().map(|t| parse(&serde_json::from_str(t).expect("a shipped pack is JSON")).expect("a shipped pack is valid")).collect())
+    P.get_or_init(|| crate::standards_data::shipped_packs("vt", SHIPPED, parse).expect("shipped packs are valid"))
 }
 
 fn project(store: &Store) -> Option<&crate::element::Element> {
@@ -570,15 +571,19 @@ fn project_id(txn: &Transaction<'_>) -> Result<ElementId> {
     project(txn.store()).map(crate::element::Element::id).ok_or_else(|| bad("project.missing", "the model has no project"))
 }
 
-/// The project's own packs.
-pub fn project_packs(store: &Store) -> Vec<Pack> {
-    project(store).and_then(|e| e.param(PACKS_KEY)).and_then(|v| serde::Deserialize::deserialize(v).ok()).unwrap_or_default()
+/// The project's own packs, validated: a corrupt stored pack is a loud `vt.pack_schema`
+/// error naming it, never a silent empty (survey §2.5).
+pub fn project_packs(store: &Store) -> Result<Vec<Pack>> {
+    let Some(v) = project(store).and_then(|e| e.param(PACKS_KEY)) else { return Ok(Vec::new()) };
+    let values: Vec<Value> = serde::Deserialize::deserialize(v)
+        .map_err(|e| bad("vt.pack_schema", format!("the project's stored packs are not a list: {e}")))?;
+    values.iter().map(parse).collect()
 }
 
 /// Every pack the project can use: the shipped ones, each replaced by a project pack of its id,
 /// then the project's others.
 pub fn available(store: &Store) -> Vec<Pack> {
-    let own = project_packs(store);
+    let own = project_packs(store).expect("the project's stored packs are valid");
     let mut out: Vec<Pack> = shipped().iter().map(|s| own.iter().find(|p| p.id == s.id).unwrap_or(s).clone()).collect();
     out.extend(own.into_iter().filter(|p| !shipped().iter().any(|s| s.id == p.id)));
     out
@@ -589,16 +594,11 @@ pub fn chosen(store: &Store) -> Option<Vec<String>> {
     project(store).and_then(|e| e.param(RULES_KEY)).and_then(|v| serde::Deserialize::deserialize(v).ok())
 }
 
-/// The packs chosen for a project that names none, from its building code: the US packs under
-/// the IBC or IRC, England's under Approved Document K, and the EN packs otherwise.
+/// The packs chosen for a project that names none, from its building code (the US packs under
+/// the IBC or IRC, England's under Approved Document K, the EN packs otherwise) — configured in
+/// `schemas/codes/codes.json` (`selection.vt`), not compiled here.
 pub fn automatic(store: &Store) -> Vec<String> {
-    use crate::codes::Code;
-    let ids: &[&str] = match crate::codes::settings(store).code {
-        Code::Ibc | Code::Irc => &["us_ibc_ada", "us_a17", "us_a18", "practice_us"],
-        Code::UkAdk => &["en81", "en81_70", "en115", "england_adm", "practice_en"],
-        _ => &["en81", "en81_70", "en115", "practice_en"],
-    };
-    ids.iter().map(|s| (*s).to_owned()).collect()
+    crate::codes::domain_selection("vt", crate::codes::settings(store).code)
 }
 
 /// The packs in use.
@@ -625,7 +625,7 @@ pub struct NoParams {}
 /// `vt.rule_packs`.
 pub(crate) fn list_rule_packs(store: &Store, _: Option<NoParams>) -> Result<Vec<PackInfo>> {
     let in_use: Vec<String> = active(store).into_iter().map(|p| p.id).collect();
-    let own = project_packs(store);
+    let own = project_packs(store).expect("the project's stored packs are valid");
     Ok(available(store)
         .into_iter()
         .map(|p| PackInfo { in_use: in_use.contains(&p.id), shipped: !own.iter().any(|o| o.id == p.id), pack: p })
@@ -672,7 +672,7 @@ pub struct AddPackParams {
 /// (`vt.add_rule_pack`).
 pub(crate) fn add_rule_pack(txn: &mut Transaction<'_>, p: AddPackParams) -> Result<String> {
     let pack = parse(&p.pack)?;
-    let mut own = project_packs(txn.store());
+    let mut own = project_packs(txn.store())?;
     own.retain(|o| o.id != pack.id);
     let id = pack.id.clone();
     own.push(pack);
@@ -692,7 +692,7 @@ pub struct RemovePackParams {
 
 /// Removes one of the project's own packs (`vt.remove_rule_pack`).
 pub(crate) fn remove_rule_pack(txn: &mut Transaction<'_>, p: RemovePackParams) -> Result<()> {
-    let mut own = project_packs(txn.store());
+    let mut own = project_packs(txn.store())?;
     let before = own.len();
     own.retain(|o| o.id != p.id);
     if own.len() == before {
@@ -1957,7 +1957,7 @@ mod tests {
 
     #[test]
     fn a_bad_pack_is_refused() {
-        let mut v: Value = serde_json::from_str(SHIPPED[1]).unwrap();
+        let mut v: Value = serde_json::from_str(SHIPPED[1].1).unwrap();
         v["car_area"]["rows"] = json!([[1000, 2.0], [900, 2.2]]);
         assert_eq!(parse(&v).unwrap_err().code, "vt.pack_range");
         v["layer"] = json!("optional");

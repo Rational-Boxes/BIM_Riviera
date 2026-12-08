@@ -223,6 +223,12 @@ modules:
       - mkdir -p /app/share/riviera/library && cp -r test-data/library/. /app/share/riviera/library/
       # The bundled Component Libraries (crates/riviera-core/src/library.rs: bundled_root).
       - mkdir -p /app/share/riviera/libraries && cp -r libraries/. /app/share/riviera/libraries/
+      # Shipped standards text, loaded at runtime so values can be corrected without
+      # recompiling (crates/riviera-core/src/standards_data.rs).
+      - mkdir -p /app/share/riviera/rules && cp -r schemas/bath schemas/vt schemas/rules schemas/station schemas/egress schemas/interiors schemas/retail /app/share/riviera/rules/
+      - mkdir -p /app/share/riviera/data && cp -r crates/riviera-core/data/. /app/share/riviera/data/
+      - mkdir -p /app/share/riviera/rules/codes && cp schemas/codes/codes.json /app/share/riviera/rules/codes/
+
       - install -Dm644 packaging/THIRD-PARTY-NOTICES.txt -t /app/share/licenses/${FLATPAK_ID}
       - install -Dm644 LICENSE /app/share/licenses/${FLATPAK_ID}/COPYING
       - install -Dm644 packaging/flatpak/${FLATPAK_ID}.desktop -t /app/share/applications

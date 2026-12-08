@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.codes-1",
+  "title": "Riviera building-code configuration",
+  "type": "object",
+  "required": ["format", "clauses"],
+  "properties": {
+    "format": {"const": "riviera.codes-1"},
+    "title": {"type": "string"},
+    "edition": {"type": "string"},
+    "jurisdiction": {"type": "string"},
+    "clauses": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label"],
+        "properties": {
+          "label": {"type": "string"},
+          "headroom": {
+            "type": ["object", "null"],
+            "properties": {
+              "dwelling": {"$ref": "#/$defs/headroom"},
+              "other": {"$ref": "#/$defs/headroom"}
+            }
+          },
+          "structural": {"$ref": "#/$defs/structural"}
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {"type": "array", "items": {"type": "string"}},
+          {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "headroom": {
+      "type": "object",
+      "required": ["stair", "spiral", "clause"],
+      "properties": {
+        "stair": {"type": "number", "minimum": 1.5, "maximum": 4.0},
+        "spiral": {"type": "number", "minimum": 1.5, "maximum": 4.0},
+        "clause": {"type": "string", "minLength": 1}
+      }
+    },
+    "structural": {
+      "type": "object",
+      "required": ["region", "catalogs", "steel", "concrete", "timber", "beam", "brace", "loads", "steel_standard", "concrete_standard", "timber_standard"],
+      "properties": {
+        "region": {"enum": ["united_states", "canada", "europe", "united_kingdom", "australia"]},
+        "catalogs": {"type": "array", "items": {"type": "string"}},
+        "steel": {"type": "string"},
+        "concrete": {"type": "string"},
+        "timber": {"type": "string"},
+        "beam": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}},
+        "brace": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}},
+        "loads": {"type": "string"},
+        "steel_standard": {"type": "string"},
+        "concrete_standard": {"type": "string"},
+        "timber_standard": {"type": "string"}
+      }
+    }
+  }
+}

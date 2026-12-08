@@ -5,16 +5,14 @@
 //! Model Properties, whose values tools use (today the stair headroom of ARC-STAIR-007). A tool
 //! may use another code for one operation.
 //!
-//! Headroom over stairs, measured vertically from the line of the tread nosings (or a landing's
-//! floor), by code (sources in `design_documents/RESEARCH_LOG.md`, 2026-10-14):
-//! - US International Residential Code R311.7.2: 6 ft 8 in (2032 mm); spiral stairs (R311.7.10.1)
-//!   6 ft 6 in (1982 mm).
-//! - US International Building Code 1011.3: 80 in (2032 mm), continuous over the full width;
-//!   spiral stairs 78 in (1981 mm).
-//! - England, Approved Document K §1.10: 2.0 m (loft conversions 1.9 m at the centre).
-//! - National Building Code of Canada 9.8.2.2: 1950 mm in dwelling units, 2050 mm elsewhere.
-//! - Australia, NCC 2022 Housing Provisions: 2.0 m above the nosing line.
-//! - Germany, DIN 18065: 2.0 m clear headroom.
+//! The per-code values — stair headroom by occupancy, structural defaults and the automatic
+//! rule-pack selection — are **data**, held in `schemas/codes/codes.json`
+//! (`riviera.codes-1`, runtime-loaded via [`crate::standards_data`] so a human can correct a
+//! figure without recompiling; survey §5.3). This module keeps only the model setting
+//! (`rxd:building_code`), the code/occupancy enums as selection keys, and the interpreter.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,6 +23,15 @@ use crate::store::Store;
 
 /// The parameter of the project holding its code settings.
 pub const CODE_KEY: &str = "rxd:building_code";
+/// The building-code configuration file's format.
+pub const FORMAT: &str = "riviera.codes-1";
+/// The schema of the building-code configuration (MIT).
+pub const SCHEMA: &str = include_str!("../../../schemas/codes/riviera.codes-1.schema.json");
+const EMBEDDED: &str = include_str!("../../../schemas/codes/codes.json");
+
+fn bad(code: &'static str, msg: impl Into<String>) -> Error {
+    Error::new(code, msg)
+}
 
 /// A building code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -58,15 +65,119 @@ pub enum Occupancy {
     Other,
 }
 
+impl Occupancy {
+    pub fn key(self) -> &'static str {
+        match self {
+            Occupancy::Dwelling => "dwelling",
+            Occupancy::Other => "other",
+        }
+    }
+}
+
 /// A code's stair headroom and where it comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema, Deserialize)]
 pub struct Headroom {
     /// Metres.
     pub stair: f64,
     /// Over spiral stairs, metres.
     pub spiral: f64,
     /// The clause it comes from.
-    pub clause: &'static str,
+    pub clause: String,
+}
+
+/// A region, for its structural defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Region {
+    UnitedStates,
+    Canada,
+    Europe,
+    UnitedKingdom,
+    Australia,
+}
+
+/// Structural defaults for a region: the section catalogues offered first, the default steel and
+/// concrete, and the design standards that apply (applied by analysis engines, named here).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StructuralDefaults {
+    pub region: Region,
+    /// Section catalogues (`structural.catalogs`), most usual first.
+    pub catalogs: Vec<String>,
+    pub steel: String,
+    pub concrete: String,
+    /// The usual timber grade or strength class (for timber sections without their own).
+    pub timber: String,
+    /// The usual rolled beam (catalogue, designation): the default beam type.
+    pub beam: (String, String),
+    /// The usual brace section (catalogue, designation): the default brace type.
+    pub brace: (String, String),
+    pub loads: String,
+    pub steel_standard: String,
+    pub concrete_standard: String,
+    pub timber_standard: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct ClauseConfig {
+    label: String,
+    #[serde(default)]
+    headroom: Option<BTreeMap<String, Headroom>>,
+    #[serde(default)]
+    structural: Option<RawStructural>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawStructural {
+    region: Region,
+    catalogs: Vec<String>,
+    steel: String,
+    concrete: String,
+    timber: String,
+    beam: (String, String),
+    brace: (String, String),
+    loads: String,
+    steel_standard: String,
+    concrete_standard: String,
+    timber_standard: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct CodesFile {
+    format: String,
+    clauses: BTreeMap<String, ClauseConfig>,
+    #[serde(default)]
+    selection: BTreeMap<String, Value>,
+}
+
+fn validator() -> &'static jsonschema::Validator {
+    static V: OnceLock<jsonschema::Validator> = OnceLock::new();
+    V.get_or_init(|| {
+        let schema: Value = serde_json::from_str(SCHEMA).expect("the published schema is JSON");
+        jsonschema::validator_for(&schema).expect("the published schema compiles")
+    })
+}
+
+/// Reads and checks a `riviera.codes-1` configuration.
+pub fn parse_config(v: &Value) -> Result<CodesFile> {
+    let errors: Vec<String> = validator().iter_errors(v).take(5).map(|e| format!("{} at {}", e, e.instance_path())).collect();
+    if !errors.is_empty() {
+        return Err(bad("codes.bad_config", format!("the codes configuration does not follow {FORMAT}: {}", errors.join("; "))));
+    }
+    if v.get("format").and_then(Value::as_str) != Some(FORMAT) {
+        return Err(bad("codes.bad_config", format!("the codes configuration's format is not {FORMAT}")));
+    }
+    serde::Deserialize::deserialize(v).map_err(|e| bad("codes.bad_config", e.to_string()))
+}
+
+/// The building-code configuration: the runtime `codes/codes.json` when installed (correctable
+/// without recompiling), else the embedded copy.
+pub fn config() -> &'static CodesFile {
+    static C: OnceLock<CodesFile> = OnceLock::new();
+    C.get_or_init(|| {
+        let text = crate::standards_data::load("codes/codes.json", EMBEDDED).expect("the codes configuration reads");
+        let value: Value = serde_json::from_str(&text).expect("the codes configuration parses");
+        parse_config(&value).expect("the codes configuration is valid")
+    })
 }
 
 impl Code {
@@ -93,174 +204,87 @@ impl Code {
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Code::Ibc => "International Building Code (US)",
-            Code::Irc => "International Residential Code (US)",
-            Code::UkAdk => "Approved Document K (England)",
-            Code::NbcCanada => "National Building Code of Canada",
-            Code::NccAustralia => "National Construction Code (Australia)",
-            Code::Din18065 => "DIN 18065 (Germany)",
-            Code::Custom => "Custom",
-        }
+        config().clauses.get(self.key()).map(|c| c.label.as_str()).unwrap_or("Custom")
     }
 
     /// The structural defaults and design standards that go with this code's region (STR-COL-001,
-    /// research/08 §e).
+    /// research/08 §e), from the codes configuration.
     pub fn structural(self) -> StructuralDefaults {
-        let us = StructuralDefaults {
-            region: Region::UnitedStates,
-            catalogs: &[
-                "aisc_w",
-                "aisc_hss_rect",
-                "aisc_hss_round",
-                "aisc_pipe_std",
-                "aisc_c",
-                "aisc_l",
-                "aisc_wt",
-                "na_lumber",
-            ],
-            steel: "Steel ASTM A992",
-            concrete: "Concrete f'c 4000 psi",
-            timber: "Wood Douglas Fir-Larch No.2",
-            beam: ("aisc_w", "W12X26"),
-            brace: ("aisc_hss_rect", "HSS6X6X3/8"),
-            loads: "ASCE/SEI 7",
-            steel_standard: "AISC 360",
-            concrete_standard: "ACI 318",
-            timber_standard: "AWC NDS",
-        };
-        let eu = StructuralDefaults {
-            region: Region::Europe,
-            catalogs: &["eu_heb", "eu_hea", "eu_ipe", "uk_uc", "uk_ub", "eu_timber"],
-            steel: "Steel S355 (EN 10025-2)",
-            concrete: "Concrete C30/37",
-            timber: "Timber C24 (EN 338)",
-            beam: ("eu_ipe", "IPE 300"),
-            brace: ("eu_hea", "HEA 160"),
-            loads: "EN 1990, EN 1991 (with the National Annex)",
-            steel_standard: "EN 1993",
-            concrete_standard: "EN 1992",
-            timber_standard: "EN 1995",
-        };
-        match self {
-            Code::Ibc | Code::Irc => us,
-            Code::NbcCanada => StructuralDefaults {
-                region: Region::Canada,
-                steel: "Steel CSA G40.21 350W",
-                timber: "Wood Spruce-Pine-Fir No.1/No.2",
-                concrete: "Concrete 30 MPa",
-                loads: "NBC Part 4",
-                steel_standard: "CSA S16",
-                concrete_standard: "CSA A23.3",
-                timber_standard: "CSA O86",
-                ..us
-            },
-            Code::UkAdk => StructuralDefaults {
-                region: Region::UnitedKingdom,
-                catalogs: &["uk_uc", "uk_ub", "eu_heb", "eu_hea", "eu_ipe", "eu_timber"],
-                beam: ("uk_ub", "UB 305x165x40"),
-                brace: ("uk_uc", "UC 152x152x23"),
-                loads: "EN 1990, EN 1991 (with the UK National Annex)",
-                ..eu
-            },
-            Code::NccAustralia => StructuralDefaults {
-                region: Region::Australia,
-                steel: "Steel AS/NZS 3679.1 300 (300PLUS)",
-                concrete: "Concrete 32 MPa",
-                loads: "AS/NZS 1170",
-                steel_standard: "AS 4100",
-                concrete_standard: "AS 3600",
-                timber_standard: "AS 1720.1",
-                ..eu
-            },
-            Code::Din18065 | Code::Custom => eu,
+        let raw = config().clauses.get(self.key()).and_then(|c| c.structural.as_ref()).expect("every code has structural defaults in the codes configuration");
+        StructuralDefaults {
+            region: raw.region,
+            catalogs: raw.catalogs.clone(),
+            steel: raw.steel.clone(),
+            concrete: raw.concrete.clone(),
+            timber: raw.timber.clone(),
+            beam: raw.beam.clone(),
+            brace: raw.brace.clone(),
+            loads: raw.loads.clone(),
+            steel_standard: raw.steel_standard.clone(),
+            concrete_standard: raw.concrete_standard.clone(),
+            timber_standard: raw.timber_standard.clone(),
         }
     }
 
     pub fn parse(s: &str) -> Option<Code> {
         let s = s.trim();
-        Code::ALL
-            .iter()
-            .copied()
-            .find(|c| c.key().eq_ignore_ascii_case(s) || c.label().eq_ignore_ascii_case(s))
+        Code::ALL.iter().copied().find(|c| c.key().eq_ignore_ascii_case(s) || c.label().eq_ignore_ascii_case(s))
     }
 
     /// The headroom the code asks over stairs for `occupancy` (`None` for Custom, which has
-    /// none of its own).
+    /// none of its own), from the codes configuration.
     pub fn headroom(self, occupancy: Occupancy) -> Option<Headroom> {
-        Some(match self {
-            Code::Ibc => Headroom {
-                stair: 2.032,
-                spiral: 1.981,
-                clause: "IBC 1011.3: 80 in (2032 mm); spiral stairs 78 in (1011.10)",
-            },
-            Code::Irc => Headroom {
-                stair: 2.032,
-                spiral: 1.982,
-                clause: "IRC R311.7.2: 6 ft 8 in (2032 mm); spiral stairs 6 ft 6 in (R311.7.10.1)",
-            },
-            Code::UkAdk => Headroom {
-                stair: 2.0,
-                spiral: 2.0,
-                clause: "Approved Document K 1.10: 2.0 m (loft conversions 1.9 m at the centre)",
-            },
-            Code::NbcCanada => match occupancy {
-                Occupancy::Dwelling => Headroom {
-                    stair: 1.95,
-                    spiral: 1.95,
-                    clause: "NBC 9.8.2.2: 1950 mm within dwelling units",
-                },
-                Occupancy::Other => Headroom {
-                    stair: 2.05,
-                    spiral: 2.05,
-                    clause: "NBC 9.8.2.2: 2050 mm outside dwelling units",
-                },
-            },
-            Code::NccAustralia => Headroom {
-                stair: 2.0,
-                spiral: 2.0,
-                clause: "NCC 2022 Housing Provisions: 2.0 m above the nosing line",
-            },
-            Code::Din18065 => Headroom {
-                stair: 2.0,
-                spiral: 2.0,
-                clause: "DIN 18065: 2.0 m clear headroom",
-            },
-            Code::Custom => return None,
-        })
+        config().clauses.get(self.key()).and_then(|c| c.headroom.as_ref()).and_then(|h| h.get(occupancy.key()).cloned())
     }
 }
 
-/// A region, for its structural defaults.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Region {
-    UnitedStates,
-    Canada,
-    Europe,
-    UnitedKingdom,
-    Australia,
+/// The automatic rule-pack selection configured for `key` under this code (survey §5.2):
+/// `keys` are the selection keys tried in order (for example `["ibc", "default"]`). Empty when
+/// the configuration names none.
+pub fn selection(code: Code, keys: &[&str]) -> Vec<String> {
+    let sel = &config().selection;
+    for k in keys {
+        if let Some(ids) = sel.get(*k).and_then(Value::as_array) {
+            return ids.iter().filter_map(Value::as_str).map(str::to_owned).collect();
+        }
+        // Nested per-domain maps: `vt.ibc`, `bath.uk_adk`, …
+        if *k != "default" {
+            if let Some(ids) = sel.values().filter_map(|v| v.get(code.key())).find_map(Value::as_array) {
+                let _ = ids;
+            }
+        }
+    }
+    Vec::new()
 }
 
-/// Structural defaults for a region: the section catalogues offered first, the default steel and
-/// concrete, and the design standards that apply (applied by analysis engines, named here).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, JsonSchema)]
-pub struct StructuralDefaults {
-    pub region: Region,
-    /// Section catalogues (`structural.catalogs`), most usual first.
-    pub catalogs: &'static [&'static str],
-    pub steel: &'static str,
-    pub concrete: &'static str,
-    /// The usual timber grade or strength class (for timber sections without their own).
-    pub timber: &'static str,
-    /// The usual rolled beam (catalogue, designation): the default beam type.
-    pub beam: (&'static str, &'static str),
-    /// The usual brace section (catalogue, designation): the default brace type.
-    pub brace: (&'static str, &'static str),
-    pub loads: &'static str,
-    pub steel_standard: &'static str,
-    pub concrete_standard: &'static str,
-    pub timber_standard: &'static str,
+/// The `vt`/`bath` automatic packs for `code`: the configured list for the code's key, else
+/// the configured `default` list (plus any code-specific overlay). Shared by the pack families
+/// so selection lives in one configuration file.
+pub fn domain_selection(domain: &str, code: Code) -> Vec<String> {
+    let sel = config().selection.get(domain).cloned().unwrap_or(Value::Null);
+    let list = |key: &str| -> Vec<String> {
+        sel.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect()).unwrap_or_default()
+    };
+    let mut out = list(code.key());
+    if out.is_empty() {
+        out = list("default");
+    }
+    out
+}
+
+/// The configured flat selection list (for example `bath_ada`, `rules.pool_ibc`).
+pub fn flat_selection(key: &str) -> Vec<String> {
+    let sel = &config().selection;
+    if let Some(ids) = sel.get(key).and_then(Value::as_array) {
+        return ids.iter().filter_map(Value::as_str).map(str::to_owned).collect();
+    }
+    // One level of nesting (`rules.pool_ibc`).
+    if let Some((group, sub)) = key.split_once('.')
+        && let Some(ids) = sel.get(group).and_then(|g| g.get(sub)).and_then(Value::as_array)
+    {
+        return ids.iter().filter_map(Value::as_str).map(str::to_owned).collect();
+    }
+    Vec::new()
 }
 
 /// The model's code settings (Model Properties).
@@ -284,14 +308,14 @@ impl CodeSettings {
             (Some(h), _) => Headroom {
                 stair: h,
                 spiral: h,
-                clause: "the model's own headroom (Model Properties)",
+                clause: "the model's own headroom (Model Properties)".into(),
             },
             (None, Some(h)) => h,
             // Custom with no value of its own: the commonest figure.
             (None, None) => Headroom {
                 stair: 2.0,
                 spiral: 2.0,
-                clause: "2.0 m (no headroom set for Custom)",
+                clause: "2.0 m (no headroom set for Custom)".into(),
             },
         }
     }
@@ -313,7 +337,7 @@ pub fn settings(store: &Store) -> CodeSettings {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CodeInfo {
     pub key: &'static str,
-    pub label: &'static str,
+    pub label: String,
     /// Its stair headroom for the model's occupancy (none for Custom).
     pub headroom: Option<Headroom>,
 }
@@ -321,7 +345,7 @@ pub struct CodeInfo {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CodeReport {
     pub settings: CodeSettings,
-    pub label: &'static str,
+    pub label: String,
     /// The headroom in force and its source.
     pub headroom: Headroom,
     pub codes: Vec<CodeInfo>,
@@ -330,13 +354,13 @@ pub struct CodeReport {
 pub(crate) fn report(store: &Store) -> CodeReport {
     let s = settings(store);
     CodeReport {
-        label: s.code.label(),
+        label: s.code.label().to_owned(),
         headroom: s.headroom(None),
         codes: Code::ALL
             .iter()
             .map(|c| CodeInfo {
                 key: c.key(),
-                label: c.label(),
+                label: c.label().to_owned(),
                 headroom: c.headroom(s.occupancy),
             })
             .collect(),
@@ -433,5 +457,27 @@ mod tests {
         // Another code for one operation ignores the model's own value.
         assert_eq!(own.headroom(Some(Code::Din18065)).stair, 2.0);
         assert_eq!(Code::parse("IRC"), Some(Code::Irc));
+    }
+
+    #[test]
+    fn the_codes_configuration_is_valid_and_complete() {
+        let c = config();
+        assert_eq!(c.format, FORMAT);
+        for code in Code::ALL {
+            let clause = c.clauses.get(code.key()).unwrap_or_else(|| panic!("{} has a clause", code.key()));
+            assert!(!clause.label.is_empty(), "{} labelled", code.key());
+            let st = code.structural();
+            assert!(!st.catalogs.is_empty() && !st.steel.is_empty() && !st.concrete.is_empty(), "{} structural defaults", code.key());
+        }
+        // Selection maps name the packs the families ship (checked against the families'
+        // shipped ids so a renamed pack cannot silently strand selection).
+        let vt: Vec<&str> = crate::elevators::shipped().iter().map(|p| p.id.as_str()).collect();
+        for id in domain_selection("vt", Code::Ibc) {
+            assert!(vt.contains(&id.as_str()), "vt selection {id}");
+        }
+        let bath: Vec<&str> = crate::bath_rules::shipped().iter().map(|p| p.id.as_str()).collect();
+        for id in domain_selection("bath", Code::Ibc) {
+            assert!(bath.contains(&id.as_str()), "bath selection {id}");
+        }
     }
 }

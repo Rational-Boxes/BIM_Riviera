@@ -35,15 +35,11 @@ pub const LINEUP_KEY: &str = "rxd:lineup";
 const IN: f64 = 0.0254;
 const FT: f64 = 0.3048;
 const CFM: f64 = 0.000_471_947_443;
-/// A hood's overhang past the cooking surface on its open sides (IMC 507.12 via Brighton, S1226).
-const OVERHANG: f64 = 6.0 * IN;
-/// The highest a canopy's lip may be over the cooking surface (IMC 507.11 via Brighton, S1226).
-const LIP_MAX: f64 = 4.0 * FT;
-/// A canopy's height, and the thickness of its sheet.
-const CANOPY: f64 = 24.0 * IN;
-const SHEET: f64 = 0.02;
-/// A fryer's distance from an adjacent appliance's open flames (NFPA 96 summary, S1228).
-const FRYER_GAP: f64 = 16.0 * IN;
+/// The foodservice standards (hood duties, overhangs, gaps and check thresholds) — configured
+/// (`interiors.foodservice`).
+fn fscfg() -> &'static crate::interiors_standards::Foodservice {
+    crate::interiors_standards::foodservice()
+}
 const HOOD_STEEL: [f32; 4] = [0.72, 0.74, 0.77, 1.0];
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
@@ -61,14 +57,16 @@ pub enum Duty {
 }
 
 impl Duty {
-    /// A wall-mounted canopy's exhaust in cfm a linear foot (CMC tables 508.10.1.2–.5, S1225).
+    /// A wall-mounted canopy's exhaust in cfm a linear foot (CMC tables 508.10.1.2–.5, S1225)
+    /// — configured (`interiors.foodservice.duty_cfm`).
     pub fn wall_canopy_cfm(self) -> f64 {
-        match self {
-            Duty::Light => 200.0,
-            Duty::Medium => 300.0,
-            Duty::Heavy => 400.0,
-            Duty::ExtraHeavy => 550.0,
-        }
+        let key = match self {
+            Duty::Light => "light",
+            Duty::Medium => "medium",
+            Duty::Heavy => "heavy",
+            Duty::ExtraHeavy => "extra_heavy",
+        };
+        fscfg().duty_cfm[key]
     }
 }
 
@@ -244,14 +242,14 @@ pub(crate) fn lineup(txn: &mut Transaction<'_>, p: LineupParams) -> Result<Lineu
         (fryer(x) && flame(y)) || (flame(x) && fryer(y))
     };
     // Where each piece goes along the line, and the baffles between.
-    let baffle_w = 0.006;
+    let baffle_w = fscfg().baffle_width;
     let mut spans = Vec::new();
     let mut baffle_at = Vec::new();
     let mut cursor = 0.0;
     for k in 0..names.len() {
         if k > 0 {
             cursor += gap;
-            if p.baffles && gap < FRYER_GAP && fryer_next_to_flame(k - 1, k) {
+            if p.baffles && gap < fscfg().fryer_gap && fryer_next_to_flame(k - 1, k) {
                 baffle_at.push((cursor + baffle_w / 2.0, if infos[k].as_ref().is_some_and(|i| i.role == "fryer") { k } else { k - 1 }));
                 cursor += baffle_w;
             }
@@ -298,7 +296,7 @@ pub(crate) fn lineup(txn: &mut Transaction<'_>, p: LineupParams) -> Result<Lineu
     // The hoods.
     let mut hoods = Vec::new();
     let mut notes = Vec::new();
-    let lip = p.lip.unwrap_or(78.0 * IN);
+    let lip = p.lip.unwrap_or(fscfg().lip_default);
     if p.hoods == Hoods::Auto {
         let cooking: Vec<usize> = (0..names.len()).filter(|k| infos[*k].as_ref().is_some_and(|i| i.duty.is_some())).collect();
         if !cooking.is_empty() {
@@ -307,18 +305,18 @@ pub(crate) fn lineup(txn: &mut Transaction<'_>, p: LineupParams) -> Result<Lineu
             let (a, b) = (cooking.iter().map(|k| spans[*k].0).fold(f64::MAX, f64::min), cooking.iter().map(|k| spans[*k].1).fold(f64::MIN, f64::max));
             let deep = cooking.iter().map(|k| shapes[*k][3] - shapes[*k][2]).fold(0.0, f64::max);
             let surface = cooking.iter().filter_map(|k| infos[*k].as_ref().map(|i| i.surface)).fold(0.0, f64::max);
-            if surface > 0.0 && lip - surface > LIP_MAX + 1e-9 {
+            if surface > 0.0 && lip - surface > fscfg().lip_max + 1e-9 {
                 notes.push(format!("the hood's lip is {:.0} in over the cooking surface; a canopy's may be 4 ft at most (IMC 507.11)", (lip - surface) / IN));
             }
             let over = cooking.iter().map(|k| placed[*k].element).collect();
-            hoods.push(hood(txn, &p, &tag, &at, rotation, (a - OVERHANG, b + OVERHANG), deep + OVERHANG, lip, if grease { "I" } else { "II" }, if grease { duty } else { None }, over)?);
+            hoods.push(hood(txn, &p, &tag, &at, rotation, (a - fscfg().overhang, b + fscfg().overhang), deep + fscfg().overhang, lip, if grease { "I" } else { "II" }, if grease { duty } else { None }, over)?);
             if names.iter().any(|n| n.starts_with("Combi oven")) {
                 notes.push("a combi oven's steam surges at its door: UK guidance (DW/172 notes) asks 600 mm of hood past its front, more than the 6 in here".into());
             }
         }
         for k in (0..names.len()).filter(|k| infos[*k].as_ref().is_some_and(|i| i.role == "dish_machine")) {
             let deep = shapes[k][3] - shapes[k][2];
-            hoods.push(hood(txn, &p, &tag, &at, rotation, (spans[k].0 - OVERHANG, spans[k].1 + OVERHANG), deep + OVERHANG, lip, "II", None, vec![placed[k].element])?);
+            hoods.push(hood(txn, &p, &tag, &at, rotation, (spans[k].0 - fscfg().overhang, spans[k].1 + fscfg().overhang), deep + fscfg().overhang, lip, "II", None, vec![placed[k].element])?);
         }
     }
     Ok(Lineup { lineup, length, used: cursor, placed, baffles, hoods, notes })
@@ -332,20 +330,20 @@ fn hood(txn: &mut Transaction<'_>, p: &LineupParams, tag: &Value, at: &dyn Fn(f6
     // duty rate (EXPERT_REVIEW E-139).
     let per_ft = duty.unwrap_or(Duty::Light).wall_canopy_cfm();
     let exhaust_cfm = (per_ft * length / FT).round();
-    let makeup_cfm = (exhaust_cfm * if p.listed { 0.8 } else { 1.0 }).round();
+    let makeup_cfm = (exhaust_cfm * if p.listed { fscfg().makeup_listed } else { 1.0 }).round();
     let (w, dd) = (length / 2.0, depth / 2.0);
     // Open below: a top, a front and two ends, its back on the wall.
     let sh = Shape::default()
-        .cuboid([-w, w], [-dd, dd], [CANOPY - SHEET, CANOPY])
-        .cuboid([-w, w], [-dd, -dd + SHEET], [0.0, CANOPY - SHEET])
-        .cuboid([-w, -w + SHEET], [-dd + SHEET, dd], [0.0, CANOPY - SHEET])
-        .cuboid([w - SHEET, w], [-dd + SHEET, dd], [0.0, CANOPY - SHEET]);
+        .cuboid([-w, w], [-dd, dd], [fscfg().canopy - fscfg().sheet, fscfg().canopy])
+        .cuboid([-w, w], [-dd, -dd + fscfg().sheet], [0.0, fscfg().canopy - fscfg().sheet])
+        .cuboid([-w, -w + fscfg().sheet], [-dd + fscfg().sheet, dd], [0.0, fscfg().canopy - fscfg().sheet])
+        .cuboid([w - fscfg().sheet, w], [-dd + fscfg().sheet, dd], [0.0, fscfg().canopy - fscfg().sheet]);
     // A round collar at 1,500 fpm (the CEC's recommended grease-duct velocity, S1227).
-    let area = exhaust_cfm / 1500.0 * FT * FT;
+    let area = exhaust_cfm / fscfg().collar_fpm * FT * FT;
     let collar = (4.0 * area / std::f64::consts::PI).sqrt();
     let connectors = vec![
-        crate::mep::duct("Exhaust", [0.0, dd / 2.0, CANOPY], [0.0, 0.0, 1.0], crate::mep::Classification::ExhaustAir, crate::mep::FlowDirection::Out, crate::mep::FlowConfig::Preset, exhaust_cfm * CFM, collar),
-        crate::mep::power("Lights", [w - 0.1, dd, CANOPY / 2.0], [0.0, 1.0, 0.0], crate::mep::FlowDirection::In, 120.0, 1, 200.0, "Lighting"),
+        crate::mep::duct("Exhaust", [0.0, dd / 2.0, fscfg().canopy], [0.0, 0.0, 1.0], crate::mep::Classification::ExhaustAir, crate::mep::FlowDirection::Out, crate::mep::FlowConfig::Preset, exhaust_cfm * CFM, collar),
+        crate::mep::power("Lights", [w - 0.1, dd, fscfg().canopy / 2.0], [0.0, 1.0, 0.0], crate::mep::FlowDirection::In, 120.0, 1, 200.0, "Lighting"),
     ];
     let connectors = connectors.into_iter().map(crate::mep::validate).collect::<Result<Vec<_>>>()?;
     let name = format!("Kitchen hood, Type {kind} wall canopy {:.0} × {:.0}", length * 1000.0, depth * 1000.0);
@@ -455,8 +453,8 @@ fn within(inner: &[[f64; 2]], outer: &[[f64; 2]]) -> bool {
 /// Checks the commercial kitchens' equipment (`foodservice.check`).
 pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<KitchenCheck> {
     let p = p.unwrap_or_default();
-    let hand_limit = p.hand_sink_distance.unwrap_or(25.0 * FT);
-    let aisle = p.aisle.unwrap_or(42.0 * IN);
+    let hand_limit = p.hand_sink_distance.unwrap_or(fscfg().hand_sink_default);
+    let aisle = p.aisle.unwrap_or(fscfg().aisle_default);
     let mut pieces: Vec<(Info, crate::rules::Item)> = Vec::new();
     let mut hoods: Vec<(Hood, crate::rules::Item)> = Vec::new();
     for e in store.iter() {
@@ -486,11 +484,11 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<KitchenChec
     // Hoods over the cooking equipment, with their overhang, and their lips.
     for (i, it) in pieces.iter().filter(|(i, _)| i.duty.is_some() || i.role == "dish_machine") {
         let need = if i.grease { "I" } else if i.role == "dish_machine" { "II" } else { "I or II" };
-        let wanted = rect(it, it.x[0] - OVERHANG, it.x[1] + OVERHANG, it.front - OVERHANG, it.back);
+        let wanted = rect(it, it.x[0] - fscfg().overhang, it.x[1] + fscfg().overhang, it.front - fscfg().overhang, it.back);
         let covering: Vec<&(Hood, crate::rules::Item)> = hoods.iter().filter(|(h, hi)| same_floor(it, hi) && (!i.grease || h.hood_type == "I") && gap(&foot(it), &foot(hi)) == 0.0).collect();
         match covering.iter().find(|(_, hi)| within(&wanted, &foot(hi))) {
             Some((h, hi)) => {
-                if i.surface > 0.0 && hi.z[0] - it.floor - i.surface > LIP_MAX + 1e-6 {
+                if i.surface > 0.0 && hi.z[0] - it.floor - i.surface > fscfg().lip_max + 1e-6 {
                     note("Hood height", "S1226", "error", Some(h.element), format!("the hood's lip is {:.0} in over {}'s cooking surface; a canopy's may be 4 ft at most (IMC 507.11)", (hi.z[0] - it.floor - i.surface) / IN, name(it.element)));
                 }
             }
@@ -504,14 +502,14 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<KitchenChec
     for f in of_role("fryer") {
         for (_, o) in pieces.iter().filter(|(i, o)| i.flame && o.element != f.element && same_floor(f, o)) {
             let g = gap(&foot(f), &foot(o));
-            if g < FRYER_GAP - 1e-6 && !baffles.iter().any(|b| gap(&foot(b), &foot(f)) < 0.01 && gap(&foot(b), &foot(o)) < 0.01) {
+            if g < fscfg().fryer_gap - 1e-6 && !baffles.iter().any(|b| gap(&foot(b), &foot(f)) < 0.01 && gap(&foot(b), &foot(o)) < 0.01) {
                 note("Fryer separation", "S1228", "error", Some(f.element), format!("{} is {:.0} in from {}'s open flames: keep 16 in or put a steel baffle between (NFPA 96)", name(f.element), g / IN, name(o.element)));
             }
         }
     }
     // Hand sinks within reach of each workstation (straight line, not yet by path).
     let hand = of_role("hand_sink");
-    let stations = ["cooking", "fryer", "prep", "prep_sink", "ware_sink", "dish_machine", "dish_table", "ice"];
+    let stations: Vec<&str> = fscfg().hand_sink_roles.iter().map(String::as_str).collect();
     if hand.is_empty() && equipment.iter().any(|(i, _)| stations.contains(&i.role.as_str())) {
         note("Hand sinks", "S1216", "error", None, "the kitchen has no hand sink: at least one is required, and more for convenient use in prep, dispensing and ware-washing areas (Food Code 5-203.11)".into());
     } else {
@@ -526,7 +524,7 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<KitchenChec
     let ext = of_role("extinguisher");
     for (_, it) in pieces.iter().filter(|(i, _)| i.duty.is_some()) {
         let near = ext.iter().filter(|x| same_floor(it, x)).map(|x| gap(&foot(it), &foot(x))).fold(f64::MAX, f64::min);
-        if near > 30.0 * FT {
+        if near > fscfg().extinguisher_ft * FT {
             note("Class K extinguisher", "S1230", "error", Some(it.element), format!("{} has no Class K extinguisher within 30 ft (IFC 904.12.5)", name(it.element)));
         }
     }
@@ -534,7 +532,7 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<KitchenChec
     let floor_sinks = of_role("floor_sink");
     for (_, it) in pieces.iter().filter(|(i, _)| i.indirect) {
         let near = floor_sinks.iter().filter(|x| same_floor(it, x)).map(|x| centre(&foot(x))).map(|c| if crate::sco::inside(c, &foot(it)) { 0.0 } else { gap(&foot(it), &[c]) }).fold(f64::MAX, f64::min);
-        if near > 5.0 * FT {
+        if near > fscfg().floor_sink_ft * FT {
             note("Floor sink", "S1217 S1216", "warning", Some(it.element), format!("{} drains indirectly, but no floor sink is within 5 ft of it (Food Code 5-402.11; Maricopa)", name(it.element)));
         }
     }

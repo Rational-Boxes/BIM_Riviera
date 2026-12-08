@@ -335,10 +335,15 @@ pub struct Egress {
     pub rule: String,
 }
 
-/// Persons a minute per metre of a working escalator's tread in an evacuation (TfL).
-pub const EVACUATION_RATE: f64 = 120.0;
-/// A transit unit's planning flow, persons a minute.
-pub const UNIT_FLOW: f64 = 100.0;
+/// Persons a minute per metre of a working escalator's tread in an evacuation (TfL)
+/// — configured (`egress.traffic`).
+pub fn evacuation_rate() -> f64 {
+    crate::egress_standards::traffic().evacuation_rate_per_metre
+}
+/// A transit unit's planning flow, persons a minute — configured.
+pub fn unit_flow() -> f64 {
+    crate::egress_standards::traffic().unit_flow_per_min
+}
 
 /// One direction's capacity against its demand.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -390,7 +395,7 @@ pub(crate) fn escalator_traffic(store: &Store, p: EscalatorTrafficParams) -> Res
         }
         let counted = if one_out { capacity_one_out } else { capacity };
         let utilisation = if counted > 0.0 { demand / counted } else if demand > 0.0 { f64::INFINITY } else { 0.0 };
-        let units_needed = (demand / 60.0 / UNIT_FLOW).ceil() as u32 + u32::from(one_out && demand > 0.0);
+        let units_needed = (demand / 60.0 / unit_flow()).ceil() as u32 + u32::from(one_out && demand > 0.0);
         Ok(Direction { units: c.len(), capacity, capacity_one_out, demand, utilisation, meets: demand <= counted + 1e-9, units_needed })
     };
     let up = direction("up", &p.up, p.demand_up)?;
@@ -409,12 +414,22 @@ pub(crate) fn escalator_traffic(store: &Store, p: EscalatorTrafficParams) -> Res
                     all.iter().find(|(x, _)| *x == id).map(|(_, x)| x.sized.step_width).ok_or_else(|| bad("vt.not_escalator", format!("element {id} is not an escalator or walk")))
                 })
                 .collect::<Result<_>>()?;
-            let rates: Vec<f64> = widths.iter().map(|w| w * EVACUATION_RATE).collect();
+            let rates: Vec<f64> = widths.iter().map(|w| w * evacuation_rate()).collect();
             let working: f64 = rates.iter().sum::<f64>() - rates.iter().copied().fold(0.0, f64::max);
-            let (counted, rule) = match e.mode {
-                EgressMode::Ibc => (0.0, "IBC 1003.7: escalators are not a means of egress".to_owned()),
-                EgressMode::Nfpa130 => (working.min(e.required / 2.0), "NFPA 130 5.3.5.4: at most half the required capacity".to_owned()),
-                EgressMode::Scdf => (working.min(e.required / 2.0), "SCDF rapid transit 2.2.3: at most half, one unit out, tread width".to_owned()),
+            let (counted, rule) = {
+                let pol = crate::egress_standards::mode_policy(match e.mode {
+                    EgressMode::Ibc => "ibc",
+                    EgressMode::Nfpa130 => "nfpa130",
+                    EgressMode::Scdf => "scdf",
+                });
+                let counted = if let Some(0.0) = pol.escalators_counted {
+                    0.0
+                } else if pol.escalators_limit.as_deref() == Some("half_required") {
+                    working.min(e.required / 2.0)
+                } else {
+                    working
+                };
+                (counted, pol.rule.clone())
             };
             let total = e.stairs + counted;
             Some(Egress { mode: e.mode, escalators: working, counted, stairs: e.stairs, total, required: e.required, meets: total + 1e-9 >= e.required, rule })

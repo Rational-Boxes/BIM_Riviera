@@ -1161,7 +1161,8 @@ pub struct WeldTables {
 }
 
 pub fn weld_tables() -> WeldTables {
-    serde_json::from_str(include_str!("../data/steel/weld_types.json")).expect("the weld table parses")
+    let text = crate::standards_data::load_data("data/steel/weld_types.json", include_str!("../data/steel/weld_types.json")).expect("the weld table reads");
+    serde_json::from_str(&text).expect("the weld table parses")
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

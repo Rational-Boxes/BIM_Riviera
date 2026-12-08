@@ -43,11 +43,11 @@ struct Data {
     materials: Vec<Material>,
 }
 
-/// Every material of the library.
+/// Every material of the library: the runtime file when one is installed (correctable
+/// without recompiling), else the embedded copy. A malformed edit fails loudly.
 pub fn all() -> Vec<Material> {
-    serde_json::from_str::<Data>(DATA)
-        .map(|d| d.materials)
-        .unwrap_or_default()
+    let text = crate::standards_data::load_data("data/materials.json", DATA).expect("the materials library reads");
+    serde_json::from_str::<Data>(&text).expect("the materials library parses").materials
 }
 
 /// A material by its name.
@@ -98,7 +98,7 @@ mod tests {
         assert!(all.len() >= 30);
         for code in crate::codes::Code::ALL {
             let d = code.structural();
-            for name in [d.steel, d.concrete, d.timber] {
+            for name in [&d.steel, &d.concrete, &d.timber] {
                 assert!(find(name).is_some(), "{name} is not in the library");
             }
         }

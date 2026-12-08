@@ -122,7 +122,8 @@ struct MetricSizes {
 }
 
 fn size_data() -> SizeData {
-    serde_json::from_str(include_str!("../data/rebar/bar_sizes.json")).expect("the bar size table parses")
+    let text = crate::standards_data::load_data("data/rebar/bar_sizes.json", include_str!("../data/rebar/bar_sizes.json")).expect("the bar size table reads");
+    serde_json::from_str(&text).expect("the bar size table parses")
 }
 
 /// The region's catalogue of bar types.
@@ -235,7 +236,8 @@ pub struct ShapeCatalogue {
 }
 
 pub fn shapes() -> ShapeCatalogue {
-    serde_json::from_str(include_str!("../data/rebar/shapes_bs8666.json")).expect("the shape catalogue parses")
+    let text = crate::standards_data::load_data("data/rebar/shapes_bs8666.json", include_str!("../data/rebar/shapes_bs8666.json")).expect("the shape catalogue reads");
+    serde_json::from_str(&text).expect("the shape catalogue parses")
 }
 
 fn shape(code: &str) -> Result<Shape> {

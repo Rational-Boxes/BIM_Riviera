@@ -27,13 +27,33 @@ pub const DATA_KEY: &str = "rxd:inclined_elevator";
 const LB: f64 = 0.453_592_37;
 const FT: f64 = 0.3048;
 
-/// A17.1 §5.1: an inclined elevator runs at less than 70° from the horizontal.
-pub const MAX_ANGLE_DEG: f64 = 70.0;
-/// The level landing in front of each gate (m), and its headroom.
-pub const LANDING_DEPTH: f64 = 1.5;
-pub const LANDING_HEADROOM: f64 = 2.0;
-/// The rails' top under the parked car's uphill end, below its floor (m).
-const RAIL_DROP: f64 = 0.2;
+/// The car-size key for the codes configuration.
+fn car_key(size: CarSize) -> &'static str {
+    match size {
+        CarSize::Small => "small",
+        CarSize::Medium => "medium",
+        CarSize::Large => "large",
+        CarSize::Xl => "xl",
+        CarSize::Ada => "ada",
+        CarSize::Hd => "hd",
+        CarSize::Hdx => "hdx",
+        CarSize::Hdxl => "hdxl",
+    }
+}
+
+fn drive_key(drive: Drive) -> &'static str {
+    match drive {
+        Drive::Wd => "wd",
+        Drive::Wdx => "wdx",
+        Drive::Clx => "clx",
+        Drive::Wdd => "wdd",
+    }
+}
+
+/// A17.1 §5.1: an inclined elevator runs at less than 70° from the horizontal (configured).
+pub fn max_angle_deg() -> f64 {
+    crate::station_standards::inclined().max_angle_deg
+}
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -72,18 +92,13 @@ struct CarRow {
 }
 
 fn row(size: CarSize) -> CarRow {
-    let i = |v: f64| v * 0.0254;
-    let (car, frame, door, cap): ([f64; 2], [f64; 2], f64, Option<[f64; 2]>) = match size {
-        CarSize::Small => ([3.0, 3.0], [40.75, 55.5], 19.75, Some([428.0, 789.0])),
-        CarSize::Medium => ([3.0, 4.0], [40.75, 67.5], 31.75, Some([855.0, 1038.0])),
-        CarSize::Large => ([4.0, 4.0], [52.75, 67.5], 31.75, Some([1141.0, 1439.0])),
-        CarSize::Xl => ([4.0, 5.0], [52.75, 79.5], 36.0, Some([1391.0, 1814.0])),
-        CarSize::Ada => ([5.0, 5.0], [64.75, 79.5], 36.0, Some([1738.0, 2371.0])),
-        CarSize::Hd => ([5.0, 6.0], [64.6, 91.5], 36.0, None),
-        CarSize::Hdx => ([5.0, 7.0], [64.6, 103.5], 36.0, None),
-        CarSize::Hdxl => ([5.0, 8.0], [64.6, 115.5], 36.0, Some([4078.0, 4078.0])),
-    };
-    CarRow { car: car.map(|v| v * FT), frame: frame.map(i), door: i(door), capacity: cap.map(|c| c.map(|v| v * LB)) }
+    let r = crate::station_standards::inclined().cars.get(car_key(size)).expect("every car size is in the station standards");
+    CarRow {
+        car: r.car_ft.map(|v| v * FT),
+        frame: r.frame_in.map(|v| v * 0.0254),
+        door: r.door_in * 0.0254,
+        capacity: r.capacity_lb.map(|c| c.map(|v| v * LB)),
+    }
 }
 
 /// Residential (A17.1 §5.4) or commercial (§5.1).
@@ -122,12 +137,8 @@ pub enum Drive {
 impl Drive {
     /// The longest track (m; none: any) and the heaviest load (kg) it takes.
     pub fn limits(self) -> (Option<f64>, f64) {
-        match self {
-            Drive::Wd => (Some(500.0 * FT), 2000.0 * LB),
-            Drive::Wdx => (Some(155.0 * FT), 1200.0 * LB),
-            Drive::Clx => (None, 1200.0 * LB),
-            Drive::Wdd => (Some(500.0 * FT), 3800.0 * LB),
-        }
+        let d = crate::station_standards::inclined().drives.get(drive_key(self)).expect("every drive is in the station standards");
+        (d.max_travel_ft.map(|v| v * FT), d.max_load_lb * LB)
     }
 }
 
@@ -269,14 +280,15 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
         return Err(bad("vt.invalid", "the landings are one above the other: that is a vertical elevator"));
     }
     let r = row(p.size);
-    let track_width = p.track_width.unwrap_or(if r.car[0] < 1.0 { 0.914 } else { 1.219 });
-    let speed = p.speed.unwrap_or(0.25);
-    if !(track_width > 0.3 && track_width < 3.0) || !(speed > 0.0 && speed <= 2.0) {
-        return Err(bad("vt.invalid", "the track width runs from 0.3 to 3 m and the speed from above 0 to 2 m/s"));
+    let inc = crate::station_standards::inclined();
+    let track_width = p.track_width.unwrap_or(if r.car[0] < 1.0 { inc.track_width_small_car } else { inc.track_width_default });
+    let speed = p.speed.unwrap_or(inc.speed_default);
+    if !(track_width > inc.track_width_range[0] && track_width < inc.track_width_range[1]) || !(speed > 0.0 && speed <= inc.speed_range_max) {
+        return Err(bad("vt.invalid", format!("the track width runs from {} to {} m and the speed from above 0 to {} m/s", inc.track_width_range[0], inc.track_width_range[1], inc.speed_range_max)));
     }
     let length = run.hypot(rise);
     let angle = rise.atan2(run).to_degrees();
-    let wall_height = if p.enclosure == Enclosure::Open { 1.067 } else { 1.905 };
+    let wall_height = if p.enclosure == Enclosure::Open { inc.wall_heights["open"] } else { inc.wall_heights["enclosed"] };
     // The track: an alignment rising from the bottom landing to the top one.
     let track = crate::alignments::create(
         txn,
@@ -319,7 +331,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     let n = [-d[1], d[0]];
     let tan = rise / run;
     let fl = el.frame[1];
-    let rail_z = |s: f64| -RAIL_DROP + tan * (s - fl);
+    let rail_z = |s: f64| -inc.rail_drop + tan * (s - fl);
     let at = |s: f64, off: f64| -> V2 { [b[0] + d[0] * s + n[0] * off, b[1] + d[1] * s + n[1] * off] };
     let mut mesh: crate::bodies::Mesh = (Vec::new(), Vec::new());
     for side in [-1.0, 1.0] {
@@ -374,20 +386,21 @@ pub fn properties(el: &InclinedElevator) -> Vec<(String, Value)> {
 /// The level landing in front of each gate: beyond the bottom of the track at the bottom level,
 /// beyond its top at the top level.
 pub fn zones(store: &Store) -> Vec<Clearance> {
+    let inc = crate::station_standards::inclined();
     let mut out = Vec::new();
     for (id, el) in inclined_elevators(store) {
         let (Ok(zb), Ok(zt)) = (crate::levels::elevation_of(store, &el.bottom.level), crate::levels::elevation_of(store, &el.top.level)) else { continue };
         let (b, t) = (el.bottom.point, el.top.point);
         let d = [(t[0] - b[0]) / el.run, (t[1] - b[1]) / el.run];
         let n = [-d[1], d[0]];
-        let w = el.frame[0].max(LANDING_DEPTH) / 2.0;
+        let w = el.frame[0].max(inc.landing_depth) / 2.0;
         let rect = |o: V2, dir: V2| -> Vec<V2> {
-            let far = [o[0] + dir[0] * LANDING_DEPTH, o[1] + dir[1] * LANDING_DEPTH];
+            let far = [o[0] + dir[0] * inc.landing_depth, o[1] + dir[1] * inc.landing_depth];
             let r = vec![[o[0] - n[0] * w, o[1] - n[1] * w], [o[0] + n[0] * w, o[1] + n[1] * w], [far[0] + n[0] * w, far[1] + n[1] * w], [far[0] - n[0] * w, far[1] - n[1] * w]];
             if crate::polygons::area(&r) < 0.0 { r.into_iter().rev().collect() } else { r }
         };
         for (ring, z) in [(rect(b, [-d[0], -d[1]]), zb), (rect(t, d), zt)] {
-            out.push(Clearance { element: id, kind: ClearanceKind::InclinedLanding, rule: "A17.1 5.1: a level landing at each gate".into(), mesh: crate::bodies::extrude(&ring, &[], z + 0.01, z + LANDING_HEADROOM), door_swing_forbidden: false });
+            out.push(Clearance { element: id, kind: ClearanceKind::InclinedLanding, rule: "A17.1 5.1: a level landing at each gate".into(), mesh: crate::bodies::extrude(&ring, &[], z + 0.01, z + inc.landing_headroom), door_swing_forbidden: false });
         }
     }
     out
@@ -429,8 +442,9 @@ pub(crate) fn check(store: &Store, _: Option<NoParams>) -> Result<Vec<Finding>> 
     let mut out = Vec::new();
     for (id, el) in inclined_elevators(store) {
         let mut f = |severity: &str, rule: &str, message: String| out.push(Finding { inclined_elevator: id, severity: severity.into(), rule: rule.into(), message });
-        if el.angle >= MAX_ANGLE_DEG {
-            f("error", "A17.1 5.1", format!("{:.1}° is not an incline: at 70° or more it is a vertical elevator (A17.1 Part 2)", el.angle));
+        let inc = crate::station_standards::inclined();
+        if el.angle >= inc.max_angle_deg {
+            f("error", "A17.1 5.1", format!("{:.1}° is not an incline: at {}° or more it is a vertical elevator (A17.1 Part 2)", el.angle, inc.max_angle_deg));
         }
         let (travel, load) = el.drive.limits();
         if let Some(max) = travel.filter(|m| el.length > *m) {
@@ -441,7 +455,7 @@ pub(crate) fn check(store: &Store, _: Option<NoParams>) -> Result<Vec<Finding>> 
             None => f("note", "capacity", format!("no published capacity for the {:?} car: take the maker's", el.size)),
             _ => {}
         }
-        if el.accessible && (el.car[0] < 1.524 - 1e-6 || el.car[1] < 1.524 - 1e-6 || el.door < 0.914 - 1e-6) {
+        if el.accessible && (el.car[0] < inc.accessible.min_car - 1e-6 || el.car[1] < inc.accessible.min_car - 1e-6 || el.door < inc.accessible.min_door - 1e-6) {
             f("error", "ADA 407 (by analogy)", format!("on an accessible route the car is the accessible one: 5 × 5 ft inside with a 36 in door; this is {:.2} × {:.2} m with a {:.0} mm door", el.car[0], el.car[1], el.door * 1000.0));
         }
     }

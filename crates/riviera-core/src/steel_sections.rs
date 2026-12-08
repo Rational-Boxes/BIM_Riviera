@@ -43,16 +43,46 @@ pub struct Catalog {
     pub sections: Vec<Value>,
 }
 
-/// Every catalogue embedded in Riviera, in file order.
+/// Every catalogue in Riviera, in file order: the runtime `data/sections/` folder when one
+/// is installed (correctable without recompiling; each file replaces its embedded namesake,
+/// new files are added), else the embedded copies. A malformed catalogue fails loudly.
 pub fn catalogs() -> Vec<Catalog> {
-    CATALOGS
-        .iter()
-        .filter_map(|(id, text)| {
-            let mut c: Catalog = serde_json::from_str(text).ok()?;
-            c.id = (*id).to_owned();
-            Some(c)
-        })
-        .collect()
+    let runtime = crate::standards_data::data_dir("sections");
+    let mut out: Vec<Catalog> = Vec::new();
+    let mut used: Vec<String> = Vec::new();
+    for (id, text) in CATALOGS {
+        let candidate = runtime.as_ref().map(|d| d.join(format!("{id}.json")));
+        let body = match candidate.filter(|p| p.is_file()) {
+            Some(path) => {
+                used.push(format!("{id}.json"));
+                crate::standards_data::read_text(&path).expect("a section catalogue reads")
+            }
+            None => (*text).to_owned(),
+        };
+        let mut c: Catalog = serde_json::from_str(&body).expect("a section catalogue parses");
+        c.id = (*id).to_owned();
+        out.push(c);
+    }
+    if let Some(dir) = &runtime {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            let mut extra: Vec<std::path::PathBuf> = entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "json") && p.is_file() && !used.iter().any(|u| p.file_name().is_some_and(|n| n == u.as_str())))
+                .collect();
+            extra.sort();
+            for path in extra {
+                let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                let body = crate::standards_data::read_text(&path).expect("a section catalogue reads");
+                let mut c: Catalog = serde_json::from_str(&body).expect("a section catalogue parses");
+                if c.id.is_empty() {
+                    c.id = stem;
+                }
+                out.push(c);
+            }
+        }
+    }
+    out
 }
 
 /// A catalogue by its identifier.
@@ -174,7 +204,7 @@ pub fn list(store: &crate::store::Store, p: &ListParams) -> Vec<CatalogInfo> {
         .into_iter()
         .filter(|c| p.catalog.as_ref().is_none_or(|id| *id == c.id))
         .map(|c| CatalogInfo {
-            preferred: preferred.contains(&c.id.as_str()),
+            preferred: preferred.contains(&c.id),
             designations: c
                 .sections
                 .iter()
