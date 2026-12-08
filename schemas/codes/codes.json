@@ -1,7 +1,7 @@
 {
   "format": "riviera.codes-1",
   "title": "Building codes: stair headroom, structural defaults and pack selection",
-  "edition": "Values as in crates/riviera-core/src/codes.rs before this move (survey \u00a75.3); sources in design_documents/RESEARCH_LOG.md (2026-10-14) and research/08 \u00a7e.",
+  "edition": "Values as in crates/riviera-core/src/codes.rs before this move (survey §5.3); sources in design_documents/RESEARCH_LOG.md (2026-10-14) and research/08 §e.",
   "jurisdiction": "multiple",
   "clauses": {
     "ibc": {
@@ -358,6 +358,17 @@
       "pool_always": [
         "world_aquatics"
       ]
+    }
+  },
+  "accessibility": {
+    "ada_2010": {
+      "door_maneuvering": {
+        "pull_depth": 1.525,
+        "latch_extra": 0.455,
+        "push_depth": 1.22,
+        "height": 2.03
+      },
+      "clause": "ADA 2010 404.2.4.1"
     }
   }
 }

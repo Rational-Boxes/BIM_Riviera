@@ -127,119 +127,94 @@ fn window(width: f64, height: f64, sill: f64) -> InsertType {
     InsertType { width, height, default_sill: sill, ..InsertType::default_for(Kind::Window) }
 }
 
-/// The starter doors and windows, by name.
-fn inserts_of(kind: Kind) -> Vec<(&'static str, InsertType)> {
-    use Operation::*;
-    use Panel::*;
-    match kind {
-        Kind::Door => vec![
-            ("Single Door 800 x 2100", door(0.8, 2.1, SingleSwing, Solid, false)),
-            (inserts::DEFAULT_DOOR_TYPE, door(0.9, 2.1, SingleSwing, Solid, false)),
-            ("Single Door 1000 x 2100", door(1.0, 2.1, SingleSwing, Solid, false)),
-            ("Single Door 900 x 2400", door(0.9, 2.4, SingleSwing, Solid, false)),
-            ("Double Door 1500 x 2100", door(1.5, 2.1, DoubleSwing, Solid, false)),
-            ("Double Door 1800 x 2100", door(1.8, 2.1, DoubleSwing, Solid, false)),
-            ("Glass Door 900 x 2100", door(0.9, 2.1, SingleSwing, Glass, false)),
-            ("Glass Double Door 1800 x 2400", door(1.8, 2.4, DoubleSwing, Glass, false)),
-            ("Sliding Door 1800 x 2100, automatic", door(1.8, 2.1, Sliding, Glass, true)),
-            ("Revolving Door 2100 x 2400", door(2.1, 2.4, Revolving, Glass, false)),
-            ("Round-Top Door 900 x 2400", InsertType { shape: Shape::RoundTop, head_profile: HeadProfile::Semicircular, ..door(0.9, 2.4, SingleSwing, Solid, false) }),
-        ],
-        Kind::Window => vec![
-            ("Window 600 x 600", window(0.6, 0.6, 1.5)),
-            ("Window 600 x 1200", window(0.6, 1.2, 0.9)),
-            ("Window 900 x 1200", window(0.9, 1.2, 0.9)),
-            (inserts::DEFAULT_WINDOW_TYPE, window(1.2, 1.2, 0.9)),
-            ("Window 1200 x 1500", window(1.2, 1.5, 0.75)),
-            ("Window 1800 x 1200", window(1.8, 1.2, 0.9)),
-            ("Window 2400 x 1500", window(2.4, 1.5, 0.75)),
-            ("Window 1500 x 2400, full height", window(1.5, 2.4, 0.1)),
-            ("Round Window 900", InsertType { shape: Shape::Round, ..window(0.9, 0.9, 1.2) }),
-            ("Round-Top Window 900 x 1500", InsertType { shape: Shape::RoundTop, head_profile: HeadProfile::Semicircular, ..window(0.9, 1.5, 0.9) }),
-        ],
-    }
+/// The starter doors and windows, by name (configured, `catalogues/starters.json`).
+fn inserts_of(kind: Kind) -> Vec<(String, InsertType)> {
+    let st = crate::catalogue_standards::starters();
+    let rows = match kind {
+        Kind::Door => &st.doors,
+        Kind::Window => &st.windows,
+    };
+    rows.iter()
+        .map(|r| {
+            let mut ty = match kind {
+                Kind::Door => door(
+                    r.width,
+                    r.height,
+                    r.operation.as_deref().map(Operation::parse).flatten().expect("starter door operation"),
+                    r.panel.as_deref().map(Panel::parse).flatten().expect("starter door panel"),
+                    r.automatic,
+                ),
+                Kind::Window => window(r.width, r.height, r.sill),
+            };
+            if let Some(s) = &r.shape {
+                ty.shape = Shape::parse(s).expect("starter shape");
+            }
+            if let Some(h) = &r.head_profile {
+                ty.head_profile = HeadProfile::parse(h).expect("starter head profile");
+            }
+            (r.name.clone(), ty)
+        })
+        .collect()
 }
 
 /// A layer: function, material, thickness (metres).
-type L = (&'static str, &'static str, f64);
+type L = (String, String, f64);
 
-/// The starter roofs (thickness only: roof types have no layers yet).
-const ROOFS: [(&str, f64); 5] = [
-    ("Roof - Metal Deck 150 mm", 0.15),
-    ("Roof - Concrete 200 mm", 0.2),
-    ("Roof - Timber Rafters 250 mm", 0.25),
-    (crate::roofs::DEFAULT_TYPE_NAME, 0.3),
-    ("Roof - Insulated Concrete 350 mm", 0.35),
-];
+/// The starter roofs (thickness only: roof types have no layers yet), configured.
+fn roofs() -> Vec<(String, f64)> {
+    crate::catalogue_standards::starters().roofs.iter().map(|r| (r.name.clone(), r.thickness.expect("roof thickness"))).collect()
+}
 
-/// The starter floors and ceilings, top layer first.
-fn slabs_of(kind: SlabKind) -> Vec<(&'static str, Vec<L>)> {
+fn layers_of(rows: &[crate::catalogue_standards::StarterLayered]) -> Vec<(String, Vec<L>)> {
+    rows.iter()
+        .map(|r| (r.name.clone(), r.layers.iter().map(|l| (l[0].as_str().expect("layer function").to_owned(), l[1].as_str().expect("layer material").to_owned(), l[2].as_f64().expect("layer thickness"))).collect()))
+        .collect()
+}
+
+/// The starter floors and ceilings, top layer first (configured).
+fn slabs_of(kind: SlabKind) -> Vec<(String, Vec<L>)> {
+    let st = crate::catalogue_standards::starters();
     match kind {
-        SlabKind::Floor => vec![
-            ("Floor - Concrete 150 mm", vec![("structure", "Concrete", 0.15)]),
-            ("Floor - Concrete 200 mm", vec![("structure", "Concrete", 0.2)]),
-            (crate::floors::DEFAULT_TYPE_NAME, vec![("structure", "Concrete", 0.3)]),
-            ("Floor - Tile on Screed and Concrete 210 mm", vec![("finish1", "Ceramic Tile", 0.01), ("substrate", "Sand-Cement Screed", 0.05), ("structure", "Concrete", 0.15)]),
-            ("Floor - Composite Metal Deck 150 mm", vec![("structure", "Concrete", 0.09), ("structure", "Steel Deck", 0.06)]),
-            ("Floor - Timber Joists 290 mm", vec![("finish1", "Timber Flooring", 0.022), ("structure", "Timber Joists", 0.25), ("finish2", "Gypsum Board", 0.018)]),
-        ],
-        SlabKind::Ceiling => vec![
-            ("Ceiling - Gypsum Board 13 mm", vec![("finish2", "Gypsum Board", 0.013)]),
-            ("Ceiling - Acoustic Tile 600 x 600, 20 mm", vec![("finish2", "Acoustic Ceiling Tile", 0.02)]),
-            (crate::floors::DEFAULT_CEILING_TYPE_NAME, vec![("finish2", "Plaster", 0.025)]),
-            ("Ceiling - Timber Slats 40 mm", vec![("finish2", "Timber Slats", 0.04)]),
-        ],
+        SlabKind::Floor => layers_of(&st.floors),
+        SlabKind::Ceiling => layers_of(&st.ceilings),
     }
 }
 
-/// The starter walls, exterior layer first.
-fn walls() -> Vec<(&'static str, Vec<L>)> {
-    vec![
-        (crate::walls::DEFAULT_TYPE_NAME, vec![("structure", "", 0.2)]),
-        ("Interior - Stud Partition 125 mm", vec![("finish1", "Gypsum Board", 0.0125), ("structure", "Steel Studs", 0.1), ("finish2", "Gypsum Board", 0.0125)]),
-        ("Interior - Concrete Block 150 mm", vec![("structure", "Concrete Block", 0.14), ("finish2", "Plaster", 0.01)]),
-        ("Concrete 200 mm", vec![("structure", "Concrete", 0.2)]),
-        ("Concrete 300 mm", vec![("structure", "Concrete", 0.3)]),
-        ("Exterior - Brick and Block Cavity 300 mm", vec![("finish1", "Brick", 0.1), ("thermal_air", "Insulation", 0.075), ("structure", "Concrete Block", 0.11), ("finish2", "Plaster", 0.015)]),
-        ("Exterior - Insulated Stud 200 mm", vec![("finish1", "Fibre-Cement Cladding", 0.015), ("membrane", "Weather Barrier", 0.0), ("substrate", "Sheathing", 0.012), ("structure", "Timber Studs with Insulation", 0.16), ("finish2", "Gypsum Board", 0.013)]),
-    ]
+/// The starter walls, exterior layer first (configured).
+fn walls() -> Vec<(String, Vec<L>)> {
+    layers_of(&crate::catalogue_standards::starters().walls)
 }
 
-/// The starter railings: height, baluster section and spacing (a 100 mm sphere passes under
-/// 120 mm centres of 20 mm balusters, the IBC 1015.4 limit).
-const RAILINGS: [(&str, f64, f64, f64); 4] = [
-    ("Guard 1067 mm (42 in)", 1.067, 0.02, 0.12),
-    ("Guard 1100 mm", 1.1, 0.02, 0.12),
-    ("Railing 900 mm", 0.9, 0.02, 0.12),
-    ("Pool Fence 1219 mm (48 in)", 1.219, 0.02, 0.12),
-];
+/// The starter railings (height, baluster section and spacing; a 100 mm sphere passes under
+/// 120 mm centres of 20 mm balusters, the IBC 1015.4 limit), configured.
+fn railings() -> Vec<(String, f64, f64, f64)> {
+    crate::catalogue_standards::starters().railings.iter().map(|r| (r.name.clone(), r.height, r.baluster, r.baluster_spacing)).collect()
+}
 
-/// The starter stairs: maximum riser, minimum tread and minimum width (IBC 1011.5.2 commercial
-/// 7 in / 11 in, 44 in egress width; IRC R311.7.5 dwellings 7¾ in / 10 in, 36 in; a monumental
-/// 150 / 300 mm stair).
-const STAIRS: [(&str, f64, f64, f64); 4] = [
-    ("Stair - Commercial 178 / 279, 1118 wide", 0.178, 0.279, 1.118),
-    ("Stair - Residential 196 / 254, 914 wide", 0.196, 0.254, 0.914),
-    ("Stair - Monumental 150 / 300, 1500 wide", 0.15, 0.3, 1.5),
-    ("Stair - Generic 180 / 280, 1000 wide", 0.18, 0.28, 1.0),
-];
+/// The starter stairs (maximum riser, minimum tread and minimum width; IBC 1011.5.2 / IRC
+/// R311.7.5 figures in the configuration), configured.
+fn stairs() -> Vec<(String, f64, f64, f64)> {
+    crate::catalogue_standards::starters().stairs.iter().map(|r| (r.name.clone(), r.max_riser, r.min_tread, r.min_width)).collect()
+}
 
-const RAMPS: [(&str, f64); 3] = [(crate::ramps::DEFAULT_TYPE_NAME, 12.0), ("Ramp 1:15", 15.0), ("Ramp 1:20", 20.0)];
+fn ramps() -> Vec<(String, f64)> {
+    crate::catalogue_standards::starters().ramps.iter().map(|r| (r.name.clone(), r.max_slope)).collect()
+}
 
 /// One entry: its name and where it comes from.
 fn entries_of(family: Family) -> Vec<(String, String)> {
-    let starters = |names: Vec<&str>| names.into_iter().map(|n| (n.to_owned(), "Riviera starter types".to_owned())).collect::<Vec<_>>();
+    let starters = |names: Vec<String>| names.into_iter().map(|n| (n, "Riviera starter types".to_owned())).collect::<Vec<_>>();
     match family {
         Family::Door => starters(inserts_of(Kind::Door).into_iter().map(|x| x.0).collect()),
         Family::Window => starters(inserts_of(Kind::Window).into_iter().map(|x| x.0).collect()),
-        Family::Roof => starters(ROOFS.iter().map(|x| x.0).collect()),
+        Family::Roof => starters(roofs().into_iter().map(|x| x.0).collect()),
         Family::Slab(k) => starters(slabs_of(k).into_iter().map(|x| x.0).collect()),
         Family::Wall => starters(walls().into_iter().map(|x| x.0).collect()),
-        Family::Ramp => starters(RAMPS.iter().map(|x| x.0).collect()),
+        Family::Ramp => starters(ramps().into_iter().map(|x| x.0).collect()),
         // Sized to suit: Duplicate Type and its values (no starters).
         Family::Footing | Family::WallFoundation | Family::Segment(..) => Vec::new(),
-        Family::Railing => starters(RAILINGS.iter().map(|x| x.0).collect()),
-        Family::Stair => starters(STAIRS.iter().map(|x| x.0).collect()),
+        Family::Railing => starters(railings().into_iter().map(|x| x.0).collect()),
+        Family::Stair => starters(stairs().into_iter().map(|x| x.0).collect()),
         Family::Component(c) => {
             let mut out: Vec<(String, String)> = crate::furnishings::catalogue().into_iter().filter(|i| i.category == c).map(|i| (i.name.to_owned(), i.library.title().to_owned())).collect();
             out.extend(crate::bath_components::catalogue().into_iter().filter(|i| i.category == c).map(|i| (i.name.to_owned(), "Riviera bathroom components".to_owned())));
@@ -342,36 +317,36 @@ pub(crate) fn load(txn: &mut Transaction<'_>, p: LoadParams) -> Result<ElementId
             )
         }
         Family::Roof => {
-            let (name, thickness) = ROOFS.iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
-            txn.create(NewElement::new(crate::roofs::TYPE_CLASS).name(*name).param("@PredefinedType", "NOTDEFINED").param(RECIPE_KEY, json!({ "kind": crate::roofs::ROOF_TYPE_RECIPE, "thickness": thickness })))
+            let (name, thickness) = roofs().into_iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
+            txn.create(NewElement::new(crate::roofs::TYPE_CLASS).name(name).param("@PredefinedType", "NOTDEFINED").param(RECIPE_KEY, json!({ "kind": crate::roofs::ROOF_TYPE_RECIPE, "thickness": thickness })))
         }
         Family::Slab(k) => {
             let (name, layers) = slabs_of(k).into_iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
             let thickness: f64 = layers.iter().map(|l| l.2).sum();
-            let id = txn.create(NewElement::new(k.type_class()).name(name).param("@PredefinedType", k.predefined()).param(RECIPE_KEY, json!({ "kind": k.type_recipe(), "thickness": thickness })))?;
+            let id = txn.create(NewElement::new(k.type_class()).name(name.clone()).param("@PredefinedType", k.predefined()).param(RECIPE_KEY, json!({ "kind": k.type_recipe(), "thickness": thickness })))?;
             if layers.len() > 1 || !layers[0].1.is_empty() { layered(txn, id, &layers) } else { Ok(id) }
         }
         Family::Wall => {
             let (name, layers) = walls().into_iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
             let width: f64 = layers.iter().map(|l| l.2).sum();
-            let id = txn.create(NewElement::new("IfcWallType").name(name).param("@PredefinedType", "STANDARD").param(RECIPE_KEY, json!({ "kind": crate::walls::WALL_TYPE_RECIPE, "width": width })))?;
+            let id = txn.create(NewElement::new("IfcWallType").name(name.clone()).param("@PredefinedType", "STANDARD").param(RECIPE_KEY, json!({ "kind": crate::walls::WALL_TYPE_RECIPE, "width": width })))?;
             if layers.len() > 1 || !layers[0].1.is_empty() { layered(txn, id, &layers) } else { Ok(id) }
         }
         Family::Ramp => {
-            let (name, slope) = RAMPS.iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
-            let t = crate::ramps::RampType { max_slope: *slope, ..Default::default() };
-            txn.create(NewElement::new("IfcRampType").name(*name).param("@PredefinedType", "STRAIGHT_RUN_RAMP").param(RECIPE_KEY, serde_json::to_value(t).expect("serialises")))
+            let (name, slope) = ramps().into_iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
+            let t = crate::ramps::RampType { max_slope: slope, ..Default::default() };
+            txn.create(NewElement::new("IfcRampType").name(name.clone()).param("@PredefinedType", "STRAIGHT_RUN_RAMP").param(RECIPE_KEY, serde_json::to_value(t).expect("serialises")))
         }
         Family::Footing | Family::WallFoundation | Family::Segment(..) => Err(missing()),
         Family::Stair => {
-            let (name, riser, tread, width) = STAIRS.iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
-            let t = crate::stairs::StairType { max_riser: *riser, min_tread: *tread, min_width: *width, ..Default::default() };
-            txn.create(NewElement::new("IfcStairType").name(*name).param("@PredefinedType", "STRAIGHT_RUN_STAIR").param(RECIPE_KEY, serde_json::to_value(t).expect("serialises")))
+            let (name, riser, tread, width) = stairs().into_iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
+            let t = crate::stairs::StairType { max_riser: riser, min_tread: tread, min_width: width, ..Default::default() };
+            txn.create(NewElement::new("IfcStairType").name(name.clone()).param("@PredefinedType", "STRAIGHT_RUN_STAIR").param(RECIPE_KEY, serde_json::to_value(t).expect("serialises")))
         }
         Family::Railing => {
-            let (name, height, baluster, spacing) = RAILINGS.iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
-            let t = crate::railings::RailingType { height: *height, baluster: *baluster, baluster_spacing: *spacing, ..Default::default() };
-            txn.create(NewElement::new("IfcRailingType").name(*name).param("@PredefinedType", "GUARDRAIL").param(RECIPE_KEY, serde_json::to_value(t).expect("serialises")))
+            let (name, height, baluster, spacing) = railings().into_iter().find(|x| x.0 == p.name).ok_or_else(missing)?;
+            let t = crate::railings::RailingType { height, baluster, baluster_spacing: spacing, ..Default::default() };
+            txn.create(NewElement::new("IfcRailingType").name(name.clone()).param("@PredefinedType", "GUARDRAIL").param(RECIPE_KEY, serde_json::to_value(t).expect("serialises")))
         }
         Family::Component(_) => {
             let names = vec![p.name.clone()];

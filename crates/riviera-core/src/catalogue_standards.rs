@@ -30,6 +30,11 @@ pub const SCHEMA: &str = include_str!("../../../schemas/catalogues/riviera.catal
 const FURNISHINGS_EMBEDDED: &str = include_str!("../../../schemas/catalogues/furnishings.json");
 const BATH_EMBEDDED: &str = include_str!("../../../schemas/catalogues/bath-components.json");
 const BATH_LAYOUTS_EMBEDDED: &str = include_str!("../../../schemas/catalogues/bath-layouts.json");
+const STARTERS_EMBEDDED: &str = include_str!("../../../schemas/catalogues/starters.json");
+/// The starter-catalogue file's format.
+pub const STARTERS_FORMAT: &str = "riviera.starters-1";
+/// The schema of the starter catalogue (MIT).
+pub const STARTERS_SCHEMA: &str = include_str!("../../../schemas/catalogues/riviera.starters-1.schema.json");
 /// The bathroom-layouts file's format.
 pub const BATH_LAYOUTS_FORMAT: &str = "riviera.bath-layouts-1";
 
@@ -230,6 +235,14 @@ fn validator() -> &'static jsonschema::Validator {
     V.get_or_init(|| {
         let schema: Value = serde_json::from_str(SCHEMA).expect("the published schema is JSON");
         jsonschema::validator_for(&schema).expect("the published schema compiles")
+    })
+}
+
+fn starters_validator() -> &'static jsonschema::Validator {
+    static V: OnceLock<jsonschema::Validator> = OnceLock::new();
+    V.get_or_init(|| {
+        let schema: Value = serde_json::from_str(STARTERS_SCHEMA).expect("the published starters schema is JSON");
+        jsonschema::validator_for(&schema).expect("the published starters schema compiles")
     })
 }
 
@@ -471,6 +484,141 @@ pub fn bath_layouts() -> &'static BathLayouts {
         check_format(&value, BATH_LAYOUTS_FORMAT).expect("the bathroom-layout standards are valid");
         let f: BathLayoutsFile = serde::Deserialize::deserialize(&value).expect("the bathroom-layout standards deserialise");
         f.bath_layouts
+    })
+}
+
+
+/// One starter door/window type (values as formerly built).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StarterInsert {
+    pub name: String,
+    pub width: f64,
+    pub height: f64,
+    #[serde(default)]
+    pub sill: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<String>,
+    #[serde(default)]
+    pub automatic: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_profile: Option<String>,
+}
+
+/// One starter layered type: layers as [function, material, thickness] triples.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StarterLayered {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<[Value; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StarterRamp {
+    pub name: String,
+    pub max_slope: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StarterStair {
+    pub name: String,
+    pub max_riser: f64,
+    pub min_tread: f64,
+    pub min_width: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StarterRailing {
+    pub name: String,
+    pub height: f64,
+    pub baluster: f64,
+    pub baluster_spacing: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StairDefaults {
+    pub max_riser: f64,
+    pub min_tread: f64,
+    pub min_width: f64,
+    pub structural_depth: f64,
+    pub landing_thickness: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct RailingDefaults {
+    pub height: f64,
+    pub top_rail: [f64; 2],
+    pub bottom_rail: [f64; 2],
+    pub bottom_rail_height: f64,
+    pub baluster: f64,
+    pub baluster_spacing: f64,
+    pub post: f64,
+    pub post_space: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct InsertDefaults {
+    pub width: f64,
+    pub height: f64,
+    pub frame_width: f64,
+    pub panel_thickness: f64,
+    pub frame_depth: f64,
+    pub default_sill: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TypeDefaults {
+    pub stair: StairDefaults,
+    pub railing: RailingDefaults,
+    pub door: InsertDefaults,
+    pub window: InsertDefaults,
+}
+
+/// The starter type catalogue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Starters {
+    pub doors: Vec<StarterInsert>,
+    pub windows: Vec<StarterInsert>,
+    pub roofs: Vec<StarterLayered>,
+    pub floors: Vec<StarterLayered>,
+    pub ceilings: Vec<StarterLayered>,
+    pub walls: Vec<StarterLayered>,
+    pub ramps: Vec<StarterRamp>,
+    #[serde(rename = "stairs_starter")]
+    pub stairs: Vec<StarterStair>,
+    #[serde(rename = "railings_starter")]
+    pub railings: Vec<StarterRailing>,
+    pub type_defaults: TypeDefaults,
+}
+
+#[derive(Debug, Deserialize)]
+struct StartersFile {
+    format: String,
+    #[serde(flatten)]
+    starters: Starters,
+}
+
+/// The starter catalogue: the runtime `catalogues/starters.json` when installed (correctable
+/// without recompiling), else the embedded copy.
+pub fn starters() -> &'static Starters {
+    static C: OnceLock<Starters> = OnceLock::new();
+    C.get_or_init(|| {
+        let text = crate::standards_data::load("catalogues/starters.json", STARTERS_EMBEDDED).expect("the starter catalogue reads");
+        let value: Value = serde_json::from_str(&text).expect("the starter catalogue parses");
+        let errors: Vec<String> = starters_validator().iter_errors(&value).take(5).map(|e| format!("{} at {}", e, e.instance_path())).collect();
+        if !errors.is_empty() {
+            panic!("the starter catalogue does not follow {STARTERS_FORMAT}: {}", errors.join("; "));
+        }
+        if value.get("format").and_then(Value::as_str) != Some(STARTERS_FORMAT) {
+            panic!("the starter catalogue's format is not {STARTERS_FORMAT}");
+        }
+        let f: StartersFile = serde::Deserialize::deserialize(&value).expect("the starter catalogue deserialises");
+        f.starters
     })
 }
 

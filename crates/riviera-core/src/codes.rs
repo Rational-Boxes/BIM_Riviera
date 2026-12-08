@@ -141,12 +141,37 @@ struct RawStructural {
     timber_standard: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DoorManeuvering {
+    pub pull_depth: f64,
+    pub latch_extra: f64,
+    pub push_depth: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct AccessibilityCfg {
+    pub ada_2010: AdaAccessibility,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct AdaAccessibility {
+    pub door_maneuvering: DoorManeuvering,
+    pub clause: String,
+}
+
 #[derive(Debug, Deserialize)]
 struct CodesFile {
     format: String,
     clauses: BTreeMap<String, ClauseConfig>,
     #[serde(default)]
     selection: BTreeMap<String, Value>,
+    accessibility: AccessibilityCfg,
+}
+
+/// The accessibility configuration (door maneuvering clearances).
+pub fn accessibility() -> &'static AccessibilityCfg {
+    &config().accessibility
 }
 
 fn validator() -> &'static jsonschema::Validator {
