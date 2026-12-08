@@ -125,7 +125,7 @@ rm -rf "$APP/Contents/Resources/libraries" && cp -R "$ROOT/libraries" "$APP/Cont
 # Shipped standards text, loaded at runtime (standards_data.rs).
 rm -rf "$APP/Contents/Resources/rules" "$APP/Contents/Resources/data"
 mkdir -p "$APP/Contents/Resources/rules" "$APP/Contents/Resources/data"
-cp -R "$ROOT/schemas/bath" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$ROOT/schemas/catalogues" "$APP/Contents/Resources/rules/"
+cp -R "$ROOT/schemas/bath" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$ROOT/schemas/catalogues" "$ROOT/schemas/structure" "$APP/Contents/Resources/rules/"
 mkdir -p "$APP/Contents/Resources/rules/codes" && cp "$ROOT/schemas/codes/codes.json" "$APP/Contents/Resources/rules/codes/codes.json"
 cp -R "$ROOT/crates/riviera-core/data/." "$APP/Contents/Resources/data/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/COPYING"

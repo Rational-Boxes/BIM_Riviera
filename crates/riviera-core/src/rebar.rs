@@ -135,9 +135,11 @@ pub fn catalogue(us_region: bool) -> Vec<BarType> {
             .map(|s| {
                 let db = s.diameter_in * IN;
                 let n: u32 = s.id.trim_start_matches('#').parse().unwrap_or(0);
-                // ACI 318-19 Table 25.3.1 (hooks) and 25.3.2 (stirrups and ties).
-                let hook = if n <= 8 { 6.0 } else if n <= 11 { 8.0 } else { 10.0 } * db;
-                let stirrup = if n <= 5 { 4.0 * db } else { 6.0 * db };
+                // ACI 318-19 Table 25.3.1 (hooks) and 25.3.2 (stirrups and ties); bands configured.
+                let bands = &crate::structure_standards::rebar().us_bends;
+                let band = |rows: &[[f64; 2]]| rows.iter().find(|r| f64::from(n) <= r[0]).map(|r| r[1]).unwrap_or(0.0);
+                let hook = band(&bands.hook_bands) * db;
+                let stirrup = band(&bands.stirrup_bands) * db;
                 BarType {
                     id: s.id.clone(),
                     name: s.id.clone(),
@@ -157,8 +159,9 @@ pub fn catalogue(us_region: bool) -> Vec<BarType> {
             .iter()
             .map(|mm| {
                 let db = f64::from(*mm) / 1000.0;
-                // EN 1992-1-1 Table 8.1N: mandrel 4φ up to 16 mm, 7φ above.
-                let bend = if *mm <= 16 { 4.0 } else { 7.0 } * db;
+                // EN 1992-1-1 Table 8.1N: mandrel 4φ up to 16 mm, 7φ above (configured).
+                let mb = &crate::structure_standards::rebar().metric_bends;
+                let bend = if f64::from(*mm) <= mb.threshold_mm { mb.multiplier_le } else { mb.multiplier_gt } * db;
                 BarType {
                     id: format!("d{mm}"),
                     name: format!("Ø{mm}"),
@@ -187,28 +190,10 @@ pub struct HookType {
     pub minimum: f64,
 }
 
-/// The region's hook types (ACI 318-19 25.3; EN 1992-1-1 8.5).
+/// The region's hook types (ACI 318-19 25.3; EN 1992-1-1 8.5), configured.
 pub fn hook_types(us_region: bool) -> Vec<HookType> {
-    let h = |id: &str, name: &str, angle: f64, multiplier: f64, minimum: f64| HookType {
-        id: id.into(),
-        name: name.into(),
-        angle,
-        multiplier,
-        minimum,
-    };
-    if us_region {
-        vec![
-            h("standard_90", "Standard 90°", 90.0, 12.0, 0.0),
-            h("standard_180", "Standard 180°", 180.0, 4.0, 2.5 * IN),
-            h("stirrup_135", "Stirrup/tie 135°", 135.0, 6.0, 3.0 * IN),
-        ]
-    } else {
-        vec![
-            h("standard_90", "Standard 90°", 90.0, 10.0, 0.0),
-            h("standard_180", "Standard 180°", 180.0, 5.0, 0.05),
-            h("stirrup_135", "Link 135°", 135.0, 10.0, 0.07),
-        ]
-    }
+    let rows = &crate::structure_standards::rebar().hooks[if us_region { "us" } else { "metric" }];
+    rows.iter().map(|r| HookType { id: r.id.clone(), name: r.name.clone(), angle: r.angle, multiplier: r.multiplier, minimum: r.minimum }).collect()
 }
 
 pub fn extension(h: &HookType, d: f64) -> f64 {
@@ -323,22 +308,10 @@ pub struct Settings {
 }
 
 fn default_covers(us_region: bool) -> Vec<CoverType> {
-    let c = |id: &str, name: &str, offset: f64| CoverType { id: id.into(), name: name.into(), offset };
-    if us_region {
-        vec![
-            c("interior", "Interior 3/4\"", 0.75 * IN),
-            c("beams", "Beams and columns 1 1/2\"", 1.5 * IN),
-            c("exposed", "Exposed 2\"", 2.0 * IN),
-            c("earth", "Cast against earth 3\"", 3.0 * IN),
-        ]
-    } else {
-        vec![
-            c("interior", "Interior 25", 0.025),
-            c("beams", "Beams and columns 35", 0.035),
-            c("exposed", "Exterior 40", 0.040),
-            c("earth", "Against ground 75", 0.075),
-        ]
-    }
+    crate::structure_standards::rebar().covers[if us_region { "us" } else { "metric" }]
+        .iter()
+        .map(|r| CoverType { id: r.id.clone(), name: r.name.clone(), offset: r.offset })
+        .collect()
 }
 
 pub(crate) fn project(store: &Store) -> Option<&Element> {

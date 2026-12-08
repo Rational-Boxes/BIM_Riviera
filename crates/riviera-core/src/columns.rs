@@ -1046,39 +1046,27 @@ pub fn check(store: &Store, p: &CheckParams) -> Result<Vec<Advisory>> {
         if g.ty.material_kind == Some(MaterialKind::Wood) && g.ty.section == Section::Rectangular {
             slenderness = length / g.ty.width.min(g.ty.depth);
         }
-        let (limit, note) = match (g.ty.material_kind, region.region) {
-            (Some(MaterialKind::Steel), _) => (
-                Some(200.0),
-                "Steel: L/r preferably not over 200 (AISC 360, user note to E2; guidance, not a \
-                 requirement)",
-            ),
-            (
-                Some(MaterialKind::Concrete | MaterialKind::PrecastConcrete),
-                crate::codes::Region::UnitedStates | crate::codes::Region::Canada,
-            ) => (
-                Some(22.0),
-                "Concrete: k·lu/r over 22 (k = 1) — slenderness effects may need to be considered \
-                 (ACI 318, sway frames)",
-            ),
-            (Some(MaterialKind::Concrete | MaterialKind::PrecastConcrete), _) => (
-                None,
-                "Concrete: λ = l0/i; its limit depends on the axial load (EN 1992-1-1 5.8.3.1)",
-            ),
-            (
-                Some(MaterialKind::Wood),
-                crate::codes::Region::UnitedStates | crate::codes::Region::Canada,
-            ) if g.ty.section == Section::Rectangular => (
-                Some(50.0),
-                "Timber: le/d not over 50 (NDS 3.7.1.4; CSA O86, Cc not over 50)",
-            ),
-            (Some(MaterialKind::Wood), _) => (
-                None,
-                "Timber: λ = le/i, the relative slenderness checked by EN 1995-1-1 6.3.2",
-            ),
-            _ => (
-                None,
-                "No public slenderness guidance applied to this material",
-            ),
+        let (limit, note) = {
+            let cfg = crate::structure_standards::config();
+            let mat = match g.ty.material_kind {
+                Some(MaterialKind::Steel) => "steel",
+                Some(MaterialKind::Concrete) => "concrete",
+                Some(MaterialKind::PrecastConcrete) => "precast_concrete",
+                Some(MaterialKind::Wood) => "wood",
+                _ => "",
+            };
+            let region_key = serde_json::to_value(region.region).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+            let row = cfg.slenderness.iter().find(|r| {
+                r.materials.iter().any(|m| m == mat)
+                    && (r.regions.iter().any(|rg| rg == "*" || rg == &region_key))
+                    && (!r.requires_rectangular || g.ty.section == Section::Rectangular)
+            });
+            match (row, g.ty.material_kind) {
+                (Some(r), _) => (Some(r.limit), r.note.clone()),
+                (None, Some(MaterialKind::Concrete | MaterialKind::PrecastConcrete)) => (None, cfg.notes.concrete_other.clone()),
+                (None, Some(MaterialKind::Wood)) => (None, cfg.notes.timber_other.clone()),
+                _ => (None, cfg.notes.default.clone()),
+            }
         };
         out.push(Advisory {
             column_id: id,

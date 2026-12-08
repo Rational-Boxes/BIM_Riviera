@@ -664,10 +664,14 @@ pub fn pattern_recipe(e: &Element) -> Option<PatternRecipe> {
 /// A bolt table's proportions: nut height, washer thickness and the thread beyond the nut, as
 /// fractions of the diameter, and the length step. Generic proportions, not a standard's table.
 fn proportions(standard: &str) -> (f64, f64, f64, f64) {
-    match standard {
-        "generic_inch" => (0.875, 0.16, 0.3, 0.25 * 0.0254),
-        _ => (0.8, 0.15, 0.3, 0.005),
-    }
+    let bp = &crate::structure_standards::connection_fallbacks().bolt_proportions;
+    let r = if standard == "generic_inch" { &bp.generic_inch } else { &bp.generic_metric };
+    let step = r.step_in.map(|v| v * 0.0254).or(r.step_m).unwrap_or(0.005);
+    (r.nut, r.washer, r.thread, step)
+}
+
+fn bolt_props() -> &'static crate::structure_standards::BoltProportions {
+    &crate::structure_standards::connection_fallbacks().bolt_proportions
 }
 
 /// A bolt's length under its head for a grip: two washers, a nut and thread beyond, rounded up.
@@ -695,13 +699,13 @@ pub fn pattern_parts(store: &Store, r: &PatternRecipe) -> Result<Vec<Part>> {
         match r.pattern {
             PatternKind::Hole => {}
             PatternKind::ShearStud => {
-                let l = r.length.unwrap_or(0.1);
+                let l = r.length.unwrap_or(bolt_props().shear_stud_length);
                 out.push(Part::Stud { start: p, end: add(p, mul(n, l)), diameter: d });
             }
             PatternKind::Bolt => {
                 // The head (0.6 d high, drawn from the start) bears on the face, outside the steel.
                 let l = r.found.length;
-                let head = 0.6 * d;
+                let head = bolt_props().head_height_factor * d;
                 if r.inverted {
                     let exit = add(entry, mul(into, r.found.grip));
                     out.push(Part::Bolt { start: add(exit, mul(into, head)), end: add(exit, mul(n, l)), diameter: d, anchor: false });
@@ -711,8 +715,8 @@ pub fn pattern_parts(store: &Store, r: &PatternRecipe) -> Result<Vec<Part>> {
             }
             PatternKind::Anchor => {
                 // From a nut above the steel down into the concrete.
-                let l = r.length.unwrap_or(0.4);
-                let top = add(entry, mul(n, d * (nut + 0.5)));
+                let l = r.length.unwrap_or(bolt_props().anchor_length);
+                let top = add(entry, mul(n, d * (nut + bolt_props().anchor_nut_extra)));
                 out.push(Part::Bolt { start: top, end: add(top, mul(into, l)), diameter: d, anchor: true });
             }
         }
@@ -948,14 +952,14 @@ pub(crate) fn create_pattern(
         standard,
         grade: p.grade.clone(),
         grip_increase: p.grip_increase,
-        hole_tolerance: p.hole_tolerance.unwrap_or(if us { 0.0625 * 0.0254 } else { 0.002 }),
+        hole_tolerance: p.hole_tolerance.unwrap_or(if us { crate::structure_standards::connection_fallbacks().hole_clearance.us_in * 0.0254 } else { crate::structure_standards::connection_fallbacks().hole_clearance.metric_m }),
         slot: p.slot,
         inverted: p.inverted,
         location: p.location,
         coating: p.coating.clone(),
         length: p.length.or(match kind {
-            PatternKind::ShearStud => Some(0.1),
-            PatternKind::Anchor => Some(0.4),
+            PatternKind::ShearStud => Some(bolt_props().shear_stud_length),
+            PatternKind::Anchor => Some(bolt_props().anchor_length),
             _ => None,
         }),
         found: Grip::default(),

@@ -574,7 +574,7 @@ pub(crate) fn customize(txn: &mut crate::txn::Transaction<'_>, p: CustomizeParam
         .map(|(k, r)| Nested {
             name: format!(
                 "{} {}",
-                crate::steel_fab::connection_type(&r.connection_type).map_or("Generic", |t| t.name),
+                crate::steel_fab::connection_type(&r.connection_type).map_or_else(|| "Generic".to_owned(), |t| t.name.clone()),
                 k + 1
             ),
             connection_type: r.connection_type.clone(),

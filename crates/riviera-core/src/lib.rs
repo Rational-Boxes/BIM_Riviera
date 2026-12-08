@@ -233,6 +233,7 @@ pub mod egress_standards;
 pub mod interiors_standards;
 pub mod retail_standards;
 pub mod station_standards;
+pub mod structure_standards;
 pub mod standards;
 pub mod standards_data;
 pub mod standards_transfer;

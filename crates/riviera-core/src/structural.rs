@@ -360,10 +360,10 @@ impl Default for Settings {
             consistency_criteria: ["C1", "C2", "C3", "C4", "C5", "C6", "C7"]
                 .map(String::from)
                 .to_vec(),
-            support_distance: 0.3,
-            analytical_distance: 0.15,
-            node_merge_distance: 0.005,
-            alignment_distance: 0.3,
+            support_distance: crate::structure_standards::settings_seed().support_distance,
+            analytical_distance: crate::structure_standards::settings_seed().analytical_distance,
+            node_merge_distance: crate::structure_standards::settings_seed().node_merge_distance,
+            alignment_distance: crate::structure_standards::settings_seed().alignment_distance,
             boundary_spacing: 1.0,
             force_scale: 1.0,
             linear_force_scale: 1.0,

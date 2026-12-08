@@ -43,7 +43,7 @@ pub const PATH_RECIPE: &str = "recipe.path_reinforcement";
 pub const FABRIC_AREA_RECIPE: &str = "recipe.fabric_area";
 pub const FABRIC_SHEET_RECIPE: &str = "recipe.fabric_sheet";
 
-const STEEL: f64 = 7850.0;
+fn steel_density() -> f64 { crate::structure_standards::material_fallbacks().steel_density }
 
 fn yes() -> bool {
     true
@@ -839,7 +839,7 @@ fn sheet_type(store: &Store, id: &str) -> Result<SheetType> {
 /// A sheet type's mass per square metre (kg).
 pub fn unit_mass(store: &Store, t: &SheetType) -> Result<f64> {
     let (a, b) = (wire(store, &t.major_wire)?, wire(store, &t.minor_wire)?);
-    Ok((area_of(a.diameter) / t.major_spacing + area_of(b.diameter) / t.minor_spacing) * STEEL)
+    Ok((area_of(a.diameter) / t.major_spacing + area_of(b.diameter) / t.minor_spacing) * steel_density())
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -962,7 +962,7 @@ fn lay_sheet(
     }
     let mass = (major.iter().map(Bar::length).sum::<f64>() * area_of(wires.0.diameter)
         + minor.iter().map(Bar::length).sum::<f64>() * area_of(wires.1.diameter))
-        * STEEL;
+        * steel_density();
     Some(Sheet { row, column, corners: vec![at(0.0, 0.0), at(t.length, 0.0), at(t.length, t.width), at(0.0, t.width)], major, minor, cut, mass })
 }
 
@@ -1309,7 +1309,7 @@ fn group(store: &Store, name: String, bar_type: &str, bars: Vec<Bar>) -> Result<
         count: bars.len(),
         lengths,
         total_length: total,
-        mass: total * area_of(bt.diameter) * STEEL,
+        mass: total * area_of(bt.diameter) * steel_density(),
         bars,
     })
 }
@@ -1385,7 +1385,7 @@ pub fn info(store: &Store, p: InfoParams) -> Result<Vec<SystemInfo>> {
                 bar_count: count,
                 total_length: total,
                 mass,
-                volume: mass / STEEL,
+                volume: mass / steel_density(),
                 recipe: e.param(RECIPE_KEY).cloned().unwrap_or(Value::Null),
             })
         })

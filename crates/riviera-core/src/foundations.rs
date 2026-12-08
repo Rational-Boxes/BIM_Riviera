@@ -410,11 +410,8 @@ fn concrete(store: &Store) -> String {
 /// 1800 × 1800 × 500 mm, in the region's concrete.
 fn default_footing_type(txn: &mut crate::txn::Transaction<'_>) -> Result<ElementId> {
     let store = txn.store().clone();
-    let (name, w, t) = if imperial(&store) {
-        ("Footing 6'-0\" x 6'-0\" x 1'-6\"", 1.8288, 0.4572)
-    } else {
-        ("Footing 1800 x 1800 x 500", 1.8, 0.5)
-    };
+    let fd = &crate::structure_standards::foundation_defaults().footing[if imperial(&store) { "us" } else { "metric" }];
+    let (name, w, t) = (fd.name.as_str(), fd.width.expect("footing width"), fd.thickness.expect("footing thickness"));
     if let Some(e) = store
         .iter()
         .filter(|e| footing_type(e).is_some())
@@ -442,11 +439,8 @@ fn default_footing_type(txn: &mut crate::txn::Transaction<'_>) -> Result<Element
 /// 600 × 300 mm.
 fn default_wall_foundation_type(txn: &mut crate::txn::Transaction<'_>) -> Result<ElementId> {
     let store = txn.store().clone();
-    let (name, w, t) = if imperial(&store) {
-        ("Bearing Footing 24\" x 12\"", 0.6096, 0.3048)
-    } else {
-        ("Bearing Footing 600 x 300", 0.6, 0.3)
-    };
+    let fd = &crate::structure_standards::foundation_defaults().wall_foundation[if imperial(&store) { "us" } else { "metric" }];
+    let (name, w, t) = (fd.name.as_str(), fd.width.expect("wall foundation width"), fd.thickness.expect("wall foundation thickness"));
     if let Some(e) = store
         .iter()
         .filter(|e| wall_foundation_type(e).is_some())
@@ -475,11 +469,8 @@ fn default_wall_foundation_type(txn: &mut crate::txn::Transaction<'_>) -> Result
 /// The default foundation slab type: 12" in US models, else 300 mm.
 fn default_slab_type(txn: &mut crate::txn::Transaction<'_>) -> Result<ElementId> {
     let store = txn.store().clone();
-    let (name, t) = if imperial(&store) {
-        ("Foundation Slab 12\"", 0.3048)
-    } else {
-        ("Foundation Slab 300", 0.3)
-    };
+    let fd = &crate::structure_standards::foundation_defaults().slab[if imperial(&store) { "us" } else { "metric" }];
+    let (name, t) = (fd.name.as_str(), fd.thickness.expect("slab thickness"));
     if let Some(e) = store
         .iter()
         .find(|e| e.name.as_deref() == Some(name) && crate::floors::type_kind(e).is_some())
@@ -617,11 +608,8 @@ fn new_pile(
 /// The default pile type: 18" bored, 40 ft long in US models, else 450 mm bored, 12 m long.
 fn default_pile_type(txn: &mut crate::txn::Transaction<'_>) -> Result<ElementId> {
     let store = txn.store().clone();
-    let (name, d, l) = if imperial(&store) {
-        ("Bored Pile 18\" x 40'", 0.4572, 12.192)
-    } else {
-        ("Bored Pile 450 x 12000", 0.45, 12.0)
-    };
+    let fd = &crate::structure_standards::foundation_defaults().pile[if imperial(&store) { "us" } else { "metric" }];
+    let (name, d, l) = (fd.name.as_str(), fd.diameter.expect("pile diameter"), fd.length.expect("pile length"));
     if let Some(e) = store
         .iter()
         .filter(|e| pile_type(e).is_some())
@@ -650,10 +638,11 @@ fn default_pile_cap_type(txn: &mut crate::txn::Transaction<'_>) -> Result<Elemen
     let pile = default_pile_type(txn)?;
     let store = txn.store().clone();
     let p = pile_type(store.get(pile).expect("made")).expect("a pile type");
-    let spacing = 3.0 * p.diameter;
-    let width = spacing + 2.0 * p.diameter;
-    let depth = (2.0 * p.diameter).max(0.6);
-    let name = "Pile Cap 4 Piles";
+    let pc = &crate::structure_standards::foundation_defaults().pile_cap;
+    let spacing = pc.spacing_diameters * p.diameter;
+    let width = spacing + pc.depth_diameters * p.diameter;
+    let depth = (pc.depth_diameters * p.diameter).max(pc.min_depth);
+    let name = pc.name.as_str();
     if let Some(e) = store.iter().find(|e| {
         e.name.as_deref() == Some(name) && footing_type(e).is_some_and(|t| t.piles.is_some())
     }) {
