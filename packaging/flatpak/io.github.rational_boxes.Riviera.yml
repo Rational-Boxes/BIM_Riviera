@@ -225,7 +225,7 @@ modules:
       - mkdir -p /app/share/riviera/libraries && cp -r libraries/. /app/share/riviera/libraries/
       # Shipped standards text, loaded at runtime so values can be corrected without
       # recompiling (crates/riviera-core/src/standards_data.rs).
-      - mkdir -p /app/share/riviera/rules && cp -r schemas/bath schemas/vt schemas/rules schemas/station schemas/egress schemas/interiors schemas/retail /app/share/riviera/rules/
+      - mkdir -p /app/share/riviera/rules && cp -r schemas/bath schemas/vt schemas/rules schemas/station schemas/egress schemas/interiors schemas/retail schemas/catalogues /app/share/riviera/rules/
       - mkdir -p /app/share/riviera/data && cp -r crates/riviera-core/data/. /app/share/riviera/data/
       - mkdir -p /app/share/riviera/rules/codes && cp schemas/codes/codes.json /app/share/riviera/rules/codes/
 

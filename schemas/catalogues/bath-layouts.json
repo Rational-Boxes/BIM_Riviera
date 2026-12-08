@@ -1,0 +1,3292 @@
+{
+  "format": "riviera.bath-layouts-1",
+  "title": "Bathroom layout templates and locker-room/sauna/steam-room layout constants",
+  "edition": "Values transcribed verbatim from bath_layouts.rs/bath_cores.rs constants (survey §5.4, 2026-12-08).",
+  "jurisdiction": "multiple",
+  "bath_layouts": {
+    "templates": [
+      {
+        "id": "full_bath",
+        "title": "Full bath (US, 5 × 8 ft)",
+        "end": "Bath, 60 × 30 in",
+        "run": [
+          "WC, close-coupled",
+          "Lavatory, pedestal"
+        ],
+        "grab_bars": false
+      },
+      {
+        "id": "three_quarter_bath",
+        "title": "Three-quarter bath (shower)",
+        "end": null,
+        "run": [
+          "Shower tray, 900 × 900",
+          "WC, close-coupled",
+          "Lavatory, pedestal"
+        ],
+        "grab_bars": false
+      },
+      {
+        "id": "powder_room",
+        "title": "Powder room",
+        "end": null,
+        "run": [
+          "WC, close-coupled",
+          "Lavatory, wall-hung"
+        ],
+        "grab_bars": false
+      },
+      {
+        "id": "uk_family_bathroom",
+        "title": "Family bathroom (UK)",
+        "end": "Bath, 1700 × 700",
+        "run": [
+          "WC, close-coupled",
+          "Lavatory, pedestal"
+        ],
+        "grab_bars": false
+      },
+      {
+        "id": "en_suite",
+        "title": "En-suite shower room",
+        "end": null,
+        "run": [
+          "Shower tray, 900 × 900",
+          "WC, close-coupled",
+          "Hand-rinse basin"
+        ],
+        "grab_bars": false
+      },
+      {
+        "id": "cloakroom",
+        "title": "Cloakroom WC",
+        "end": null,
+        "run": [
+          "WC, close-coupled",
+          "Hand-rinse basin"
+        ],
+        "grab_bars": false
+      },
+      {
+        "id": "accessible_single_user",
+        "title": "Accessible single-user toilet",
+        "end": null,
+        "run": [
+          "WC, accessible height",
+          "Lavatory, wall-hung"
+        ],
+        "grab_bars": true
+      }
+    ],
+    "locker_room": {
+      "locker": [
+        0.381,
+        0.457
+      ],
+      "bench": [
+        1.83,
+        0.305
+      ],
+      "accessible_bench": [
+        1.065,
+        0.61
+      ],
+      "gang_pitch": 0.75,
+      "drying_zone": 1.2,
+      "default_aisle": 0.9,
+      "accessible_share": 0.05,
+      "accessible_bench_clearance": 1.22
+    },
+    "sauna": {
+      "module": 0.6,
+      "upper_depth": 0.6,
+      "lower_depth": 0.45,
+      "walkway": 0.7,
+      "accessible_depth": 0.61,
+      "bench_top_min": 0.45,
+      "bench_top_max": 1.2,
+      "accessible_top": 0.46,
+      "lower_drop": 0.45,
+      "lower_min": 0.4,
+      "single_max": 0.9,
+      "lower_top": 0.45,
+      "vents": {
+        "inlet_from_wall": 0.85,
+        "inlet_height": 0.1,
+        "outlet_below_ceiling": 0.15,
+        "low_outlet_height": 0.15
+      }
+    },
+    "steam_room": {
+      "module": 0.6,
+      "accessible_depth": 0.61,
+      "bench_depth": 0.45,
+      "walkway": 0.7,
+      "min_ceiling_low": 1.8
+    },
+    "steam_wall": {
+      "width": 0.13,
+      "layers": [
+        {
+          "function": "finish2",
+          "material": "Gypsum board",
+          "thickness": 0.0127
+        },
+        {
+          "function": "structure",
+          "material": "Steel stud, 20 ga at 406 mm",
+          "thickness": 0.092
+        },
+        {
+          "function": "membrane",
+          "material": "Vapour retarder, lapped over the pan",
+          "thickness": 0.0
+        },
+        {
+          "function": "substrate",
+          "material": "Cement backer board",
+          "thickness": 0.0127
+        },
+        {
+          "function": "membrane",
+          "material": "Bonded waterproof membrane",
+          "thickness": 0.0
+        },
+        {
+          "function": "finish1",
+          "material": "Tile and setting bed",
+          "thickness": 0.012
+        }
+      ]
+    },
+    "toilet_core": {
+      "partition_thickness": 0.025,
+      "partition_raise": 0.305,
+      "panel_height": 1.475,
+      "screen_out": 0.455,
+      "screen_height": 1.525,
+      "pitch": 0.762,
+      "side": 0.381,
+      "wc_offset_accessible": 0.455,
+      "door_widths": {
+        "standard": 0.61,
+        "other": 0.915
+      },
+      "compartments": {
+        "england": {
+          "pack_ids": [
+            "england_adm"
+          ],
+          "standard": {
+            "width": 0.91,
+            "depth": 1.74
+          },
+          "ambulatory": {
+            "width": 0.92,
+            "depth": 1.465
+          },
+          "accessible": {
+            "width": 1.525,
+            "depth": 1.5
+          }
+        },
+        "default": {
+          "standard": {
+            "width": 0.915,
+            "depth": 1.525
+          },
+          "ambulatory": {
+            "width": 0.915,
+            "depth": 1.525
+          },
+          "accessible": {
+            "width": 1.525,
+            "min_depth": 1.5
+          }
+        }
+      },
+      "clauses": {
+        "partition": "IPC 405.3.4",
+        "screens": "IPC 405.3.5",
+        "pitch": "IPC 405.3.1",
+        "accessible_compartment": "ADA 604.8.1.1"
+      }
+    },
+    "interior_templates": [
+      {
+        "id": "bedroom_queen",
+        "title": "Bedroom, queen bed",
+        "pieces": [
+          {
+            "item": "Bed, queen 60 × 80 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "op": "+",
+                            "args": [
+                              {
+                                "size": [
+                                  "Bed, queen 60 × 80 in",
+                                  0
+                                ]
+                              },
+                              {
+                                "size": [
+                                  "Nightstand",
+                                  0
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  -0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, queen 60 × 80 in",
+                              0
+                            ]
+                          },
+                          {
+                            "size": [
+                              "Nightstand",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dresser",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          }
+        ]
+      },
+      {
+        "id": "bedroom_king",
+        "title": "Bedroom, king bed",
+        "pieces": [
+          {
+            "item": "Bed, king 76 × 80 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "op": "+",
+                            "args": [
+                              {
+                                "size": [
+                                  "Bed, king 76 × 80 in",
+                                  0
+                                ]
+                              },
+                              {
+                                "size": [
+                                  "Nightstand",
+                                  0
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  -0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, king 76 × 80 in",
+                              0
+                            ]
+                          },
+                          {
+                            "size": [
+                              "Nightstand",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dresser",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          }
+        ]
+      },
+      {
+        "id": "bedroom_twin",
+        "title": "Bedroom, two twin beds",
+        "pieces": [
+          {
+            "item": "Bed, twin 38 × 75 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "neg",
+                "args": [
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, twin 38 × 75 in",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.4
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Bed, twin 38 × 75 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Bed, twin 38 × 75 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.4
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dresser",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          }
+        ]
+      },
+      {
+        "id": "bedroom_uk_double",
+        "title": "Bedroom, double bed (UK)",
+        "pieces": [
+          {
+            "item": "Bed, principal double 1500 × 2000",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "op": "+",
+                            "args": [
+                              {
+                                "size": [
+                                  "Bed, principal double 1500 × 2000",
+                                  0
+                                ]
+                              },
+                              {
+                                "size": [
+                                  "Nightstand",
+                                  0
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  -0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, principal double 1500 × 2000",
+                              0
+                            ]
+                          },
+                          {
+                            "size": [
+                              "Nightstand",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Wardrobe, double 1200 × 600",
+            "along": {
+              "kind": "right_wall"
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "left"
+          },
+          {
+            "item": "Chest of drawers 750 × 450",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          }
+        ]
+      },
+      {
+        "id": "living_room",
+        "title": "Living room",
+        "pieces": [
+          {
+            "item": "Sofa, 3-seat 1850 × 850",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Coffee table 1050 × 500",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "at",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Sofa, 3-seat 1850 × 850",
+                      1
+                    ]
+                  },
+                  0.45,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Coffee table 1050 × 500",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Armchair 850 × 850",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "neg",
+                "args": [
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Coffee table 1050 × 500",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.45,
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Armchair 850 × 850",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "at",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Sofa, 3-seat 1850 × 850",
+                      1
+                    ]
+                  },
+                  0.45,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Coffee table 1050 × 500",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "right"
+          },
+          {
+            "item": "Armchair 850 × 850",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Coffee table 1050 × 500",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.45,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Armchair 850 × 850",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "at",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Sofa, 3-seat 1850 × 850",
+                      1
+                    ]
+                  },
+                  0.45,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Coffee table 1050 × 500",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "left"
+          },
+          {
+            "item": "Storage unit 1500 × 500",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          }
+        ]
+      },
+      {
+        "id": "dining_4",
+        "title": "Dining room, 4 seats",
+        "pieces": [
+          {
+            "item": "Dining table, 4 seats 48 × 30 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "-",
+                "args": [
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "size": [
+                                  "Dining table, 4 seats 48 × 30 in",
+                                  1
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.05
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining table, 4 seats 48 × 30 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      1.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "-",
+                "args": [
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "size": [
+                                  "Dining table, 4 seats 48 × 30 in",
+                                  1
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.05
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 4 seats 48 × 30 in",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      1.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining table, 4 seats 48 × 30 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          }
+        ]
+      },
+      {
+        "id": "dining_6",
+        "title": "Dining room, 6 seats",
+        "pieces": [
+          {
+            "item": "Dining table, 6 seats 72 × 36 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          },
+                          3.0
+                        ]
+                      },
+                      0.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "-",
+                "args": [
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "size": [
+                                  "Dining table, 6 seats 72 × 36 in",
+                                  1
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.05
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          },
+                          3.0
+                        ]
+                      },
+                      0.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining table, 6 seats 72 × 36 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          },
+                          3.0
+                        ]
+                      },
+                      1.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "-",
+                "args": [
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "size": [
+                                  "Dining table, 6 seats 72 × 36 in",
+                                  1
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.05
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          },
+                          3.0
+                        ]
+                      },
+                      1.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining table, 6 seats 72 × 36 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          },
+                          3.0
+                        ]
+                      },
+                      2.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "-",
+                "args": [
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "size": [
+                                  "Dining table, 6 seats 72 × 36 in",
+                                  1
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.05
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "neg",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  {
+                    "op": "*",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dining table, 6 seats 72 × 36 in",
+                              0
+                            ]
+                          },
+                          3.0
+                        ]
+                      },
+                      2.5
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining table, 6 seats 72 × 36 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          }
+        ]
+      },
+      {
+        "id": "home_office",
+        "title": "Home office",
+        "pieces": [
+          {
+            "item": "Desk 60 × 30 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "at",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Bookcase 36 in",
+            "along": {
+              "kind": "left_wall"
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "right"
+          }
+        ]
+      },
+      {
+        "id": "private_office",
+        "title": "Private office",
+        "pieces": [
+          {
+            "item": "Desk 60 × 30 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "at",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": -0.35
+            },
+            "out": {
+              "kind": "at",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "size": [
+                      "Task chair",
+                      1
+                    ]
+                  },
+                  0.9,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Dining chair",
+            "along": {
+              "kind": "mid",
+              "value": 0.35
+            },
+            "out": {
+              "kind": "at",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "size": [
+                      "Task chair",
+                      1
+                    ]
+                  },
+                  0.9,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Dining chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Bookcase 36 in",
+            "along": {
+              "kind": "right_wall"
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "left"
+          }
+        ]
+      },
+      {
+        "id": "meeting_room_8",
+        "title": "Meeting room, 8 seats",
+        "pieces": [
+          {
+            "item": "Conference table, 8 seats 96 × 42 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": -0.8
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "neg",
+                "args": [
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Conference table, 8 seats 96 × 42 in",
+                              1
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.1,
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Task chair",
+                              1
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": -0.8
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Conference table, 8 seats 96 × 42 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "neg",
+                "args": [
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Conference table, 8 seats 96 × 42 in",
+                              1
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.1,
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Task chair",
+                              1
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Conference table, 8 seats 96 × 42 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": 0.8
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "neg",
+                "args": [
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Conference table, 8 seats 96 × 42 in",
+                              1
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.1,
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Task chair",
+                              1
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": 0.8
+            },
+            "out": {
+              "kind": "middle",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Conference table, 8 seats 96 × 42 in",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "neg",
+                "args": [
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Conference table, 8 seats 96 × 42 in",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      },
+                      0.1,
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Task chair",
+                              1
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "right"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Conference table, 8 seats 96 × 42 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "left"
+          }
+        ]
+      },
+      {
+        "id": "hotel_king",
+        "title": "Hotel room, king",
+        "pieces": [
+          {
+            "item": "Bed, king 76 × 80 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "op": "+",
+                                "args": [
+                                  {
+                                    "size": [
+                                      "Bed, king 76 × 80 in",
+                                      0
+                                    ]
+                                  },
+                                  {
+                                    "size": [
+                                      "Nightstand",
+                                      0
+                                    ]
+                                  }
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.02
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, king 76 × 80 in",
+                              0
+                            ]
+                          },
+                          {
+                            "size": [
+                              "Nightstand",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dresser",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dresser",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  },
+                  -0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Desk 60 × 30 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "from_opposite",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Luggage rack",
+            "along": {
+              "kind": "left_wall"
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "right"
+          }
+        ]
+      },
+      {
+        "id": "hotel_double_queen",
+        "title": "Hotel room, two queens",
+        "pieces": [
+          {
+            "item": "Bed, queen 60 × 80 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "op": "+",
+                                "args": [
+                                  {
+                                    "size": [
+                                      "Bed, queen 60 × 80 in",
+                                      0
+                                    ]
+                                  },
+                                  {
+                                    "size": [
+                                      "Nightstand",
+                                      0
+                                    ]
+                                  }
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.02
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Bed, queen 60 × 80 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, queen 60 × 80 in",
+                              0
+                            ]
+                          },
+                          {
+                            "size": [
+                              "Nightstand",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dresser",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dresser",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  },
+                  -0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Desk 60 × 30 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "from_opposite",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          }
+        ]
+      },
+      {
+        "id": "hotel_accessible_king",
+        "title": "Hotel room, accessible king",
+        "pieces": [
+          {
+            "item": "Bed, king 76 × 80 in",
+            "along": {
+              "kind": "mid",
+              "value": 0.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "op": "+",
+                                "args": [
+                                  {
+                                    "size": [
+                                      "Bed, king 76 × 80 in",
+                                      0
+                                    ]
+                                  },
+                                  {
+                                    "size": [
+                                      "Nightstand",
+                                      0
+                                    ]
+                                  }
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.02
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, king 76 × 80 in",
+                              0
+                            ]
+                          },
+                          {
+                            "size": [
+                              "Nightstand",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dresser",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dresser",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  },
+                  -0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Desk 60 × 30 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "from_opposite",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Luggage rack",
+            "along": {
+              "kind": "left_wall"
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "right"
+          }
+        ]
+      },
+      {
+        "id": "hotel_junior_suite",
+        "title": "Hotel junior suite, king",
+        "pieces": [
+          {
+            "item": "Bed, king 76 × 80 in",
+            "along": {
+              "kind": "mid",
+              "value": -1.0
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  -1.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "op": "/",
+                            "args": [
+                              {
+                                "op": "+",
+                                "args": [
+                                  {
+                                    "size": [
+                                      "Bed, king 76 × 80 in",
+                                      0
+                                    ]
+                                  },
+                                  {
+                                    "size": [
+                                      "Nightstand",
+                                      0
+                                    ]
+                                  }
+                                ]
+                              },
+                              2.0
+                            ]
+                          },
+                          0.02
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Nightstand",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  -1.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "op": "+",
+                        "args": [
+                          {
+                            "size": [
+                              "Bed, king 76 × 80 in",
+                              0
+                            ]
+                          },
+                          {
+                            "size": [
+                              "Nightstand",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.02
+                ]
+              }
+            },
+            "out": {
+              "kind": "head"
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Dresser",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  -1.0,
+                  {
+                    "op": "neg",
+                    "args": [
+                      {
+                        "op": "/",
+                        "args": [
+                          {
+                            "size": [
+                              "Dresser",
+                              0
+                            ]
+                          },
+                          2.0
+                        ]
+                      }
+                    ]
+                  },
+                  -0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Desk 60 × 30 in",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  -1.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "opposite"
+            },
+            "facing": "toward"
+          },
+          {
+            "item": "Task chair",
+            "along": {
+              "kind": "mid",
+              "value": {
+                "op": "+",
+                "args": [
+                  -1.0,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Desk 60 × 30 in",
+                          0
+                        ]
+                      },
+                      2.0
+                    ]
+                  },
+                  0.05
+                ]
+              }
+            },
+            "out": {
+              "kind": "from_opposite",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Desk 60 × 30 in",
+                      1
+                    ]
+                  },
+                  0.1,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Task chair",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "facing": "away"
+          },
+          {
+            "item": "Luggage rack",
+            "along": {
+              "kind": "left_wall"
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "right"
+          },
+          {
+            "item": "Sofa, 2-seat 1300 × 850",
+            "along": {
+              "kind": "right_wall"
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "left"
+          },
+          {
+            "item": "Coffee table 1050 × 500",
+            "along": {
+              "kind": "from_right",
+              "value": {
+                "op": "+",
+                "args": [
+                  0.02,
+                  {
+                    "size": [
+                      "Sofa, 2-seat 1300 × 850",
+                      1
+                    ]
+                  },
+                  0.45,
+                  {
+                    "op": "/",
+                    "args": [
+                      {
+                        "size": [
+                          "Coffee table 1050 × 500",
+                          1
+                        ]
+                      },
+                      2.0
+                    ]
+                  }
+                ]
+              }
+            },
+            "out": {
+              "kind": "middle",
+              "value": 0.0
+            },
+            "facing": "left"
+          }
+        ]
+      }
+    ],
+    "interior_gap": 0.02,
+    "interior_reach": 30.0
+  }
+}

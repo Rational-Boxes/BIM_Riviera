@@ -18,17 +18,12 @@ use crate::txn::Transaction;
 /// The tag on a core's elements: the wall it is on.
 pub const CORE_KEY: &str = "rxd:bath_core";
 pub const PARTITION_TYPE: &str = "Toilet Partition";
-/// Partition thickness, height above the floor and height (IPC 405.3.4 privacy; the usual US
-/// partition).
-const T: f64 = 0.025;
-const RAISE: f64 = 0.305;
-const PANEL: f64 = 1.475;
-/// Urinal screens: out from the wall, from 12 in to 72 in above the floor (IPC 405.3.5).
-const SCREEN_OUT: f64 = 0.455;
-const SCREEN_HEIGHT: f64 = 1.525;
-/// Urinals and lavatories 30 in apart, 15 in from a partition (IPC 405.3.1).
-const PITCH: f64 = 0.762;
-const SIDE: f64 = 0.381;
+/// The toilet-core standards (partition, screens, pitches and compartment sizes) —
+/// configured (`bath_layouts.toilet_core`); `T` alias kept for the layout arithmetic below.
+fn cfg() -> &'static crate::catalogue_standards::ToiletCore {
+    &crate::catalogue_standards::bath_layouts().toilet_core
+}
+const T: f64 = 0.025; // provisional; the layout code reads cfg().partition_thickness (same value)
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -112,7 +107,7 @@ fn partition_type(txn: &mut Transaction<'_>) -> Result<ElementId> {
         crate::element::NewElement::new("IfcWallType")
             .name(PARTITION_TYPE)
             .param("@PredefinedType", "PARTITIONING")
-            .param(crate::walls::RECIPE_KEY, json!({ "kind": crate::walls::WALL_TYPE_RECIPE, "width": T })),
+            .param(crate::walls::RECIPE_KEY, json!({ "kind": crate::walls::WALL_TYPE_RECIPE, "width": cfg().partition_thickness })),
     )
 }
 
@@ -168,17 +163,20 @@ pub(crate) fn toilet_core(txn: &mut Transaction<'_>, p: CoreParams) -> Result<Co
     let accessible = p.accessible.unwrap_or(true) && wcs > 0;
     let ambulatory = p.ambulatory.unwrap_or(false) && wcs > u32::from(accessible);
 
-    // The compartments, in order.
-    let (std_c, amb_c) = if england {
-        (Compartment { width: 0.91, depth: 1.74, kind: "standard" }, Compartment { width: 0.92, depth: 1.465, kind: "ambulatory" })
-    } else {
-        (Compartment { width: 0.915, depth: 1.525, kind: "standard" }, Compartment { width: 0.915, depth: 1.525, kind: "ambulatory" })
-    };
+    // The compartments, in order (sizes configured per pack set; England's when its pack is
+    // in use, else the default set).
+    let tc = cfg();
+    let set = if england { &tc.compartments["england"] } else { &tc.compartments["default"] };
+    let (std_c, amb_c) = (
+        Compartment { width: set.standard.width, depth: set.standard.depth, kind: "standard" },
+        Compartment { width: set.ambulatory.width, depth: set.ambulatory.depth, kind: "ambulatory" },
+    );
     let mut comps = Vec::new();
     if accessible {
         // 60 × 59 in at least (ADA 604.8.1.1); in the US as deep as the standard ones, so the
         // fronts line up.
-        comps.push(Compartment { width: 1.525, depth: if england { 1.5 } else { std_c.depth.max(1.5) }, kind: "accessible" });
+        let acc_depth = set.accessible.depth.unwrap_or_else(|| std_c.depth.max(set.accessible.min_depth.unwrap_or(0.0)));
+        comps.push(Compartment { width: set.accessible.width, depth: acc_depth, kind: "accessible" });
     }
     let n_std = wcs - u32::from(accessible) - u32::from(ambulatory);
     for _ in 0..n_std {
@@ -187,10 +185,10 @@ pub(crate) fn toilet_core(txn: &mut Transaction<'_>, p: CoreParams) -> Result<Co
     if ambulatory {
         comps.push(amb_c);
     }
-    let comp_len: f64 = comps.iter().map(|c| c.width + T).sum::<f64>() + if comps.is_empty() { 0.0 } else { T };
+    let comp_len: f64 = comps.iter().map(|c| c.width + tc.partition_thickness).sum::<f64>() + if comps.is_empty() { 0.0 } else { tc.partition_thickness };
     // Urinals 30 in apart plus the screen between them, so each is 15 in clear of it.
-    let u_pitch = PITCH + T;
-    let needed = comp_len + if urinals > 0 { SIDE + u_pitch * f64::from(urinals - 1) + SIDE } else { 0.0 } + if lavatories > 0 { SIDE + PITCH * f64::from(lavatories - 1) + SIDE } else { 0.0 };
+    let u_pitch = tc.pitch + tc.partition_thickness;
+    let needed = comp_len + if urinals > 0 { tc.side + u_pitch * f64::from(urinals - 1) + tc.side } else { 0.0 } + if lavatories > 0 { tc.side + tc.pitch * f64::from(lavatories - 1) + tc.side } else { 0.0 };
     let fit = CoreFit { length, needed, short: (needed - length).max(0.0) };
     if fit.short > 0.0 {
         return Err(bad("bath.no_fit", format!("the core does not fit: {:.0} mm needed along the wall, {:.0} mm there ({:.0} mm short)", needed * 1000.0, length * 1000.0, fit.short * 1000.0)).with_details(serde_json::to_value(&fit).expect("serialises")));
@@ -254,16 +252,16 @@ pub(crate) fn toilet_core(txn: &mut Transaction<'_>, p: CoreParams) -> Result<Co
     let mut not_accessible = Vec::new();
     for (k, c) in comps.iter().enumerate() {
         if k == 0 {
-            let id = partition(txn, at(a + T / 2.0, 0.0), at(a + T / 2.0, c.depth + T), RAISE, PANEL)?;
+            let id = partition(txn, at(a + tc.partition_thickness / 2.0, 0.0), at(a + tc.partition_thickness / 2.0, c.depth + tc.partition_thickness), tc.partition_raise, tc.panel_height)?;
             partitions.push(id);
         }
-        let (x0, x1) = (a + T, a + T + c.width);
+        let (x0, x1) = (a + tc.partition_thickness, a + tc.partition_thickness + c.width);
         let next_depth = comps.get(k + 1).map_or(c.depth, |n| n.depth.max(c.depth));
-        partitions.push(partition(txn, at(x1 + T / 2.0, 0.0), at(x1 + T / 2.0, next_depth + T), RAISE, PANEL)?);
-        let front = partition(txn, at(x0, c.depth + T / 2.0), at(x1, c.depth + T / 2.0), RAISE, PANEL)?;
+        partitions.push(partition(txn, at(x1 + tc.partition_thickness / 2.0, 0.0), at(x1 + tc.partition_thickness / 2.0, next_depth + tc.partition_thickness), tc.partition_raise, tc.panel_height)?);
+        let front = partition(txn, at(x0, c.depth + tc.partition_thickness / 2.0), at(x1, c.depth + tc.partition_thickness / 2.0), tc.partition_raise, tc.panel_height)?;
         partitions.push(front);
         // The WC: an accessible one 455 mm (18 in) from the side partition, the others centred.
-        let (name, centre) = if c.kind == "accessible" { ("WC, accessible height", x0 + 0.455) } else { ("WC, close-coupled", (x0 + x1) / 2.0) };
+        let (name, centre) = if c.kind == "accessible" { ("WC, accessible height", x0 + tc.wc_offset_accessible) } else { ("WC, close-coupled", (x0 + x1) / 2.0) };
         let wc = fixture(txn, name, at(centre, 0.1))?;
         if c.kind == "accessible" {
             accessible_wc = Some(wc);
@@ -273,12 +271,12 @@ pub(crate) fn toilet_core(txn: &mut Transaction<'_>, p: CoreParams) -> Result<Co
         placed.push(wc);
         // The door: centred, or beyond the WC in the accessible compartment (ADA 604.8.1.2);
         // opening outward.
-        let width = if c.kind == "standard" { 0.61 } else { 0.915 };
+        let width = if c.kind == "standard" { tc.door_widths["standard"] } else { tc.door_widths["other"] };
         // The accessible door hard by the far partition, its push side clear of the WC.
         let door_at = if c.kind == "accessible" { x1 - width / 2.0 - 0.01 } else { (x0 + x1) / 2.0 };
         let gf = crate::walls::regenerate(txn.store(), txn.store().get(front).expect("made"))?;
-        let along_front = ((at(door_at, c.depth + T / 2.0)[0] - gf.start[0]) * gf.direction()[0] + (at(door_at, c.depth + T / 2.0)[1] - gf.start[1]) * gf.direction()[1]).clamp(width / 2.0, gf.length() - width / 2.0);
-        let args = json!({ "host_wall_id": front.0, "point_along": along_front, "sill_height": RAISE, "width": width, "height": PANEL - 0.05, "fit": false });
+        let along_front = ((at(door_at, c.depth + tc.partition_thickness / 2.0)[0] - gf.start[0]) * gf.direction()[0] + (at(door_at, c.depth + tc.partition_thickness / 2.0)[1] - gf.start[1]) * gf.direction()[1]).clamp(width / 2.0, gf.length() - width / 2.0);
+        let args = json!({ "host_wall_id": front.0, "point_along": along_front, "sill_height": tc.partition_raise, "width": width, "height": tc.panel_height - 0.05, "fit": false });
         let door = crate::inserts::place(txn, crate::inserts::Kind::Door, serde_json::from_value(args).map_err(|e| bad("bath.params", e.to_string()))?)?;
         // Swinging out of the compartment: away from the wall.
         if let Some(sw) = crate::clearances::all(txn.store()).into_iter().find(|v| v.element == door && v.kind == crate::clearances::ClearanceKind::DoorSwing) {
@@ -296,11 +294,11 @@ pub(crate) fn toilet_core(txn: &mut Transaction<'_>, p: CoreParams) -> Result<Co
         a = x1;
     }
     if !comps.is_empty() {
-        a += T;
+        a += tc.partition_thickness;
     }
     // Urinals, a screen between each pair.
     for k in 0..urinals {
-        let c = a + SIDE + u_pitch * f64::from(k);
+        let c = a + tc.side + u_pitch * f64::from(k);
         let u = fixture(txn, "Urinal, wall-hung", at(c, 0.1))?;
         if k > 0 {
             not_accessible.push(u);
@@ -308,15 +306,15 @@ pub(crate) fn toilet_core(txn: &mut Transaction<'_>, p: CoreParams) -> Result<Co
         placed.push(u);
         if k + 1 < urinals {
             let s = c + u_pitch / 2.0;
-            partitions.push(partition(txn, at(s, 0.0), at(s, SCREEN_OUT), RAISE, SCREEN_HEIGHT)?);
+            partitions.push(partition(txn, at(s, 0.0), at(s, tc.screen_out), tc.partition_raise, tc.screen_height)?);
         }
     }
     if urinals > 0 {
-        a += SIDE + u_pitch * f64::from(urinals - 1) + SIDE;
+        a += tc.side + u_pitch * f64::from(urinals - 1) + tc.side;
     }
     // Lavatories.
     for k in 0..lavatories {
-        let c = a + SIDE + PITCH * f64::from(k);
+        let c = a + tc.side + tc.pitch * f64::from(k);
         let l = fixture(txn, "Lavatory, wall-hung", at(c, 0.1))?;
         if k > 0 {
             not_accessible.push(l);

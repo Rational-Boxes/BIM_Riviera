@@ -64,54 +64,140 @@ impl Library {
     }
 }
 
-/// One item.
-#[derive(Debug)]
+/// One catalogue item (from the configured catalogue, survey §5.4): its metadata is text,
+/// its shape is a named compiled builder with configured arguments (or an op list).
+#[derive(Debug, Clone)]
 pub struct Item {
     pub library: Library,
-    pub folder: &'static str,
-    pub name: &'static str,
+    pub folder: String,
+    pub name: String,
     pub category: C,
     /// Its IFC predefined type; for USERDEFINED, `kind` is its ElementType.
-    pub predefined: &'static str,
-    pub kind: Option<&'static str>,
-    pub uniclass: Option<&'static str>,
+    pub predefined: String,
+    pub kind: Option<String>,
+    pub uniclass: Option<String>,
     pub color: [f32; 4],
     /// What it is, and where its size comes from.
-    pub description: &'static str,
+    pub description: String,
     /// Source IDs in SOURCE_REGISTER.md; empty when its size is judgement (EXPERT_REVIEW E-103).
-    pub source: &'static str,
-    shape: fn() -> Shape,
-    connectors: fn() -> Vec<Connector>,
-    /// Properties on its type (a light fixture's mounting and placing types and wattage).
-    params: fn() -> Vec<(&'static str, serde_json::Value)>,
+    pub source: String,
+    shape_spec: crate::catalogue_standards::ShapeSpec,
+    connector_specs: Vec<crate::catalogue_standards::ConnectorSpec>,
+    params_spec: Option<crate::catalogue_standards::FurnishingParams>,
+}
+
+fn library_of(key: &str) -> Library {
+    match key {
+        "interiors" => Library::Interiors,
+        "gym" => Library::Gym,
+        "retail" => Library::Retail,
+        "pools" => Library::Pools,
+        "foodservice" => Library::Foodservice,
+        other => panic!("catalogue: unknown library {other:?}"),
+    }
+}
+
+fn category_of(key: &str) -> C {
+    serde_json::from_value(serde_json::json!(key)).unwrap_or_else(|_| panic!("catalogue: unknown category {key:?}"))
 }
 
 impl Item {
     pub(crate) fn shape(&self) -> Shape {
-        (self.shape)()
+        build_shape(&self.shape_spec)
     }
 
-    pub(crate) fn params(&self) -> Vec<(&'static str, serde_json::Value)> {
-        (self.params)()
+    pub(crate) fn connectors(&self) -> Vec<Connector> {
+        self.connector_specs.iter().map(connector_of).collect()
+    }
+
+    pub(crate) fn params(&self) -> Vec<(String, serde_json::Value)> {
+        match &self.params_spec {
+            Some(crate::catalogue_standards::FurnishingParams::Foodservice { foodservice }) => vec![(crate::foodservice::KEY.to_owned(), serde_json::json!({ "role": foodservice.role, "duty": foodservice.duty, "flame": foodservice.flame, "grease": foodservice.grease, "surface": foodservice.surface, "indirect": foodservice.indirect }))],
+            Some(crate::catalogue_standards::FurnishingParams::Fixture { fixture: fi }) => fixture_params(fi).into_iter().map(|(k, v)| (k.to_owned(), v)).collect(),
+            None => Vec::new(),
+        }
     }
 }
 
-fn none() -> Vec<Connector> {
-    Vec::new()
-}
-
-fn no_params() -> Vec<(&'static str, serde_json::Value)> {
-    Vec::new()
-}
-
-/// A light fixture's `Pset_LightFixtureTypeCommon`: mounting, placing and wattage
-/// (research/15 D4).
-fn fixture(mounting: &str, placing: &str, watts: f64) -> Vec<(&'static str, serde_json::Value)> {
+fn fixture_params(f: &crate::catalogue_standards::FixtureInfo) -> Vec<(&'static str, serde_json::Value)> {
     vec![
-        ("Pset_LightFixtureTypeCommon.LightFixtureMountingType", serde_json::json!({ "type": "IfcLabel", "value": mounting })),
-        ("Pset_LightFixtureTypeCommon.LightFixturePlacingType", serde_json::json!({ "type": "IfcLabel", "value": placing })),
-        ("Pset_LightFixtureTypeCommon.TotalWattage", serde_json::json!({ "type": "IfcPowerMeasure", "value": watts })),
+        ("Pset_LightFixtureTypeCommon.LightFixtureMountingType", serde_json::json!({ "type": "IfcLabel", "value": f.mounting })),
+        ("Pset_LightFixtureTypeCommon.LightFixturePlacingType", serde_json::json!({ "type": "IfcLabel", "value": f.placing })),
+        ("Pset_LightFixtureTypeCommon.TotalWattage", serde_json::json!({ "type": "IfcPowerMeasure", "value": f.watts })),
     ]
+}
+
+fn classification_of(key: &str) -> crate::mep::Classification {
+    serde_json::from_value(serde_json::json!(key)).unwrap_or_else(|_| panic!("catalogue: unknown classification {key:?}"))
+}
+
+fn connector_of(c: &crate::catalogue_standards::ConnectorSpec) -> Connector {
+    use crate::catalogue_standards::ConnectorSpec::*;
+    match c {
+        Power { va, voltage, z, back } => power(*va, *voltage, *z, *back),
+        Gas { d, back } => gas(*d, *back),
+        ThreePhase { kw, back } => three_phase(*kw, *back),
+        Water { name, classification, x, back, z, d, fu } => water(name, classification_of(classification), *x, *back, *z, *d, *fu),
+        Waste { x, y, z, d, fu } => waste(*x, *y, *z, *d, *fu),
+        BathConnectors { .. } | ShowerConnectors { .. } | Pipe { .. } | PowerNamed { .. } => panic!("catalogue: connector kind belongs to the bathroom catalogue"),
+    }
+}
+
+/// Applies cuboid/prism ops to a shape (the op-list form of a configured shape).
+fn apply_ops(mut s: Shape, ops: &[crate::catalogue_standards::ShapeOp]) -> Shape {
+    use crate::catalogue_standards::ShapeOp::*;
+    for op in ops {
+        s = match op {
+            Cuboid { cuboid } => s.cuboid(cuboid[0], cuboid[1], cuboid[2]),
+            PrismRounded { prism_rounded, z } => s.prism(&rounded(prism_rounded.centre, prism_rounded.w, prism_rounded.d, prism_rounded.r), z[0], z[1]),
+            PrismBowl { prism_bowl, z } => s.prism(&crate::bath_components::bowl(prism_bowl.back, prism_bowl.w, prism_bowl.depth), z[0], z[1]),
+        };
+    }
+    s
+}
+
+/// Builds a configured shape: a named compiled builder with its arguments, plus any chained
+/// ops. The builders are the former Rust closures.
+fn build_shape(spec: &crate::catalogue_standards::ShapeSpec) -> Shape {
+    use crate::catalogue_standards::{arg_bool, arg_f64, arg_usize};
+    let a = &spec.args;
+    let f = |i: usize| arg_f64(a, i, &spec.builder);
+    let mut s = match spec.builder.as_str() {
+        "bed" => bed(f(0), f(1), f(2)),
+        "table" => table(f(0), f(1), f(2)),
+        "round_table" => round_table(f(0), f(1)),
+        "chair" => chair(f(0), f(1), f(2), f(3)),
+        "sofa" => sofa(f(0), f(1), f(2), f(3), f(4)),
+        "cabinet" => cabinet(f(0), f(1), f(2)),
+        "block" => block(f(0), f(1), f(2)),
+        "shelves" => shelves(f(0), f(1), f(2), arg_usize(a, 3, "shelves")),
+        "gondola" => gondola(f(0), f(1), f(2), arg_usize(a, 3, "gondola"), arg_bool(a, 4, "gondola")),
+        "rounder" => rounder(f(0), f(1)),
+        "machine" => machine(f(0), f(1), f(2), f(3)),
+        "rack" => rack(f(0), f(1), f(2)),
+        "checkstand" => checkstand(f(0), f(1), f(2)),
+        "ceiling_fan" => ceiling_fan(f(0), f(1)),
+        "chandelier" => chandelier(f(0), f(1)),
+        "pendant" => pendant(f(0), f(1)),
+        "sconce" => sconce(f(0), f(1), f(2)),
+        "lamp" => lamp(f(0), f(1), f(2)),
+        "on_legs" => on_legs(f(0), f(1), f(2), f(3)),
+        "cooker" => cooker(f(0), f(1), f(2), f(3), f(4)),
+        "on_stand" => on_stand(f(0), f(1), f(2), f(3)),
+        "work_table" => work_table(f(0), f(1), f(2)),
+        "sink_table" => sink_table(f(0), f(1), f(2), f(3)),
+        "pool_ladder" => pool_ladder(f(0), f(1), f(2), arg_usize(a, 3, "pool_ladder")),
+        "pool_lift" => pool_lift(f(0), f(1)),
+        "lifeguard_chair" => lifeguard_chair(f(0), f(1), f(2)),
+        "diving_board" => diving_board(f(0), f(1), f(2)),
+        "ops" => apply_ops(Shape::default(), &spec.ops),
+        "legs" => legs(apply_ops(Shape::default(), &spec.base_ops), f(0), f(1), f(2), f(3)),
+        other => panic!("catalogue: unknown shape builder {other:?}"),
+    };
+    if !spec.then.is_empty() {
+        s = apply_ops(s, &spec.then);
+    }
+    s
 }
 
 const WOOD: [f32; 4] = [0.62, 0.47, 0.32, 1.0];
@@ -430,162 +516,32 @@ fn diving_board(l: f64, w: f64, h: f64) -> Shape {
 
 // ---- The catalogue ----
 
-macro_rules! item {
-    ($lib:ident, $folder:expr, $name:expr, $cat:ident, $pre:expr, $kind:expr, $uni:expr, $color:expr, $desc:expr, $src:expr, $shape:expr) => {
-        item!($lib, $folder, $name, $cat, $pre, $kind, $uni, $color, $desc, $src, $shape, none)
-    };
-    ($lib:ident, $folder:expr, $name:expr, $cat:ident, $pre:expr, $kind:expr, $uni:expr, $color:expr, $desc:expr, $src:expr, $shape:expr, $conn:expr) => {
-        item!($lib, $folder, $name, $cat, $pre, $kind, $uni, $color, $desc, $src, $shape, $conn, no_params)
-    };
-    ($lib:ident, $folder:expr, $name:expr, $cat:ident, $pre:expr, $kind:expr, $uni:expr, $color:expr, $desc:expr, $src:expr, $shape:expr, $conn:expr, $params:expr) => {
-        Item { library: Library::$lib, folder: $folder, name: $name, category: C::$cat, predefined: $pre, kind: $kind, uniclass: $uni, color: $color, description: $desc, source: $src, shape: $shape, connectors: $conn, params: $params }
-    };
-}
-
-/// The catalogue.
+/// The catalogue: the configured items (`catalogues/furnishings.json`, runtime-loaded so a
+/// human can refine a size without recompiling), mapped to owned items.
 pub fn catalogue() -> Vec<Item> {
-    vec![
-        // ---- Interiors: bedroom (research/15 D1) ----
-        item!(Interiors, "Bedroom", "Bed, twin 38 × 75 in", Furniture, "BED", None, Some("Pr_40_50_06_77"), LINEN, "A twin mattress 38 × 75 in on a frame 2 in larger each side; mattress top 24 in.", "S1476", || bed(38.0 * IN, 75.0 * IN, 0.61)),
-        item!(Interiors, "Bedroom", "Bed, full 54 × 75 in", Furniture, "BED", None, Some("Pr_40_50_06_24"), LINEN, "A full (double) mattress 54 × 75 in on its frame; mattress top 24 in.", "S1476", || bed(54.0 * IN, 75.0 * IN, 0.61)),
-        item!(Interiors, "Bedroom", "Bed, queen 60 × 80 in", Furniture, "BED", None, Some("Pr_40_50_06_24"), LINEN, "A queen mattress 60 × 80 in on its frame; mattress top 24 in.", "S1476", || bed(60.0 * IN, 80.0 * IN, 0.61)),
-        item!(Interiors, "Bedroom", "Bed, king 76 × 80 in", Furniture, "BED", None, Some("Pr_40_50_06_24"), LINEN, "An Eastern king mattress 76 × 80 in on its frame; mattress top 24 in.", "S1476", || bed(76.0 * IN, 80.0 * IN, 0.61)),
-        item!(Interiors, "Bedroom", "Bed, single 900 × 1900", Furniture, "BED", None, Some("Pr_40_50_06_77"), LINEN, "Approved Document M's single bed, 900 × 1900 mm.", "S1465", || bed(0.9, 1.9, 0.55)),
-        item!(Interiors, "Bedroom", "Bed, double 1350 × 1900", Furniture, "BED", None, Some("Pr_40_50_06_24"), LINEN, "Approved Document M's other double bed, 1350 × 1900 mm.", "S1465", || bed(1.35, 1.9, 0.55)),
-        item!(Interiors, "Bedroom", "Bed, principal double 1500 × 2000", Furniture, "BED", None, Some("Pr_40_50_06_24"), LINEN, "Approved Document M's principal double bed, 1500 × 2000 mm.", "S1465", || bed(1.5, 2.0, 0.55)),
-        item!(Interiors, "Bedroom", "Nightstand", Furniture, "USERDEFINED", Some("Nightstand"), None, WOOD, "22 × 16 in, 26 in high: about level with a mattress top.", "S1503", || cabinet(22.0 * IN, 16.0 * IN, 26.0 * IN)),
-        item!(Interiors, "Bedroom", "Dresser", Furniture, "USERDEFINED", Some("Dresser"), None, WOOD, "60 in wide and 30 in high; its 19 in depth is unverified.", "S1503", || cabinet(60.0 * IN, 19.0 * IN, 30.0 * IN)),
-        item!(Interiors, "Bedroom", "Chest of drawers 750 × 450", Furniture, "USERDEFINED", Some("ChestOfDrawers"), None, WOOD, "Approved Document M's chest of drawers, 750 × 450 mm; its 1000 mm height is judgement.", "S1465", || cabinet(0.75, 0.45, 1.0)),
-        item!(Interiors, "Bedroom", "Wardrobe, double 1200 × 600", Furniture, "USERDEFINED", Some("Wardrobe"), None, WOOD, "Approved Document M's double wardrobe, 1200 × 600 mm, 2010 mm high (a PAX frame's height).", "S1465 S1477", || cabinet(1.2, 0.6, 2.01)),
-        item!(Interiors, "Bedroom", "Luggage rack", Furniture, "USERDEFINED", Some("LuggageRack"), None, WOOD, "A hotel luggage rack, 24 × 17½ in and 22 in high.", "S1499", || table(24.0 * IN, 17.5 * IN, 22.0 * IN)),
-        // ---- Interiors: living ----
-        item!(Interiors, "Living", "Sofa, 3-seat 1850 × 850", Furniture, "SOFA", None, Some("Pr_40_50_12_81"), FABRIC, "Approved Document M's 3-seat settee, 1850 × 850 mm; seat 430 mm, back 850 mm.", "S1465 S1490", || sofa(1.85, 0.85, 0.43, 0.85, 0.2)),
-        item!(Interiors, "Living", "Sofa, 2-seat 1300 × 850", Furniture, "SOFA", None, Some("Pr_40_50_12_76"), FABRIC, "Approved Document M's 2-seat settee, 1300 × 850 mm.", "S1465 S1490", || sofa(1.3, 0.85, 0.43, 0.85, 0.2)),
-        item!(Interiors, "Living", "Armchair 850 × 850", Furniture, "CHAIR", None, Some("Pr_40_50_12_48"), FABRIC, "Approved Document M's armchair, 850 × 850 mm.", "S1465 S1490", || sofa(0.85, 0.85, 0.43, 0.85, 0.18)),
-        item!(Interiors, "Living", "Coffee table 1050 × 500", Furniture, "TABLE", Some("CoffeeTable"), Some("Pr_40_50_21_14"), WOOD, "Approved Document M's coffee table, 1050 × 500 mm; its 450 mm height is judgement.", "S1465", || table(1.05, 0.5, 0.45)),
-        item!(Interiors, "Living", "Occasional table 450 × 450", Furniture, "TABLE", Some("SideTable"), None, WOOD, "Approved Document M's occasional table, 450 × 450 mm, 550 mm high.", "S1465", || table(0.45, 0.45, 0.55)),
-        item!(Interiors, "Living", "Storage unit 1500 × 500", Furniture, "USERDEFINED", Some("StorageUnit"), None, WOOD, "Approved Document M's storage unit for four people, 1500 × 500 mm; its 750 mm height is judgement.", "S1465", || cabinet(1.5, 0.5, 0.75)),
-        item!(Interiors, "Living", "Rug 8 × 10 ft", Furniture, "USERDEFINED", Some("Rug"), Some("Pr_40_50_81"), FABRIC, "A living-room rug, 8 × 10 ft.", "S1480", || block(10.0 * 12.0 * IN, 8.0 * 12.0 * IN, 0.01)),
-        // ---- Interiors: dining ----
-        item!(Interiors, "Dining", "Dining table, 4 seats 48 × 30 in", Furniture, "TABLE", Some("DiningTable"), Some("Pr_40_50_21_22"), WOOD, "A rectangular table for four, 48 × 30 in, 29 in high.", "S1479 S1503", || table(48.0 * IN, 30.0 * IN, 29.0 * IN)),
-        item!(Interiors, "Dining", "Dining table, 6 seats 72 × 36 in", Furniture, "TABLE", Some("DiningTable"), Some("Pr_40_50_21_22"), WOOD, "A rectangular table for six, 72 × 36 in, 29 in high.", "S1479 S1503", || table(72.0 * IN, 36.0 * IN, 29.0 * IN)),
-        item!(Interiors, "Dining", "Dining table, round 42 in", Furniture, "TABLE", Some("DiningTable"), Some("Pr_40_50_21_22"), WOOD, "A round table for two to four, 42 in across, 29 in high.", "S1479 S1503", || round_table(42.0 * IN, 29.0 * IN)),
-        item!(Interiors, "Dining", "Dining chair", Furniture, "CHAIR", None, None, WOOD, "Seat 19 in wide at 18 in high; 20 in deep and 34 in to the top of the back by judgement.", "S1503", || chair(19.0 * IN, 20.0 * IN, 18.0 * IN, 34.0 * IN)),
-        item!(Interiors, "Dining", "Counter stool", Furniture, "CHAIR", Some("Stool"), Some("Pr_40_50_12_85"), WOOD, "Seat 25 in high for a 36 in counter; 16 in square by judgement.", "S1491", || legs(Shape::default().cuboid([-8.0 * IN, 8.0 * IN], [-8.0 * IN, 8.0 * IN], [25.0 * IN - 0.04, 25.0 * IN]), 16.0 * IN, 16.0 * IN, 0.03, 25.0 * IN - 0.04)),
-        // ---- Interiors: events and restaurants (research/20 C5, D3) ----
-        item!(Interiors, "Events", "Banquet round 72 in", Furniture, "TABLE", Some("BanquetTable"), Some("Pr_40_50_21_22"), WOOD, "A banquet round 72 in across and 30 in high, about ten seats.", "S2133 S2126", || round_table(72.0 * IN, 30.0 * IN)),
-        item!(Interiors, "Events", "Banquet round 60 in", Furniture, "TABLE", Some("BanquetTable"), Some("Pr_40_50_21_22"), WOOD, "A banquet round 60 in across and 30 in high, about eight seats.", "S2133", || round_table(60.0 * IN, 30.0 * IN)),
-        item!(Interiors, "Events", "Stack chair 18 × 22 in", Furniture, "CHAIR", Some("StackChair"), None, BLACK, "A banquet stack chair 18 in wide and 22 in deep, its back 35.5 in high (Forbes Aptos).", "S2139", || chair(18.0 * IN, 22.0 * IN, 18.0 * IN, 35.5 * IN)),
-        item!(Interiors, "Events", "Seminar table 18 × 72 in", Furniture, "TABLE", Some("SeminarTable"), Some("Pr_40_50_21_22"), WOOD, "A classroom or seminar table 18 × 72 in, 30 in high, for three.", "S2133", || table(72.0 * IN, 18.0 * IN, 30.0 * IN)),
-        item!(Interiors, "Events", "Cocktail table 30 in", Furniture, "TABLE", Some("CocktailTable"), None, WOOD, "A standing cocktail round 30 in across, 42 in high by judgement.", "S2135", || round_table(30.0 * IN, 42.0 * IN)),
-        item!(Interiors, "Events", "Stage deck 4 × 8 ft, 24 in", Furniture, "USERDEFINED", Some("StageDeck"), None, BLACK, "A staging deck 4 × 8 ft set at 24 in (decks come at 8, 16, 24 and 32 in), rated 200 psf.", "S2134", || block(8.0 * 12.0 * IN, 4.0 * 12.0 * IN, 24.0 * IN)),
-        item!(Interiors, "Events", "Lectern", Furniture, "USERDEFINED", Some("Lectern"), None, WOOD, "A lectern 24 × 18 in, 46 in to its sloped top, by judgement.", "", || block(24.0 * IN, 18.0 * IN, 46.0 * IN)),
-        item!(Interiors, "Dining", "Restaurant table, 2 seats 24 × 30 in", Furniture, "TABLE", Some("DiningTable"), Some("Pr_40_50_21_22"), WOOD, "A two-top 24 × 30 in, 29 in high.", "S2181 S2184", || table(30.0 * IN, 24.0 * IN, 29.0 * IN)),
-        item!(Interiors, "Dining", "Restaurant table, 4 seats 36 × 36 in", Furniture, "TABLE", Some("DiningTable"), Some("Pr_40_50_21_22"), WOOD, "A four-top 36 in square, 29 in high.", "S2181 S2184", || table(36.0 * IN, 36.0 * IN, 29.0 * IN)),
-        // ---- Interiors: office ----
-        item!(Interiors, "Office", "Desk 60 × 30 in", Furniture, "DESK", None, Some("Pr_40_50_21_96"), WOOD, "The commonest desk, 60 × 30 in and 29 in high.", "S1503", || table(60.0 * IN, 30.0 * IN, 29.0 * IN)),
-        item!(Interiors, "Office", "Standing desk 60 × 30 in", Furniture, "DESK", Some("StandingDesk"), Some("Pr_40_50_21_83"), WOOD, "A sit-stand desk, 60 × 30 in, shown at 42 in (BIFMA G1 range 22.0–50.2 in).", "S1482 S1503", || table(60.0 * IN, 30.0 * IN, 42.0 * IN)),
-        item!(Interiors, "Office", "Task chair", Furniture, "CHAIR", Some("TaskChair"), Some("Pr_40_50_12_57"), BLACK, "Seat 20 in wide at 18 in (adjustable about 15–20 in); 24 in square and 40 in high by judgement.", "S1482 S1483", || chair(24.0 * IN, 24.0 * IN, 18.0 * IN, 40.0 * IN)),
-        item!(Interiors, "Office", "Conference table, 8 seats 96 × 42 in", Furniture, "TABLE", Some("ConferenceTable"), Some("Pr_40_50_21_15"), WOOD, "A table for eight, 96 × 42 in (24 in of edge a seat), 29 in high.", "S1479 S1485", || table(96.0 * IN, 42.0 * IN, 29.0 * IN)),
-        item!(Interiors, "Office", "Bookcase 36 in", Furniture, "SHELF", None, None, WOOD, "Five shelves 36 in wide; its 12 in depth and 72 in height are unverified.", "", || shelves(36.0 * IN, 12.0 * IN, 72.0 * IN, 5)),
-        item!(Interiors, "Office", "Reception desk 72 × 30 in", Furniture, "USERDEFINED", Some("ServiceCounter"), None, WOOD, "A work surface at 29 in behind a 42 in transaction ledge, 72 × 30 in.", "S1492", || block(72.0 * IN, 30.0 * IN, 29.0 * IN).cuboid([-36.0 * IN, 36.0 * IN], [-15.0 * IN, -9.0 * IN], [29.0 * IN, 42.0 * IN])),
-        // ---- Interiors: decorative lighting (research/15 D4) ----
-        item!(Interiors, "Fans", "Ceiling fan 52 in", Fan, "USERDEFINED", Some("CEILINGFAN"), None, WHITE, "A ceiling fan 52 in (1.32 m) across, its blades 0.45 m under its canopy; its blades at least 7 ft (2.1 m) up and 30 in from walls by the stricter maker. A fan-light's light kit is a light fixture of its own.", "S1474", || ceiling_fan(52.0 * IN, 0.45), || vec![power(75.0, 120.0, 0.43, 0.0)]),
-        item!(Interiors, "Lighting", "Chandelier 24 in", LightingFixture, "USERDEFINED", Some("Chandelier"), Some("Pr_70_70_48_13"), BRASS, "A chandelier 24 in across and 20 in tall (2.5 in a foot of an 8 ft ceiling), hung from the ceiling; its geometry starts at its bottom.", "S1471", || chandelier(24.0 * IN, 20.0 * IN), || vec![power(240.0, 120.0, 20.0 * IN, 0.0)], || fixture("SUSPENDED", "CEILING", 240.0)),
-        item!(Interiors, "Lighting", "Chandelier 36 in", LightingFixture, "USERDEFINED", Some("Chandelier"), Some("Pr_70_70_48_13"), BRASS, "A chandelier 36 in across and 30 in tall, for a large room or a long table.", "S1471", || chandelier(36.0 * IN, 30.0 * IN), || vec![power(480.0, 120.0, 30.0 * IN, 0.0)], || fixture("SUSPENDED", "CEILING", 480.0)),
-        item!(Interiors, "Lighting", "Pendant 12 in", LightingFixture, "USERDEFINED", Some("Pendant"), Some("Pr_70_70_48_62"), BLACK, "A pendant shade 12 in across and 14 in tall, for islands and tables (24–30 in apart).", "S1472", || pendant(12.0 * IN, 14.0 * IN), || vec![power(60.0, 120.0, 14.0 * IN, 0.0)], || fixture("SUSPENDED", "CEILING", 60.0)),
-        item!(Interiors, "Lighting", "Wall sconce", LightingFixture, "USERDEFINED", Some("Sconce"), None, BRASS, "A wall sconce 6 in wide and 12 in tall, projecting 4 in (ADA §307.2's limit between 27 and 80 in); its back against the wall.", "S1473 S1354", || sconce(6.0 * IN, 4.0 * IN, 12.0 * IN), || vec![power(60.0, 120.0, 6.0 * IN, 2.0 * IN)], || fixture("SURFACE", "WALL", 60.0)),
-        item!(Interiors, "Lighting", "Table lamp", LightingFixture, "USERDEFINED", Some("TableLamp"), Some("Pr_70_70_48_32"), LINEN, "A table lamp 16 in across its shade and 24 in tall: no source gave a size.", "", || lamp(16.0 * IN, 24.0 * IN, 9.0 * IN), || vec![power(60.0, 120.0, 0.1, 0.0)], || fixture("FREESTANDING", "FURNITURE", 60.0)),
-        item!(Interiors, "Lighting", "Floor lamp", LightingFixture, "USERDEFINED", Some("FloorLamp"), Some("Pr_70_70_48_32"), LINEN, "A floor lamp 16 in across its shade and 63 in tall: no source gave a size.", "", || lamp(16.0 * IN, 63.0 * IN, 10.0 * IN), || vec![power(100.0, 120.0, 0.1, 0.0)], || fixture("FREESTANDING", "FLOOR", 100.0)),
-        // ---- Gym: cardio (research/15 A1) ----
-        item!(Gym, "Cardio", "Treadmill, commercial", Furniture, "USERDEFINED", Some("Treadmill"), Some("Pr_40_70_84_91"), BLACK, "211 × 89 cm and 173 cm high (Precor TRM 885); 120 V on its own 20 A circuit. Its user steps on at the rear, its front here.", "S1356", || machine(0.89, 2.11, 1.73, 0.25), || vec![power(1920.0, 120.0, 0.2, 1.055)]),
-        item!(Gym, "Cardio", "Elliptical", Furniture, "USERDEFINED", Some("Elliptical"), Some("Pr_40_70_84_26"), BLACK, "203 × 76 cm, 170 cm high (Precor EFX 885); self-powered.", "S1368", || machine(0.76, 2.03, 1.7, 0.45)),
-        item!(Gym, "Cardio", "Stair climber", Furniture, "USERDEFINED", Some("StairClimber"), Some("Pr_40_70_84_84"), BLACK, "147 × 86 cm, 200 cm high (StairMaster 8Gx); a 12 V supply from an ordinary outlet. Its height and the user's rise need a tall ceiling.", "S1367", || machine(0.86, 1.47, 2.0, 0.6), || vec![power(60.0, 120.0, 0.2, 0.735)]),
-        item!(Gym, "Cardio", "Upright bike", Furniture, "USERDEFINED", Some("ExerciseBike"), Some("Pr_40_70_84_27"), BLACK, "111 × 54 cm, 152 cm high (Life Fitness 95C).", "S1369", || machine(0.54, 1.11, 1.52, 0.8)),
-        item!(Gym, "Cardio", "Recumbent bike", Furniture, "USERDEFINED", Some("ExerciseBike"), Some("Pr_40_70_84_27"), BLACK, "166 × 69 cm, 135 cm high (Life Fitness 95R).", "S1369", || machine(0.69, 1.66, 1.35, 0.6)),
-        item!(Gym, "Cardio", "Indoor cycle", Furniture, "USERDEFINED", Some("ExerciseBike"), Some("Pr_40_70_84_27"), BLACK, "114 × 66 cm, 124 cm high (Keiser M3i); no mains power.", "S1369", || machine(0.66, 1.14, 1.24, 0.9)),
-        item!(Gym, "Cardio", "Rower", Furniture, "USERDEFINED", Some("Rower"), Some("Pr_40_70_84_72"), BLACK, "244 × 61 cm assembled (Concept2 RowErg); its use area is 274 × 122 cm. Its 0.5 m height is judgement.", "S1360", || machine(0.61, 2.44, 0.5, 0.35)),
-        // ---- Gym: strength ----
-        item!(Gym, "Strength", "Leg press, selectorised", Furniture, "USERDEFINED", Some("LegPress"), Some("Pr_40_70_84_46"), STEEL, "201 × 109 cm, 178 cm high (Life Fitness Signature seated leg press); 367 kg.", "S1365", || machine(1.09, 2.01, 1.78, 0.5)),
-        item!(Gym, "Strength", "Cable crossover", Furniture, "USERDEFINED", Some("CableCrossover"), Some("Pr_40_70_84_11"), STEEL, "425 cm wide, 73 cm deep and 239 cm high (Life Fitness Signature CMACO): it must clear ceiling services.", "S1364", || rack(4.25, 0.73, 2.39)),
-        item!(Gym, "Strength", "Power rack", Furniture, "USERDEFINED", Some("PowerRack"), Some("Pr_40_70_84_66"), STEEL, "135 × 86 cm and 230 cm high (Rogue R-3); to be bolted to the floor.", "S1361", || rack(1.35, 0.86, 2.3)),
-        item!(Gym, "Strength", "Half rack", Furniture, "USERDEFINED", Some("HalfRack"), Some("Pr_40_70_84_66"), STEEL, "122 × 124 cm and 234 cm high (Rogue HR-2).", "S1362", || rack(1.22, 1.24, 2.34)),
-        item!(Gym, "Strength", "Smith machine", Furniture, "USERDEFINED", Some("SmithMachine"), Some("Pr_40_70_84_80"), STEEL, "204 × 141 cm and 229 cm high (Matrix Varsity Smith).", "S1371", || rack(2.04, 1.41, 2.29)),
-        // ---- Gym: free weights ----
-        item!(Gym, "Free weights", "Dumbbell rack, two-tier", Furniture, "SHELF", Some("DumbbellRack"), None, STEEL, "229 × 64 cm, 84 cm high (Life Fitness SDR2); its live area is 229 × 155 cm.", "S1366", || shelves(2.29, 0.64, 0.84, 2)),
-        item!(Gym, "Free weights", "Flat bench", Furniture, "USERDEFINED", Some("WeightBench"), None, BLACK, "About 1.3 × 0.6 m and 0.45 m high: no maker's sheet was found.", "", || table(0.6, 1.3, 0.45)),
-        item!(Gym, "Free weights", "Plate tree", Furniture, "USERDEFINED", Some("PlateTree"), None, STEEL, "A 0.7 × 0.7 m base, 1.2 m high: no maker's sheet was found.", "", || block(0.7, 0.7, 0.05).cuboid([-0.04, 0.04], [-0.04, 0.04], [0.05, 1.2])),
-        item!(Gym, "Free weights", "Lifting platform 8 × 8 ft", Furniture, "USERDEFINED", Some("LiftingPlatform"), None, RUBBER, "An 8 × 8 ft (2.44 m) lifting area in a 2.54 m square frame (Rogue 8 × 8 ft Oly), 50 mm high.", "S1363", || block(2.54, 2.54, 0.05)),
-        // ---- Pools: access (research/23 D.4, ARC-POOL-004) ----
-        item!(Pools, "Access", "Pool lift, 300 lb", Transport, "USERDEFINED", Some("Pool Lift"), Some("Pr_65_80_47_64"), STEEL, "A deck-anchored pool lift: a seat 23 in wide (S.R. Smith aXs2) its top 17 in over the deck (ADA 1009.2.5: 16–19 in), lifting 300 lb; the seat swings over the water at its front. Keep the ADA's 36 × 48 in clear deck behind it, and set it where the water is 48 in deep or less.", "S2773 S2836", || pool_lift(23.0 * IN, 17.0 * IN)),
-        item!(Pools, "Access", "Pool ladder, 3 steps", Furniture, "USERDEFINED", Some("Pool Ladder"), Some("Pr_25_30_85_64"), STEEL, "A three-step ladder of 1.90 in stainless rails 21 in apart (the MAHC's 17–24 in), 0.9 m over the deck, treads 12 in apart 75 mm off the wall (3–4 in) (S.R. Smith LF series). Its insertion point is the pool wall's face, the treads at its front in the water.", "S2840 S2762", || pool_ladder(21.0 * IN, 0.9, 1.0, 3)),
-        item!(Pools, "Access", "Grab rail 51 in", Furniture, "USERDEFINED", Some("Grab Rail"), Some("Pr_25_30_36_34"), STEEL, "A 51 in grab rail of 1.90 in tube (DMS-100) for recessed steps, set back 8 in on the deck and curving over the water at its front; one each side, 18–24 in apart (MAHC 4.5.6).", "S2841 S2762", || Shape::default().cuboid([-0.024, 0.024], [0.18, 0.23], [0.0, 0.85]).cuboid([-0.024, 0.024], [-0.2, 0.23], [0.8, 0.85]).cuboid([-0.024, 0.024], [-0.2, -0.15], [-0.4, 0.85])),
-        // ---- Pools: competition and diving ----
-        item!(Pools, "Competition", "Starting platform 24 × 32 in", Furniture, "USERDEFINED", Some("Starting Platform"), Some("Pr_70_75_80_82"), WHITE, "A starting platform with a 24 × 32 in top (Spectrum Record Breaker) 0.6 m over the deck: 0.75 m over the water with it 0.15 m down (FINA 0.50–0.75 m); its front edge at the water. Water 1.35 m deep at least under it (FINA), 6 ft for new pools (MAHC 4.8.3).", "S2837 S2791 S2762", || Shape::default().cuboid([-0.305, 0.305], [-0.406, 0.406], [0.56, 0.6]).cuboid([-0.1, 0.1], [-0.1, 0.35], [0.0, 0.56])),
-        item!(Pools, "Diving", "Diving board 1 m, on stand", Furniture, "USERDEFINED", Some("Diving Board"), Some("Pr_40_30_86_24"), WHITE, "A 1 m springboard 16 ft long and 20 in wide (MAHC Table 4.8.2.2) on a stand under its back half, its top 0.85 m over a deck 0.15 m above the water; about 1.8 m of it over the water (the MAHC's 6 ft from the plummet back to the wall). Its well needs 12 ft at the plummet (Table 4.8.2.3).", "S2762 S2791", || diving_board(16.0 * 12.0 * IN, 20.0 * IN, 0.85)),
-        item!(Pools, "Safety", "Lifeguard chair 6 ft", Furniture, "USERDEFINED", Some("Lifeguard Chair"), Some("Pr_40_30_29_31"), WHITE, "A portable lifeguard chair, its seat 6 ft up on a 52 × 42 in footprint (S.R. Smith Vista), facing the water at its front; the MAHC keeps 4 ft of deck clear round it.", "S2856 S2762", || lifeguard_chair(52.0 * IN, 42.0 * IN, 6.0 * 12.0 * IN)),
-        // ---- Pools: fittings ----
-        item!(Pools, "Fittings", "Main drain cover 300 × 300", Furniture, "USERDEFINED", Some("Main Drain"), Some("Pr_70_55_98_66"), WHITE, "A blockable main drain cover 300 × 300 mm, set in the pool floor: pairs at least 3 ft apart (VGB, WAC 246-260).", "S2775 S2861", || block(0.3, 0.3, 0.03)),
-        item!(Pools, "Fittings", "Main drain cover, unblockable 610 × 760", Furniture, "USERDEFINED", Some("Main Drain"), Some("Pr_70_55_98_66"), WHITE, "A main drain cover 24 × 30 in, larger than the 18 × 23 in blocking element, so the drain is unblockable on its own (16 CFR 1450).", "S2776", || block(0.61, 0.76, 0.03)),
-        item!(Pools, "Fittings", "Underwater light, large niche", LightingFixture, "USERDEFINED", Some("Underwater Light"), None, WHITE, "A pool light in a large wall niche, its face about 10 in across (Pentair), centred 0.75 m below the deck so its lens top is 18 in (457 mm) under water 150 mm below the deck (NEC 680.23(A)(5)); 12 V through a transformer. Its insertion point is the wall's face, the light at its front.", "S2855 S2779", || Shape::default().cuboid([-0.127, 0.127], [-0.04, 0.0], [-0.877, -0.623]), || vec![power(300.0, 12.0, -0.75, 0.0)], || fixture("RECESSED", "WALL", 300.0)),
-        // ---- Retail: shelving (research/15 B1–B7) ----
-        item!(Retail, "Shelving", "Gondola, island 48 in × 72 in", Furniture, "SHELF", Some("Gondola"), Some("Pr_40_30_78_71"), WHITE, "A 48 in island section of two 16 in decks each side of a 2½ in upright (35¾ in overall with the 1¼ in allowance), 72 in high, four shelves a side.", "S1400", || gondola(48.0 * IN, 16.0 * IN, 72.0 * IN, 4, true)),
-        item!(Retail, "Shelving", "Gondola, wall 48 in × 84 in", Furniture, "SHELF", Some("WallGondola"), Some("Pr_40_30_78_71"), WHITE, "A 48 in wall section, a 16 in deck, 84 in high, five shelves.", "S1400", || gondola(48.0 * IN, 16.0 * IN, 84.0 * IN, 5, false)),
-        item!(Retail, "Shelving", "Gondola end cap 36 in", Furniture, "SHELF", Some("EndCap"), Some("Pr_40_30_78_71"), WHITE, "An end unit as wide as a 16 + 16 in island (36 in), 72 in high.", "S1400", || gondola(36.0 * IN, 16.0 * IN, 72.0 * IN, 4, false)),
-        item!(Retail, "Shelving", "Pallet rack bay 96 × 42 in", Furniture, "USERDEFINED", Some("PalletRack"), Some("Pr_40_30_78_70"), STEEL, "A selective rack bay 96 in wide and 42 in deep, 16 ft high, with beams at 6 and 11 ft; anchored, and restrained above 8 ft in public areas.", "S1399", || rack(96.0 * IN, 42.0 * IN, 4.88).cuboid([-48.0 * IN, 48.0 * IN], [-21.0 * IN, 21.0 * IN], [1.83, 1.93]).cuboid([-48.0 * IN, 48.0 * IN], [-21.0 * IN, 21.0 * IN], [3.35, 3.45])),
-        item!(Retail, "Shelving", "Produce table 72 × 48 in", Furniture, "TABLE", Some("ProduceTable"), Some("Pr_40_30_25_71"), WOOD, "A display table 72 × 48 in, its deck at 34 in: no primary sheet was found.", "", || table(72.0 * IN, 48.0 * IN, 34.0 * IN)),
-        // ---- Retail: apparel and showcases ----
-        item!(Retail, "Apparel", "Garment rounder 42 in", Furniture, "USERDEFINED", Some("GarmentRack"), Some("Pr_40_30_78_16"), STEEL, "A round rack 42 in across, its rail at 54 in (adjustable 45–72 in).", "S1403", || rounder(42.0 * IN, 54.0 * IN)),
-        item!(Retail, "Apparel", "Garment rack, 4-way", Furniture, "USERDEFINED", Some("GarmentRack"), Some("Pr_40_30_78_16"), STEEL, "A 42½ in square 4-way, its arms at 60 in (adjustable 48–72 in).", "S1403", || block(0.5, 0.5, 0.05).cuboid([-0.025, 0.025], [-0.025, 0.025], [0.05, 60.0 * IN]).cuboid([-21.25 * IN, 21.25 * IN], [-0.015, 0.015], [60.0 * IN - 0.03, 60.0 * IN]).cuboid([-0.015, 0.015], [-21.25 * IN, 21.25 * IN], [60.0 * IN - 0.03, 60.0 * IN])),
-        item!(Retail, "Apparel", "Mannequin", Furniture, "USERDEFINED", Some("Mannequin"), None, WHITE, "About 20 in across its base and 74 in tall: no source was found.", "", || Shape::default().prism(&rounded([0.0, 0.0], 0.5, 0.5, 0.25), 0.0, 0.03).prism(&rounded([0.0, 0.0], 0.35, 0.22, 0.1), 0.85, 1.6).prism(&rounded([0.0, 0.0], 0.04, 0.04, 0.02), 0.03, 0.85).prism(&rounded([0.0, 0.0], 0.18, 0.2, 0.09), 1.6, 1.88)),
-        item!(Retail, "Showcases", "Showcase, counter 70 in", Furniture, "USERDEFINED", Some("Showcase"), Some("Pr_40_30_78_24"), GLASS, "A counter-height showcase 70 × 20 in, 38 in high, glass above a base; served across, it is a sales counter (ADA §904.4).", "S1405", || block(70.0 * IN, 20.0 * IN, 0.5).cuboid([-35.0 * IN, 35.0 * IN], [-10.0 * IN, 10.0 * IN], [0.5, 38.0 * IN])),
-        item!(Retail, "Showcases", "Cash wrap 72 × 22 in", Furniture, "USERDEFINED", Some("CashWrap"), Some("Pr_40_30_65_65"), WOOD, "A sales counter 72 × 22 × 42 in, with a 36 in long lowered section at 36 in for ADA §904.4.", "S1460 S1354", || Shape::default().cuboid([-36.0 * IN, 0.0], [-11.0 * IN, 11.0 * IN], [0.0, 42.0 * IN]).cuboid([0.0, 36.0 * IN], [-11.0 * IN, 11.0 * IN], [0.0, 36.0 * IN])),
-        // ---- Retail: carts and security ----
-        item!(Retail, "Carts and security", "Shopping cart", Furniture, "USERDEFINED", Some("ShoppingCart"), Some("Pr_40_50_90_76"), STEEL, "A wire cart 43¾ × 24½ in and 41 5/16 in high (Unarco M125); carts nest 12½ in.", "S1411", || block(24.5 * IN, 43.75 * IN, 0.2).cuboid([-12.25 * IN, 12.25 * IN], [-21.875 * IN, 21.875 * IN], [0.45, 0.85]).cuboid([-12.25 * IN, 12.25 * IN], [21.875 * IN - 0.03, 21.875 * IN], [0.85, 41.3125 * IN])),
-        item!(Retail, "Carts and security", "EAS pedestal", Sensor, "USERDEFINED", Some("EASPedestal"), None, GLASS, "A security pedestal 0.42 m wide, 0.10 m deep and 1.55 m high; pairs at most about 1.8 m apart, on their own circuit.", "S1409", || block(0.42, 0.1, 1.55), || vec![power(50.0, 120.0, 0.1, 0.05)]),
-        // ---- Retail: checkouts (research/15 C2, C7) ----
-        item!(Retail, "Checkouts", "Checkstand, carousel rear 142 × 48 in", Furniture, "USERDEFINED", Some("Checkstand"), Some("Pr_40_30_65_65"), WHITE, "A convertible lane with a carousel rear, 142 × 48 in, its deck at 36 in (Pan-Oston); its lane light 2380 mm up.", "S1432 S1406", || checkstand(142.0 * IN, 48.0 * IN, 36.0 * IN), || vec![power(1800.0, 120.0, 0.2, 0.6)]),
-        item!(Retail, "Checkouts", "Checkstand, belted take-away 150 × 48 in", Furniture, "USERDEFINED", Some("Checkstand"), Some("Pr_40_30_65_65"), WHITE, "A scan-and-pass lane with a belted take-away, 150 × 48 in, its deck at 36 in (Pan-Oston).", "S1432 S1406", || checkstand(150.0 * IN, 48.0 * IN, 36.0 * IN), || vec![power(1800.0, 120.0, 0.2, 0.6)]),
-        item!(Retail, "Checkouts", "Cash desk, compact 2500 × 1250", Furniture, "USERDEFINED", Some("Checkstand"), Some("Pr_40_30_65_65"), WHITE, "A compact tandem cash desk for baskets, 2500 × 1250 mm and 970 mm high (ITAB CheckMate Tandem); 230 V, 3 A.", "S1436", || checkstand(2.5, 1.25, 0.97), || vec![power(690.0, 230.0, 0.2, 0.425)]),
-        item!(Retail, "Checkouts", "Self-checkout, pedestal", Furniture, "USERDEFINED", Some("SelfCheckout"), Some("Pr_40_30_65_60"), BLACK, "A pedestal self-checkout 440 mm wide, 718 mm deep and 1490 mm high (Diebold Nixdorf EASY eXpress).", "S1439", || block(0.44, 0.718, 0.9).cuboid([-0.22, 0.22], [0.2, 0.359], [0.9, 1.49]), || vec![power(300.0, 120.0, 0.2, 0.359)]),
-        item!(Retail, "Checkouts", "Self-checkout lane", Furniture, "USERDEFINED", Some("SelfCheckout"), Some("Pr_40_30_65_60"), BLACK, "A full scan-and-bag lane 3068 × 1359 mm (NCR SelfServ 7350, core with bumper, no bag well); its 915 mm deck height is judgement.", "S1408", || checkstand(3.068, 1.359, 0.915), || vec![power(600.0, 120.0, 0.2, 0.68)]),
-        item!(Retail, "Checkouts", "Attendant station", Furniture, "USERDEFINED", Some("AttendantStation"), None, BLACK, "A remote attendant station about 1077 × 660 mm and 1038 mm high (NCR, crated size).", "S1408", || cabinet(1.077, 0.66, 1.038), || vec![power(300.0, 120.0, 0.2, 0.33)]),
-        // ---- Foodservice: cooking (research/14 B5, B6, D5) ----
-        item!(Foodservice, "Cooking", "Range, 6-burner with oven 36 in", ElectricAppliance, "USERDEFINED", Some("GasRange"), Some("Pr_40_70_17"), STEEL, "A 36 in gas range, six open burners over a standard oven, 34 in deep and 58 in to the top of its backguard on 6 in legs, its burners at 36 in; 215,000 Btu/h (63 kW) at a ¾ in connection (Vulcan Endurance 36C). Medium duty (CMC 508.10); gas cookers have no IFC class, so it is an IfcElectricAppliance USERDEFINED with a gas port.", "S1239 S1225", || cooker(36.0 * IN, 34.0 * IN, 6.0 * IN, 36.0 * IN, 58.0 * IN), || vec![gas(0.019, 17.0 * IN)], || fs("cooking", Some("medium"), true, true, 36.0 * IN, false)),
-        item!(Foodservice, "Cooking", "Fryer, 40 lb gas", ElectricAppliance, "USERDEFINED", Some("GasFryer"), Some("Pr_40_70_17"), STEEL, "A 40 lb gas floor fryer 15.1 × 30.25 in and 47.25 in to its flue, 90,000 Btu/h (Pitco 35C+S); its frying surface at about 36 in. Medium duty; NFPA 96 keeps it 16 in from an adjacent appliance's open flames, or behind a steel baffle.", "S1240 S1225 S1228", || cooker(15.1 * IN, 30.25 * IN, 6.0 * IN, 36.0 * IN, 47.25 * IN), || vec![gas(0.019, 15.125 * IN)], || fs("fryer", Some("medium"), false, true, 36.0 * IN, false)),
-        item!(Foodservice, "Cooking", "Griddle 36 in, on stand", ElectricAppliance, "USERDEFINED", Some("GasGriddle"), Some("Pr_40_70_17"), STEEL, "A 36 in countertop gas griddle 30 in deep and 16 in high on a 24 in equipment stand (sizes from the 24–48 in range; no maker's sheet was read). Medium duty.", "S1225", || on_stand(36.0 * IN, 30.0 * IN, 24.0 * IN, 16.0 * IN), || vec![gas(0.019, 15.0 * IN)], || fs("cooking", Some("medium"), false, true, 34.0 * IN, false)),
-        item!(Foodservice, "Cooking", "Charbroiler 36 in, on stand", ElectricAppliance, "USERDEFINED", Some("GasCharbroiler"), Some("Pr_40_70_17"), STEEL, "A 36 in underfired gas charbroiler 30 in deep and 16 in high on a 24 in stand (sizes from the 24–48 in range; no maker's sheet was read). Heavy duty (CMC 508.10: underfired broilers), with open flames.", "S1225", || on_stand(36.0 * IN, 30.0 * IN, 24.0 * IN, 16.0 * IN), || vec![gas(0.019, 15.0 * IN)], || fs("cooking", Some("heavy"), true, true, 36.0 * IN, false)),
-        item!(Foodservice, "Cooking", "Convection oven, double deck", ElectricAppliance, "ELECTRICCOOKER", None, Some("Pr_40_70_17"), STEEL, "Two full-size electric convection ovens stacked, 38 × 40 in and 70 in high on legs, about 11 kW a deck (judgement from the 36–44 in deep range). Light duty.", "S1225", || on_legs(38.0 * IN, 40.0 * IN, 6.0 * IN, 70.0 * IN), || vec![three_phase(22.0, 20.0 * IN)], || fs("cooking", Some("light"), false, false, 0.0, false)),
-        item!(Foodservice, "Cooking", "Combi oven, 10 pan on stand", ElectricAppliance, "ELECTRICCOOKER", None, Some("Pr_40_70_17"), STEEL, "A 10-pan electric combi oven 42.2 × 41 × 41.9 in on a 24 in stand, with cold water and a drain to a floor sink. Light duty, but its steam surges at the door: UK guidance asks 600 mm of hood past its front.", "S1240 S1332", || on_stand(42.2 * IN, 41.0 * IN, 24.0 * IN, 41.9 * IN), || vec![three_phase(18.9, 20.5 * IN), water("Cold", crate::mep::Classification::DomesticColdWater, 0.15, 20.5 * IN, 0.4, 0.015, 1.0), waste(-0.2, 0.3, 0.15, 0.05, 2.0)], || fs("cooking", Some("light"), false, false, 0.0, true)),
-        item!(Foodservice, "Cooking", "Tilting braising pan 30 gal", ElectricAppliance, "ELECTRICCOOKER", None, Some("Pr_40_70_17"), STEEL, "A 30 gal tilting skillet 38.5 × 39.75 in and 43.5 in high, 11.5 kW; it pours forward, so a floor sink goes in front of it. Light duty, but grease-producing: a Type I hood and suppression.", "S1240 S1231", || cooker(38.5 * IN, 39.75 * IN, 6.0 * IN, 36.0 * IN, 43.5 * IN), || vec![three_phase(11.5, 19.875 * IN), water("Cold", crate::mep::Classification::DomesticColdWater, 0.2, 19.875 * IN, 0.4, 0.015, 1.0)], || fs("cooking", Some("light"), false, true, 36.0 * IN, true)),
-        // ---- Foodservice: refrigeration ----
-        item!(Foodservice, "Refrigeration", "Reach-in refrigerator, 2-door", ElectricAppliance, "REFRIGERATOR", None, Some("Pr_40_70_31_12"), STEEL, "A two-door reach-in refrigerator 54.1 × 29.5 × 78.4 in, about 49 ft³ (True T-49), on 115 V.", "S1240", || block(54.1 * IN, 29.5 * IN, 78.4 * IN), || vec![power(600.0, 115.0, 1.8, 14.75 * IN)], || fs("refrigeration", None, false, false, 0.0, false)),
-        item!(Foodservice, "Refrigeration", "Reach-in freezer, 2-door", ElectricAppliance, "FREEZER", None, Some("Pr_40_70_31_11"), STEEL, "A two-door reach-in freezer the size of the refrigerator, 54.1 × 29.5 × 78.4 in, on 115 V.", "S1240", || block(54.1 * IN, 29.5 * IN, 78.4 * IN), || vec![power(900.0, 115.0, 1.8, 14.75 * IN)], || fs("refrigeration", None, false, false, 0.0, false)),
-        item!(Foodservice, "Refrigeration", "Refrigerated prep table 60 in", ElectricAppliance, "REFRIGERATOR", None, Some("Pr_40_70_31_71"), STEEL, "A 60 in refrigerated sandwich and salad prep table 30 in deep, its work top at 36 in under a pan rail (sizes from the 48–72 in range; no maker's sheet was read).", "S1225", || block(60.0 * IN, 30.0 * IN, 36.0 * IN).cuboid([-30.0 * IN, 30.0 * IN], [5.0 * IN, 15.0 * IN], [36.0 * IN, 42.0 * IN]), || vec![power(500.0, 115.0, 0.3, 15.0 * IN)], || fs("prep", None, false, false, 0.0, false)),
-        item!(Foodservice, "Refrigeration", "Ice machine on bin", ElectricAppliance, "KITCHENMACHINE", None, Some("Pr_40_70_23_40"), STEEL, "A 22 in ice-maker head 27 in deep and 30 in high (Hoshizaki KM-515) on a 30 × 34 in bin 44 in high; its water and drain through an air gap to a floor sink (NSF 12).", "S1240 S1217", || block(30.0 * IN, 34.0 * IN, 44.0 * IN).cuboid([-11.0 * IN, 11.0 * IN], [-10.0 * IN, 17.0 * IN], [44.0 * IN, 74.0 * IN]), || vec![power(1100.0, 115.0, 1.5, 17.0 * IN), water("Cold", crate::mep::Classification::DomesticColdWater, 0.1, 17.0 * IN, 1.2, 0.01, 1.0), waste(-0.2, 0.3, 0.0, 0.025, 1.0)], || fs("ice", None, false, false, 0.0, true)),
-        // ---- Foodservice: ware-washing ----
-        item!(Foodservice, "Ware-washing", "Dish machine, door type", ElectricAppliance, "DISHWASHER", None, Some("Pr_40_70_21_12"), STEEL, "A door-type dish machine about 27 × 27 in and 59 in high closed (78.5 in open) with its booster heater: 7.1 kW booster and 5.4 kW tank on 208 V, hot water in, its drain to a floor sink (Hobart AM16). A high-temperature machine needs a Type II hood unless it is ventless.", "S1238 S1217", || block(27.0 * IN, 27.0 * IN, 59.0 * IN), || vec![three_phase(12.5, 13.5 * IN), water("Hot", crate::mep::Classification::DomesticHotWater, 0.1, 13.5 * IN, 0.5, 0.02, 3.0), waste(-0.15, 0.2, 0.0, 0.04, 3.0)], || fs("dish_machine", None, false, false, 0.0, true)),
-        item!(Foodservice, "Ware-washing", "Dish table, soiled 60 in", Furniture, "TABLE", None, Some("Pr_40_30_30_22"), STEEL, "A soiled dish table 60 × 30 in at 34 in, sloping to the machine; the clean table should be at least as large.", "S1217", || work_table(60.0 * IN, 30.0 * IN, 34.0 * IN), none, || fs("dish_table", None, false, false, 0.0, false)),
-        item!(Foodservice, "Ware-washing", "Dish table, clean 60 in", Furniture, "TABLE", None, Some("Pr_40_30_30_23"), STEEL, "A clean dish table 60 × 30 in at 34 in, as large as the soiled table.", "S1217", || work_table(60.0 * IN, 30.0 * IN, 34.0 * IN), none, || fs("dish_table", None, false, false, 0.0, false)),
-        item!(Foodservice, "Ware-washing", "Three-compartment sink 18 × 18 in", PlumbingFixture, "SINK", None, Some("Pr_40_20_96_19"), STEEL, "Three 18 × 18 in compartments (wash, rinse, sanitise; Food Code 4-301.12) between two 18 in drainboards, 90 × 24 in, its rim at 36 in; hot and cold water, and all three compartments drain indirectly to a floor sink (sizes derived from the compartments and drainboards).", "S1216 S1219 S1220", || sink_table(90.0 * IN, 24.0 * IN, 36.0 * IN, 44.0 * IN), || vec![water("Hot", crate::mep::Classification::DomesticHotWater, 0.1, 12.0 * IN, 1.05, 0.015, 4.0), water("Cold", crate::mep::Classification::DomesticColdWater, -0.1, 12.0 * IN, 1.05, 0.015, 4.0), waste(0.0, 0.0, 0.5, 0.05, 4.0)], || fs("ware_sink", None, false, false, 0.0, true)),
-        // ---- Foodservice: sinks ----
-        item!(Foodservice, "Sinks", "Prep sink 18 × 18 in, drainboard", PlumbingFixture, "SINK", None, Some("Pr_40_20_96_19"), STEEL, "A one-compartment food prep sink 18 × 18 in with an 18 in drainboard, 39 × 24 in, its rim at 36 in; it drains indirectly to a floor sink (CUPHD).", "S1219 S1220", || sink_table(39.0 * IN, 24.0 * IN, 36.0 * IN, 44.0 * IN), || vec![water("Hot", crate::mep::Classification::DomesticHotWater, 0.1, 12.0 * IN, 1.05, 0.015, 2.0), water("Cold", crate::mep::Classification::DomesticColdWater, -0.1, 12.0 * IN, 1.05, 0.015, 2.0), waste(0.2, 0.0, 0.5, 0.04, 2.0)], || fs("prep_sink", None, false, false, 0.0, true)),
-        item!(Foodservice, "Sinks", "Hand sink, wall-hung", PlumbingFixture, "SINK", None, Some("Pr_40_20_96_81"), STEEL, "A wall-hung hand sink about 17 × 15 in, its rim at 34 in, with water at 85 °F or more (Food Code 5-202.12); within about 25 ft of each workstation, no door between (Maricopa), or 15 ft in the same room (CUPHD).", "S1216 S1217 S1220", || Shape::default().cuboid([-8.5 * IN, 8.5 * IN], [-7.5 * IN, 7.5 * IN], [26.0 * IN, 34.0 * IN]).cuboid([-8.5 * IN, 8.5 * IN], [6.5 * IN, 7.5 * IN], [34.0 * IN, 40.0 * IN]), || vec![water("Hot", crate::mep::Classification::DomesticHotWater, 0.05, 7.5 * IN, 0.95, 0.015, 1.0), water("Cold", crate::mep::Classification::DomesticColdWater, -0.05, 7.5 * IN, 0.95, 0.015, 1.0), waste(0.0, 0.1, 26.0 * IN, 0.032, 1.0)], || fs("hand_sink", None, false, false, 0.0, false)),
-        item!(Foodservice, "Sinks", "Mop sink 24 × 24 in", PlumbingFixture, "SINK", None, Some("Pr_40_20_96_44"), WHITE, "A floor-mounted mop sink 24 × 24 in with a 10 in curb (Food Code 5-203.13 asks one, or a curbed cleaning area).", "S1216 S1217", || Shape::default().cuboid([-12.0 * IN, 12.0 * IN], [-12.0 * IN, 12.0 * IN], [0.0, 10.0 * IN]), || vec![water("Hot", crate::mep::Classification::DomesticHotWater, 0.05, 12.0 * IN, 0.9, 0.015, 3.0), water("Cold", crate::mep::Classification::DomesticColdWater, -0.05, 12.0 * IN, 0.9, 0.015, 3.0), waste(0.0, 0.0, 0.0, 0.075, 3.0)], || fs("mop_sink", None, false, false, 0.0, false)),
-        item!(Foodservice, "Sinks", "Floor sink 12 × 12 in", WasteTerminal, "FLOORWASTE", None, None, RUBBER, "A 12 × 12 in floor sink under a grate, set in the floor at an indirect waste: its rim at least 1 in under the pipe ending over it (Food Code 5-202.13).", "S1216 S1217", || Shape::default().cuboid([-6.0 * IN, 6.0 * IN], [-6.0 * IN, 6.0 * IN], [0.0, 0.01]), || vec![waste(0.0, 0.0, 0.0, 0.075, 3.0)], || fs("floor_sink", None, false, false, 0.0, false)),
-        // ---- Foodservice: prep and storage ----
-        item!(Foodservice, "Prep and storage", "Work table 30 × 72 in", Furniture, "TABLE", None, Some("Pr_40_30_30_84"), STEEL, "A stainless work table 72 × 30 in at 36 in with an undershelf (sizes from the 36–96 in range).", "S1291", || work_table(72.0 * IN, 30.0 * IN, 36.0 * IN), none, || fs("prep", None, false, false, 0.0, false)),
-        item!(Foodservice, "Prep and storage", "Work table 30 × 48 in", Furniture, "TABLE", None, Some("Pr_40_30_30_84"), STEEL, "A stainless work table 48 × 30 in at 36 in with an undershelf.", "S1291", || work_table(48.0 * IN, 30.0 * IN, 36.0 * IN), none, || fs("prep", None, false, false, 0.0, false)),
-        item!(Foodservice, "Prep and storage", "Shelving 24 × 48 in, 4 tiers", Furniture, "SHELF", None, Some("Pr_40_30_78_85"), STEEL, "Wire shelving 48 × 24 in and 74 in high, four tiers, the lowest at least 6 in off the floor (Maricopa).", "S1217", || shelves(48.0 * IN, 24.0 * IN, 74.0 * IN, 4), none, || fs("storage", None, false, false, 0.0, false)),
-        // ---- Foodservice: fire safety ----
-        item!(Foodservice, "Fire safety", "Class K extinguisher", Furniture, "USERDEFINED", Some("FireExtinguisher"), None, [0.8, 0.12, 0.1, 1.0], "A 6 L wet-chemical (Class K) extinguisher on a wall bracket, its top 5 ft up at most; within 30 ft of travel of commercial cooking (IFC 904.12.5).", "S1230", || Shape::default().prism(&rounded([0.0, 0.0], 0.17, 0.17, 0.085), 0.95, 1.5).cuboid([-0.04, 0.04], [0.085, 0.1], [1.2, 1.4]), none, || fs("extinguisher", None, false, false, 0.0, false)),
-        item!(Foodservice, "Fire safety", "Fryer baffle", Furniture, "USERDEFINED", Some("FlameBaffle"), None, STEEL, "A steel baffle 8 in high on a fryer's side, beside an appliance with open flames closer than 16 in (NFPA 96).", "S1228", || Shape::default().cuboid([-0.003, 0.003], [-15.0 * IN, 15.0 * IN], [36.0 * IN, 44.0 * IN]), none, || fs("baffle", None, false, false, 0.0, false)),
-    ]
+    crate::catalogue_standards::furnishings()
+        .iter()
+        .map(|i| Item {
+            library: library_of(&i.library),
+            folder: i.folder.clone(),
+            name: i.name.clone(),
+            category: category_of(&i.category),
+            predefined: i.predefined.clone(),
+            kind: i.kind.clone(),
+            uniclass: i.uniclass.clone(),
+            color: i.color,
+            description: i.description.clone(),
+            source: i.source.clone(),
+            shape_spec: i.shape.clone(),
+            connector_specs: i.connectors.clone(),
+            params_spec: i.params.clone(),
+        })
+        .collect()
 }
 
 /// The items' names.
-pub fn names() -> Vec<&'static str> {
-    catalogue().iter().map(|c| c.name).collect()
+pub fn names() -> Vec<String> {
+    catalogue().iter().map(|c| c.name.clone()).collect()
 }
 
 /// An item, for listing.
@@ -633,8 +589,8 @@ pub fn list(_: &crate::store::Store, p: Option<CatalogueParams>) -> Result<Vec<I
                 folder: i.folder.into(),
                 name: i.name.into(),
                 predefined_type: i.predefined.into(),
-                kind: i.kind.map(str::to_owned),
-                uniclass: i.uniclass.map(str::to_owned),
+                kind: i.kind.clone(),
+                uniclass: i.uniclass.clone(),
                 description: i.description.into(),
                 source: i.source.into(),
                 size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
@@ -656,21 +612,21 @@ pub struct LoadParams {
 pub(crate) fn load(txn: &mut Transaction<'_>, p: LoadParams) -> Result<BTreeMap<String, ElementId>> {
     let all = catalogue();
     for n in &p.names {
-        if !all.iter().any(|c| c.name == n) {
+        if !all.iter().any(|c| c.name == *n) {
             return Err(Error::new("furnishing.no_item", format!("no furnishing {n:?}; see furnishing.catalogue")));
         }
     }
     let mut out = BTreeMap::new();
-    for c in all.into_iter().filter(|c| p.names.is_empty() || p.names.iter().any(|n| n == c.name)) {
+    for c in all.into_iter().filter(|c| p.names.is_empty() || p.names.iter().any(|n| n == &c.name)) {
         let store = txn.store().clone();
-        let existing = store.iter().find(|e| e.name.as_deref() == Some(c.name) && crate::mesh_objects::mesh_object_type(e).is_some()).map(crate::element::Element::id);
+        let existing = store.iter().find(|e| e.name.as_deref() == Some(c.name.as_str()) && crate::mesh_objects::mesh_object_type(e).is_some()).map(crate::element::Element::id);
         let id = match existing {
             Some(id) => id,
             None => {
                 let s = c.shape();
-                let connectors = (c.connectors)().into_iter().map(crate::mep::validate).collect::<Result<Vec<_>>>()?;
-                let id = crate::mesh_objects::create_generated_type(txn, c.name, c.category, &s.p, &s.t, c.color, connectors, Some(c.predefined))?;
-                let (kind, description, params) = (c.kind, c.description, (c.params)());
+                let connectors = c.connectors().into_iter().map(crate::mep::validate).collect::<Result<Vec<_>>>()?;
+                let id = crate::mesh_objects::create_generated_type(txn, &c.name, c.category, &s.p, &s.t, c.color, connectors, Some(&c.predefined))?;
+                let (kind, description, params) = (c.kind.clone(), c.description.clone(), c.params());
                 txn.modify(id, |e| {
                     e.params.insert(MARK.into(), true.into());
                     e.params.insert("@Description".into(), description.into());
@@ -699,8 +655,8 @@ mod tests {
         let items = catalogue();
         let mut seen = std::collections::BTreeSet::new();
         for i in &items {
-            assert!(seen.insert(i.name), "{} twice", i.name);
-            assert!(i.category.predefined_types().contains(&i.predefined), "{}: {} is not a {:?} type", i.name, i.predefined, i.category);
+            assert!(seen.insert(i.name.clone()), "{} twice", i.name);
+            assert!(i.category.predefined_types().contains(&i.predefined.as_str()), "{}: {} is not a {:?} type", i.name, i.predefined, i.category);
             if i.predefined == "USERDEFINED" {
                 assert!(i.kind.is_some(), "{}: a USERDEFINED item needs its kind", i.name);
             }

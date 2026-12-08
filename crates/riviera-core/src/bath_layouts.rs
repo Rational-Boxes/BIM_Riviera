@@ -31,26 +31,24 @@ fn bad(code: &'static str, msg: impl Into<String>) -> Error {
 /// A layout template.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct Template {
-    pub id: &'static str,
-    pub title: &'static str,
+    pub id: String,
+    pub title: String,
     /// A bath or shower across the start end, against the end wall.
-    pub end: Option<&'static str>,
+    pub end: Option<String>,
     /// Along the wet wall, from the start end.
-    pub run: Vec<&'static str>,
+    pub run: Vec<String>,
     /// Grab bars placed for the fixtures under the packs in use.
     pub grab_bars: bool,
 }
 
+/// The bathroom-layout standards (templates, locker/sauna/steam defaults): configured
+/// (`bath_layouts` in `catalogues/bath-layouts.json`).
+fn cfg() -> &'static crate::catalogue_standards::BathLayouts {
+    crate::catalogue_standards::bath_layouts()
+}
+
 pub fn templates() -> Vec<Template> {
-    vec![
-        Template { id: "full_bath", title: "Full bath (US, 5 × 8 ft)", end: Some("Bath, 60 × 30 in"), run: vec!["WC, close-coupled", "Lavatory, pedestal"], grab_bars: false },
-        Template { id: "three_quarter_bath", title: "Three-quarter bath (shower)", end: None, run: vec!["Shower tray, 900 × 900", "WC, close-coupled", "Lavatory, pedestal"], grab_bars: false },
-        Template { id: "powder_room", title: "Powder room", end: None, run: vec!["WC, close-coupled", "Lavatory, wall-hung"], grab_bars: false },
-        Template { id: "uk_family_bathroom", title: "Family bathroom (UK)", end: Some("Bath, 1700 × 700"), run: vec!["WC, close-coupled", "Lavatory, pedestal"], grab_bars: false },
-        Template { id: "en_suite", title: "En-suite shower room", end: None, run: vec!["Shower tray, 900 × 900", "WC, close-coupled", "Hand-rinse basin"], grab_bars: false },
-        Template { id: "cloakroom", title: "Cloakroom WC", end: None, run: vec!["WC, close-coupled", "Hand-rinse basin"], grab_bars: false },
-        Template { id: "accessible_single_user", title: "Accessible single-user toilet", end: None, run: vec!["WC, accessible height", "Lavatory, wall-hung"], grab_bars: true },
-    ]
+    cfg().templates.iter().map(|t| Template { id: t.id.clone(), title: t.title.clone(), end: t.end.clone(), run: t.run.clone(), grab_bars: t.grab_bars }).collect()
 }
 
 /// `bath.layouts`.
@@ -234,7 +232,7 @@ fn find_room(store: &Store, p: &LayoutParams, z: f64) -> Result<Room> {
 pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layout> {
     let all = templates();
     let t = all.iter().find(|t| t.id == p.template).ok_or_else(|| {
-        let ids: Vec<&str> = all.iter().map(|t| t.id).collect();
+        let ids: Vec<&str> = all.iter().map(|t| t.id.as_str()).collect();
         bad("bath.no_template", format!("no layout template {:?}; there are: {}", p.template, ids.join(", ")))
     })?;
     let store = txn.store().clone();
@@ -245,18 +243,18 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
     let occupancy = crate::codes::settings(&store).occupancy;
 
     // The components and their sizes (width along the wall, depth out of it).
-    let mut names: Vec<&str> = t.end.into_iter().collect();
-    names.extend(&t.run);
+    let mut names: Vec<String> = t.end.clone().into_iter().collect();
+    names.extend(t.run.iter().cloned());
     let types = crate::bath_components::load(txn, crate::bath_components::LoadParams { names: names.iter().map(|n| (*n).to_owned()).collect() })?;
     let size = |name: &str| -> [f64; 2] {
         let ty = txn.store().get(types[name]).and_then(crate::mesh_objects::mesh_object_type).expect("loaded");
         [ty.size[0] * ty.scale, ty.size[1] * ty.scale]
     };
-    let kind = |name: &str| crate::bath_components::catalogue().into_iter().find(|c| c.name == name).and_then(|c| FixtureKind::from_predefined(c.predefined));
+    let kind = |name: &str| crate::bath_components::catalogue().into_iter().find(|c| c.name == name).and_then(|c| FixtureKind::from_predefined(&c.predefined));
 
     // The end item, across the start end.
     let (mut edge, mut end_short, mut depth_needed) = (0.0, 0.0f64, 0.0f64);
-    if let Some(e) = t.end {
+    if let Some(e) = &t.end {
         let [l, d] = size(e);
         end_short = l - room.depth;
         edge = d;
@@ -324,7 +322,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
             why.push(format!("the room is {:.0} mm too shallow for the fixtures and their clear spaces", fit.depth_short * 1000.0));
         }
         if fit.end_short > 0.0 {
-            why.push(format!("{} is {:.0} mm longer than the room is wide", t.end.unwrap_or_default(), fit.end_short * 1000.0));
+            why.push(format!("{} is {:.0} mm longer than the room is wide", t.end.clone().unwrap_or_default(), fit.end_short * 1000.0));
         }
         return Err(bad("bath.no_fit", format!("{} does not fit: {}", t.title, why.join("; "))).with_details(serde_json::to_value(&fit).expect("serialises")));
     }
@@ -362,7 +360,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
         Ok(())
     };
     let w = room.w;
-    if let Some(e) = t.end {
+    if let Some(e) = &t.end {
         // Centred across the room, against the end wall.
         let mid = room.depth / 2.0;
         let at = [room.start[0] - w[0] * mid + room.run[0] * into, room.start[1] - w[1] * mid + room.run[1] * into];
@@ -432,12 +430,15 @@ fn locker_aisle(packs: &[Pack], occupancy: crate::codes::Occupancy) -> Option<f6
 
 /// Lays out a locker room (`bath.locker_room`).
 pub(crate) fn locker_room(txn: &mut Transaction<'_>, p: LockerRoomParams) -> Result<LockerRoom> {
-    const LOCKER: [f64; 2] = [0.381, 0.457];
-    const BENCH: [f64; 2] = [1.83, 0.305];
-    const ACC_BENCH: [f64; 2] = [1.065, 0.61];
-    const GANG: f64 = 0.75;
-    const DRYING: f64 = 1.2;
-    const DEFAULT_AISLE: f64 = 0.9;
+    let lc = &cfg().locker_room;
+    let locker_w = lc.locker[0];
+    let locker_d = lc.locker[1];
+    let bench_w = lc.bench[0];
+    let bench_d = lc.bench[1];
+    let acc_bench_d = lc.accessible_bench[1];
+    let gang = lc.gang_pitch;
+    let drying = lc.drying_zone;
+    let default_aisle = lc.default_aisle;
     let tiers = p.tiers.unwrap_or(1).clamp(1, 2);
     let accessible = p.accessible.unwrap_or(true);
     let store = txn.store().clone();
@@ -447,23 +448,23 @@ pub(crate) fn locker_room(txn: &mut Transaction<'_>, p: LockerRoomParams) -> Res
     let room = find_room(&store, &lp, z)?;
     let packs = bath_rules::active(&store);
     let occupancy = crate::codes::settings(&store).occupancy;
-    let aisle = locker_aisle(&packs, occupancy).unwrap_or(DEFAULT_AISLE);
+    let aisle = locker_aisle(&packs, occupancy).unwrap_or(default_aisle);
 
     // Along the runs: from the showers' drying zone to the far end.
-    let s0 = if p.showers > 0 { 0.15 + DRYING } else { 0.0 };
-    let per_run = ((room.length - s0) / LOCKER[0] + 1e-9).floor().max(0.0) as u32;
+    let s0 = if p.showers > 0 { 0.15 + drying } else { 0.0 };
+    let per_run = ((room.length - s0) / locker_w + 1e-9).floor().max(0.0) as u32;
     let capacity = per_run * 2 * tiers;
-    let depth_needed = 2.0 * LOCKER[1] + 2.0 * aisle + BENCH[1];
+    let depth_needed = 2.0 * locker_d + 2.0 * aisle + bench_d;
     let fit = LockerFit { lockers: p.lockers, capacity, depth_needed, depth: room.depth, aisle };
     if depth_needed > room.depth + 1e-6 {
         return Err(bad("bath.no_fit", format!("the room is {:.0} mm too narrow for two locker runs with {:.0} mm in front of each and a bench ({:.0} mm needed, {:.0} mm there)", (depth_needed - room.depth) * 1000.0, aisle * 1000.0, depth_needed * 1000.0, room.depth * 1000.0)).with_details(serde_json::to_value(&fit).expect("serialises")));
     }
     if p.lockers > capacity {
-        let short = f64::from((p.lockers - capacity).div_ceil(2 * tiers)) * LOCKER[0];
+        let short = f64::from((p.lockers - capacity).div_ceil(2 * tiers)) * locker_w;
         return Err(bad("bath.no_fit", format!("{capacity} lockers fit the runs, not {}; the room would need to be about {:.0} mm longer", p.lockers, short * 1000.0)).with_details(serde_json::to_value(&fit).expect("serialises")));
     }
-    if (f64::from(p.showers) * GANG) > room.depth + 1e-6 {
-        return Err(bad("bath.no_fit", format!("{} gang showers at {:.0} mm need {:.0} mm of end wall; there are {:.0} mm", p.showers, GANG * 1000.0, f64::from(p.showers) * GANG * 1000.0, room.depth * 1000.0)));
+    if (f64::from(p.showers) * gang) > room.depth + 1e-6 {
+        return Err(bad("bath.no_fit", format!("{} gang showers at {:.0} mm need {:.0} mm of end wall; there are {:.0} mm", p.showers, gang * 1000.0, f64::from(p.showers) * gang * 1000.0, room.depth * 1000.0)));
     }
 
     if p.replace {
@@ -480,7 +481,7 @@ pub(crate) fn locker_room(txn: &mut Transaction<'_>, p: LockerRoomParams) -> Res
         "Bench, accessible".to_owned(),
         "Shower head, gang".to_owned(),
     ];
-    let types = crate::bath_components::load(txn, crate::bath_components::LoadParams { names: names.clone() })?;
+    let types = crate::bath_components::load(txn, crate::bath_components::LoadParams { names: names.iter().map(|n| (*n).to_owned()).collect() })?;
     let tag = json!({ "template": "locker_room", "room": room.key });
     let mut placed = Vec::new();
     let w = room.w;
@@ -510,17 +511,17 @@ pub(crate) fn locker_room(txn: &mut Transaction<'_>, p: LockerRoomParams) -> Res
         Ok(id)
     };
     // Showers along the start end wall, centred across the room.
-    let s_left = (room.depth - f64::from(p.showers) * GANG) / 2.0;
+    let s_left = (room.depth - f64::from(p.showers) * gang) / 2.0;
     for k in 0..p.showers {
-        put(txn, &names[3], Some(room.start_wall), at(0.1, s_left + GANG * (f64::from(k) + 0.5)), 0.0)?;
+        put(txn, &names[3], Some(room.start_wall), at(0.1, s_left + gang * (f64::from(k) + 0.5)), 0.0)?;
     }
     // Locker runs: the wet wall's, then the opposite wall's.
     let columns = p.lockers.div_ceil(tiers);
-    let accessible_lockers = if accessible { ((f64::from(p.lockers) * 0.05).ceil() as u32).max(1) } else { 0 };
+    let accessible_lockers = if accessible { ((f64::from(p.lockers) * lc.accessible_share).ceil() as u32).max(1) } else { 0 };
     let mut not_accessible = Vec::new();
     for c in 0..columns {
         let (side, k) = if c < per_run { (0, c) } else { (1, c - per_run) };
-        let a = s0 + LOCKER[0] * (f64::from(k) + 0.5);
+        let a = s0 + locker_w * (f64::from(k) + 0.5);
         let (host, b) = if side == 0 { (room.wet, 0.1) } else { (room.opposite, room.depth - 0.1) };
         let id = put(txn, &names[0], Some(host), at(a, b), 0.0)?;
         // The first of each run, as many as are needed, are kept accessible.
@@ -530,12 +531,12 @@ pub(crate) fn locker_room(txn: &mut Transaction<'_>, p: LockerRoomParams) -> Res
         }
     }
     // Benches down the middle, stopping short of the accessible bench's space.
-    let bench_end = room.length - if accessible { ACC_BENCH[1] + 1.22 + 0.3 } else { 0.3 };
+    let bench_end = room.length - if accessible { acc_bench_d + lc.accessible_bench_clearance + 0.3 } else { 0.3 };
     let bench_start = s0 + 0.3;
-    let n_bench = (((bench_end - bench_start) / BENCH[0]) + 1e-9).floor().max(0.0) as u32;
+    let n_bench = (((bench_end - bench_start) / bench_w) + 1e-9).floor().max(0.0) as u32;
     let angle = run[1].atan2(run[0]);
     for k in 0..n_bench {
-        let id = put(txn, &names[1], None, at(bench_start + BENCH[0] * (f64::from(k) + 0.5), room.depth / 2.0), angle)?;
+        let id = put(txn, &names[1], None, at(bench_start + bench_w * (f64::from(k) + 0.5), room.depth / 2.0), angle)?;
         not_accessible.push(id);
     }
     // The accessible bench against the far end wall, centred.
@@ -620,10 +621,11 @@ pub struct Sauna {
 /// Lays out a sauna (`bath.sauna`): benches in tiers along one wall and a heater sized from
 /// the room.
 pub(crate) fn sauna(txn: &mut Transaction<'_>, p: SaunaParams) -> Result<Sauna> {
-    const MODULE: f64 = 0.6;
-    const UPPER: f64 = 0.6;
-    const LOWER: f64 = 0.45;
-    const WALKWAY: f64 = 0.7;
+    let sc = &cfg().sauna;
+    let module = sc.module;
+    let upper = sc.upper_depth;
+    let lower_tier = sc.lower_depth;
+    let walkway = sc.walkway;
     let tiers = p.tiers.unwrap_or(2).clamp(1, 2);
     let store = txn.store().clone();
     let level = store.resolve(&p.level).and_then(|l| store.get(l)).filter(|l| l.class == crate::levels::CLASS).ok_or_else(|| bad("bath.no_level", "no such level"))?;
@@ -649,23 +651,23 @@ pub(crate) fn sauna(txn: &mut Transaction<'_>, p: SaunaParams) -> Result<Sauna> 
         }
     };
     // The accessible bench is 610 mm deep, the lower tier (or the only one).
-    const ACCESSIBLE: f64 = 0.61;
-    let lower = if p.accessible { ACCESSIBLE } else { LOWER };
-    let benches_deep = if tiers == 2 { UPPER + lower } else if p.accessible { ACCESSIBLE } else { UPPER };
-    if room.depth < benches_deep + WALKWAY - 1e-6 {
-        return Err(bad("bath.no_fit", format!("the room is {:.0} mm too narrow for {tiers} bench tier(s) ({:.0} mm deep) and a {:.0} mm walkway", (benches_deep + WALKWAY - room.depth) * 1000.0, benches_deep * 1000.0, WALKWAY * 1000.0)));
+    let accessible_depth = sc.accessible_depth;
+    let lower = if p.accessible { accessible_depth } else { lower_tier };
+    let benches_deep = if tiers == 2 { upper + lower } else if p.accessible { accessible_depth } else { upper };
+    if room.depth < benches_deep + walkway - 1e-6 {
+        return Err(bad("bath.no_fit", format!("the room is {:.0} mm too narrow for {tiers} bench tier(s) ({:.0} mm deep) and a {:.0} mm walkway", (benches_deep + walkway - room.depth) * 1000.0, benches_deep * 1000.0, walkway * 1000.0)));
     }
-    let modules = ((room.length / MODULE) + 1e-9).floor() as u32;
+    let modules = ((room.length / module) + 1e-9).floor() as u32;
     if modules == 0 {
         return Err(bad("bath.no_fit", "the room is shorter than one 600 mm bench module"));
     }
     // The upper bench a headroom below the ceiling, the lower 450 mm below it.
-    let upper_top = (height - rules.upper_bench_headroom).clamp(0.45, 1.2);
+    let upper_top = (height - rules.upper_bench_headroom).clamp(sc.bench_top_min, sc.bench_top_max);
     let bench_tops = match (tiers, p.accessible) {
-        (2, true) => vec![upper_top, 0.46],
-        (2, false) => vec![upper_top, (upper_top - 0.45).max(0.4)],
-        (_, true) => vec![0.46],
-        (_, false) => vec![upper_top.min(0.9)],
+        (2, true) => vec![upper_top, sc.accessible_top],
+        (2, false) => vec![upper_top, (upper_top - sc.lower_drop).max(sc.lower_min)],
+        (_, true) => vec![sc.accessible_top],
+        (_, false) => vec![upper_top.min(sc.single_max)],
     };
 
     if p.replace {
@@ -707,18 +709,18 @@ pub(crate) fn sauna(txn: &mut Transaction<'_>, p: SaunaParams) -> Result<Sauna> 
         placed.push(id);
         Ok(id)
     };
-    let a0 = (room.length - f64::from(modules) * MODULE) / 2.0;
+    let a0 = (room.length - f64::from(modules) * module) / 2.0;
     for k in 0..modules {
-        let a = a0 + MODULE * (f64::from(k) + 0.5);
+        let a = a0 + module * (f64::from(k) + 0.5);
         // The accessible module's top is 460 mm in its geometry, the others' 450 mm.
-        let top_of = |name: &str| if name == "Sauna bench, accessible 600" { 0.46 } else { 0.45 };
+        let top_of = |name: &str| if name == "Sauna bench, accessible 600" { sc.accessible_top } else { sc.lower_top };
         if tiers == 2 {
-            put(txn, names[1], None, at(a, UPPER / 2.0), facing, Some(bench_tops[0] - 0.45))?;
-            put(txn, names[2], None, at(a, UPPER + lower / 2.0), facing, Some(bench_tops[1] - top_of(names[2])))?;
+            put(txn, names[1], None, at(a, upper / 2.0), facing, Some(bench_tops[0] - sc.lower_top))?;
+            put(txn, names[2], None, at(a, upper + lower / 2.0), facing, Some(bench_tops[1] - top_of(names[2])))?;
         } else if p.accessible {
-            put(txn, names[2], None, at(a, ACCESSIBLE / 2.0), facing, Some(bench_tops[0] - top_of(names[2])))?;
+            put(txn, names[2], None, at(a, accessible_depth / 2.0), facing, Some(bench_tops[0] - top_of(names[2])))?;
         } else {
-            put(txn, names[1], None, at(a, UPPER / 2.0), facing, Some(bench_tops[0] - 0.45))?;
+            put(txn, names[1], None, at(a, upper / 2.0), facing, Some(bench_tops[0] - sc.lower_top))?;
         }
     }
     // The heater on the start wall, toward the far side from the benches.
@@ -728,12 +730,12 @@ pub(crate) fn sauna(txn: &mut Transaction<'_>, p: SaunaParams) -> Result<Sauna> 
     // The vents: one maker's pattern or the other's.
     match p.vents {
         Vents::HighOutlet => {
-            put(txn, extras[0], Some(room.start_wall), at(0.1, (room.depth - 0.85).max(0.1)), 0.0, Some(0.1))?;
-            put(txn, extras[0], Some(room.end_wall), at(room.length - 0.1, room.depth - 0.4), 0.0, Some(height - 0.15))?;
+            put(txn, extras[0], Some(room.start_wall), at(0.1, (room.depth - sc.vents.inlet_from_wall).max(0.1)), 0.0, Some(sc.vents.inlet_height))?;
+            put(txn, extras[0], Some(room.end_wall), at(room.length - 0.1, room.depth - 0.4), 0.0, Some(height - sc.vents.outlet_below_ceiling))?;
         }
         Vents::LowOutlet => {
-            put(txn, extras[0], Some(room.start_wall), at(0.1, (room.depth - 0.85).max(0.1)), 0.0, Some(0.15))?;
-            put(txn, extras[1], Some(room.end_wall), at(room.length - 0.1, room.depth - 0.4), 0.0, Some(0.15))?;
+            put(txn, extras[0], Some(room.start_wall), at(0.1, (room.depth - sc.vents.inlet_from_wall).max(0.1)), 0.0, Some(sc.vents.low_outlet_height))?;
+            put(txn, extras[1], Some(room.end_wall), at(room.length - 0.1, room.depth - 0.4), 0.0, Some(sc.vents.low_outlet_height))?;
         }
         Vents::None => {}
     }
@@ -812,6 +814,7 @@ pub const STEAM_WALL: &str = "Steam Room Wall (TCNA SR614)";
 /// The steam room wall type, made with its layers on first use: TCNA SR614 as the International
 /// Masonry Institute details it, the steam side last.
 pub(crate) fn steam_wall_type(txn: &mut Transaction<'_>) -> Result<ElementId> {
+    let sw = &cfg().steam_wall;
     if let Some(e) = txn.store().iter().find(|e| e.class == "IfcWallType" && e.name.as_deref() == Some(STEAM_WALL)) {
         return Ok(e.id());
     }
@@ -819,16 +822,10 @@ pub(crate) fn steam_wall_type(txn: &mut Transaction<'_>) -> Result<ElementId> {
         crate::element::NewElement::new("IfcWallType")
             .name(STEAM_WALL)
             .param("@PredefinedType", "PARTITIONING")
-            .param(crate::walls::RECIPE_KEY, json!({ "kind": crate::walls::WALL_TYPE_RECIPE, "width": 0.13 })),
+            .param(crate::walls::RECIPE_KEY, json!({ "kind": crate::walls::WALL_TYPE_RECIPE, "width": sw.width })),
     )?;
-    let layers = json!({ "type_id": id.0, "layers": [
-        { "function": "finish2", "material": "Gypsum board", "thickness": 0.0127 },
-        { "function": "structure", "material": "Steel stud, 20 ga at 406 mm", "thickness": 0.092 },
-        { "function": "membrane", "material": "Vapour retarder, lapped over the pan", "thickness": 0.0 },
-        { "function": "substrate", "material": "Cement backer board", "thickness": 0.0127 },
-        { "function": "membrane", "material": "Bonded waterproof membrane", "thickness": 0.0 },
-        { "function": "finish1", "material": "Tile and setting bed", "thickness": 0.012 }
-    ] });
+    let layers: Vec<serde_json::Value> = sw.layers.iter().map(|l| json!({ "function": l.function, "material": l.material, "thickness": l.thickness })).collect();
+    let layers = json!({ "type_id": id.0, "layers": layers });
     crate::compound::set_layers(txn, serde_json::from_value(layers).map_err(|e| bad("bath.params", e.to_string()))?)?;
     Ok(id)
 }
@@ -857,8 +854,9 @@ pub struct SteamRoom {
 /// Lays out a steam room (`bath.steam_room`): a ceiling sloped to shed condensate, a tiled bench,
 /// the steam head and its control, and the floor's falls to a drain.
 pub(crate) fn steam_room(txn: &mut Transaction<'_>, p: SteamRoomParams) -> Result<SteamRoom> {
-    const MODULE: f64 = 0.6;
-    let bench_depth = if p.accessible { 0.61 } else { 0.45 };
+    let stc = &cfg().steam_room;
+    let module = stc.module;
+    let bench_depth = if p.accessible { stc.accessible_depth } else { stc.bench_depth };
     let store = txn.store().clone();
     let level = store.resolve(&p.level).and_then(|l| store.get(l)).filter(|l| l.class == crate::levels::CLASS).ok_or_else(|| bad("bath.no_level", "no such level"))?;
     let floor_z = crate::levels::elevation(level);
@@ -880,15 +878,15 @@ pub(crate) fn steam_room(txn: &mut Transaction<'_>, p: SteamRoomParams) -> Resul
     };
     let high = p.height.unwrap_or(rules.ceiling_ideal).min(walls);
     let low = high - rules.ceiling_slope * room.depth;
-    if low < 1.8 {
+    if low < stc.min_ceiling_low {
         return Err(bad("bath.no_fit", format!("sloped 1:{:.0} across the room's {:.0} mm, the ceiling would come down to {:.0} mm; a shallower room or a higher ceiling is needed", 1.0 / rules.ceiling_slope, room.depth * 1000.0, low * 1000.0)));
     }
     let material = p.material.clone().unwrap_or_else(|| "tile".to_owned());
     let volume = room.length * room.depth * (high + low) / 2.0;
     let design_volume = bath_rules::steam_design_volume(&rules, volume, high, &material, p.exterior_wall)?;
-    let modules = ((room.length / MODULE) + 1e-9).floor() as u32;
-    if room.depth < bench_depth + 0.7 {
-        return Err(bad("bath.no_fit", format!("the room is {:.0} mm too narrow for a bench and a 700 mm walkway", (bench_depth + 0.7 - room.depth) * 1000.0)));
+    let modules = ((room.length / module) + 1e-9).floor() as u32;
+    if room.depth < bench_depth + stc.walkway {
+        return Err(bad("bath.no_fit", format!("the room is {:.0} mm too narrow for a bench and a 700 mm walkway", (bench_depth + stc.walkway - room.depth) * 1000.0)));
     }
 
     if p.replace {
@@ -946,9 +944,9 @@ pub(crate) fn steam_room(txn: &mut Transaction<'_>, p: SteamRoomParams) -> Resul
     };
     // The bench along the bench wall, the head on the start wall across the room from it, the
     // control on the far wall by the start end.
-    let a0 = (room.length - f64::from(modules) * MODULE) / 2.0;
+    let a0 = (room.length - f64::from(modules) * module) / 2.0;
     for k in 0..modules {
-        put(txn, names[0], None, at(a0 + MODULE * (f64::from(k) + 0.5), bench_depth / 2.0), facing)?;
+        put(txn, names[0], None, at(a0 + module * (f64::from(k) + 0.5), bench_depth / 2.0), facing)?;
     }
     let head_b = (bench_depth + rules.head_clearance + 0.1).max(room.depth - 0.35).min(room.depth - 0.1);
     let steam_head = put(txn, names[1], Some(room.start_wall), at(0.1, head_b), 0.0)?;

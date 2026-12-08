@@ -228,6 +228,7 @@ pub mod slab_openings;
 pub mod stair_marks;
 pub mod stairlifts;
 pub mod stairs;
+pub mod catalogue_standards;
 pub mod egress_standards;
 pub mod interiors_standards;
 pub mod retail_standards;

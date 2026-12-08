@@ -215,7 +215,7 @@ pub(crate) fn lineup(txn: &mut Transaction<'_>, p: LineupParams) -> Result<Lineu
     let catalogue = crate::furnishings::catalogue();
     let mut names = Vec::new();
     for n in &p.items {
-        if !catalogue.iter().any(|i| i.name == n) {
+        if !catalogue.iter().any(|i| i.name == *n) {
             return Err(bad("foodservice.no_item", format!("no piece {n:?}; see furnishing.catalogue with library foodservice")));
         }
         names.push(n.clone());
@@ -234,7 +234,7 @@ pub(crate) fn lineup(txn: &mut Transaction<'_>, p: LineupParams) -> Result<Lineu
     }
     let gap = p.gap.unwrap_or(0.0).max(0.0);
     let infos: Vec<Option<Info>> = names.iter().map(|n| duty_info(n)).collect();
-    let shapes: Vec<[f64; 5]> = names.iter().map(|n| extents(&catalogue.iter().find(|i| i.name == n).expect("checked").shape())).collect();
+    let shapes: Vec<[f64; 5]> = names.iter().map(|n| extents(&catalogue.iter().find(|i| i.name == *n).expect("checked").shape())).collect();
     let fryer_next_to_flame = |a: usize, b: usize| {
         let (x, y) = (infos[a].as_ref(), infos[b].as_ref());
         let fryer = |i: Option<&Info>| i.is_some_and(|i| i.role == "fryer");

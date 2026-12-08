@@ -30,10 +30,6 @@ use crate::txn::Transaction;
 
 /// The tag on a layout's pieces: its template and the room's walls.
 pub const LAYOUT_KEY: &str = "rxd:interior_layout";
-/// The gap left between a piece and a wall, or between neighbouring pieces.
-const GAP: f64 = 0.02;
-/// How far a room's walls are looked for.
-const REACH: f64 = 30.0;
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -80,23 +76,19 @@ enum Along {
 
 #[derive(Debug, Clone)]
 struct Piece {
-    item: &'static str,
+    item: String,
     along: Along,
     out: Out,
     facing: Facing,
 }
 
-fn p(item: &'static str, along: Along, out: Out, facing: Facing) -> Piece {
-    Piece { item, along, out, facing }
-}
-
 /// A layout template.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct Template {
-    pub id: &'static str,
-    pub title: &'static str,
+    pub id: String,
+    pub title: String,
     /// The furnishings it places.
-    pub items: Vec<&'static str>,
+    pub items: Vec<String>,
 }
 
 /// The catalogue's sizes, by name: width (x), depth (y), height.
@@ -104,186 +96,94 @@ pub(crate) fn sizes() -> BTreeMap<String, [f64; 3]> {
     crate::furnishings::list(&Store::default(), None).expect("the catalogue lists").into_iter().map(|i| (i.name, i.size)).collect()
 }
 
-type Build = fn(&BTreeMap<String, [f64; 3]>) -> Vec<Piece>;
-
-fn defs() -> Vec<(&'static str, &'static str, Build)> {
-    use Along::*;
-    use Facing::*;
-    use Out::*;
-    vec![
-        ("bedroom_queen", "Bedroom, queen bed", |s| {
-            let (b, n) = (s["Bed, queen 60 × 80 in"][0], s["Nightstand"][0]);
-            vec![
-                p("Bed, queen 60 × 80 in", Mid(0.0), Head, Away),
-                p("Nightstand", Mid(-(b + n) / 2.0 - GAP), Head, Away),
-                p("Nightstand", Mid((b + n) / 2.0 + GAP), Head, Away),
-                p("Dresser", Mid(0.0), Opposite, Toward),
-            ]
-        }),
-        ("bedroom_king", "Bedroom, king bed", |s| {
-            let (b, n) = (s["Bed, king 76 × 80 in"][0], s["Nightstand"][0]);
-            vec![
-                p("Bed, king 76 × 80 in", Mid(0.0), Head, Away),
-                p("Nightstand", Mid(-(b + n) / 2.0 - GAP), Head, Away),
-                p("Nightstand", Mid((b + n) / 2.0 + GAP), Head, Away),
-                p("Dresser", Mid(0.0), Opposite, Toward),
-            ]
-        }),
-        ("bedroom_twin", "Bedroom, two twin beds", |s| {
-            // 0.8 m between the beds: room for the nightstand, and for a 30 in clear space beside
-            // each bed (ADA 806.2.3) without the other bed in it.
-            let b = s["Bed, twin 38 × 75 in"][0];
-            let off = b / 2.0 + 0.4;
-            vec![
-                p("Bed, twin 38 × 75 in", Mid(-off), Head, Away),
-                p("Nightstand", Mid(0.0), Head, Away),
-                p("Bed, twin 38 × 75 in", Mid(off), Head, Away),
-                p("Dresser", Mid(0.0), Opposite, Toward),
-            ]
-        }),
-        ("bedroom_uk_double", "Bedroom, double bed (UK)", |s| {
-            let (b, n) = (s["Bed, principal double 1500 × 2000"][0], s["Nightstand"][0]);
-            vec![
-                p("Bed, principal double 1500 × 2000", Mid(0.0), Head, Away),
-                p("Nightstand", Mid(-(b + n) / 2.0 - GAP), Head, Away),
-                p("Nightstand", Mid((b + n) / 2.0 + GAP), Head, Away),
-                p("Wardrobe, double 1200 × 600", RightWall, Opposite, Left),
-                p("Chest of drawers 750 × 450", Mid(0.0), Opposite, Toward),
-            ]
-        }),
-        ("living_room", "Living room", |s| {
-            // The sofa against the head wall, a coffee table 450 mm in front of it, an armchair
-            // each side facing in, the storage unit opposite (research/15 D2: 12–18 in).
-            let (sd, cd) = (s["Sofa, 3-seat 1850 × 850"][1], s["Coffee table 1050 × 500"][1]);
-            let table = GAP + sd + 0.45 + cd / 2.0;
-            let (cw, aw) = (s["Coffee table 1050 × 500"][0], s["Armchair 850 × 850"][0]);
-            let side = cw / 2.0 + 0.45 + aw / 2.0;
-            vec![
-                p("Sofa, 3-seat 1850 × 850", Mid(0.0), Head, Away),
-                p("Coffee table 1050 × 500", Mid(0.0), At(table), Away),
-                p("Armchair 850 × 850", Mid(-side), At(table), Right),
-                p("Armchair 850 × 850", Mid(side), At(table), Left),
-                p("Storage unit 1500 × 500", Mid(0.0), Opposite, Toward),
-            ]
-        }),
-        ("dining_4", "Dining room, 4 seats", |s| dining(s, "Dining table, 4 seats 48 × 30 in", 2)),
-        ("dining_6", "Dining room, 6 seats", |s| dining(s, "Dining table, 6 seats 72 × 36 in", 3)),
-        ("home_office", "Home office", |s| {
-            let d = s["Desk 60 × 30 in"][1];
-            vec![
-                p("Desk 60 × 30 in", Mid(0.0), Head, Away),
-                p("Task chair", Mid(0.0), At(GAP + d + 0.1 + s["Task chair"][1] / 2.0), Toward),
-                p("Bookcase 36 in", LeftWall, Middle(0.0), Right),
-            ]
-        }),
-        ("private_office", "Private office", |s| {
-            // The desk against the head wall, its chair, two visitor chairs facing it, a bookcase.
-            let d = s["Desk 60 × 30 in"][1];
-            let chair = s["Dining chair"];
-            let visitors = GAP + d + 0.1 + s["Task chair"][1] + 0.9 + chair[1] / 2.0;
-            vec![
-                p("Desk 60 × 30 in", Mid(0.0), Head, Away),
-                p("Task chair", Mid(0.0), At(GAP + d + 0.1 + s["Task chair"][1] / 2.0), Toward),
-                p("Dining chair", Mid(-0.35), At(visitors), Toward),
-                p("Dining chair", Mid(0.35), At(visitors), Toward),
-                p("Bookcase 36 in", RightWall, Head, Left),
-            ]
-        }),
-        ("meeting_room_8", "Meeting room, 8 seats", |s| {
-            // A 96 × 42 in table in the middle, three chairs each side and one at each end.
-            let t = s["Conference table, 8 seats 96 × 42 in"];
-            let c = s["Task chair"];
-            let side = t[1] / 2.0 + 0.1 + c[1] / 2.0;
-            let end = t[0] / 2.0 + 0.1 + c[1] / 2.0;
-            let mut v = vec![p("Conference table, 8 seats 96 × 42 in", Mid(0.0), Middle(0.0), Away)];
-            for a in [-0.8, 0.0, 0.8] {
-                v.push(p("Task chair", Mid(a), Middle(-side), Away));
-                v.push(p("Task chair", Mid(a), Middle(side), Toward));
-            }
-            v.push(p("Task chair", Mid(-end), Middle(0.0), Right));
-            v.push(p("Task chair", Mid(end), Middle(0.0), Left));
-            v
-        }),
-        ("hotel_king", "Hotel room, king", |s| hotel_room(s, &[KING], 0.0, true)),
-        ("hotel_double_queen", "Hotel room, two queens", |s| hotel_room(s, &[QUEEN, QUEEN], 0.0, false)),
-        ("hotel_accessible_king", "Hotel room, accessible king", |s| hotel_room(s, &[KING], 0.0, true)),
-        ("hotel_junior_suite", "Hotel junior suite, king", |s| {
-            // The king room's pieces to the left, a sofa against the right wall facing in with a
-            // coffee table 450 mm in front of it.
-            let (sofa, table) = (s["Sofa, 2-seat 1300 × 850"], s["Coffee table 1050 × 500"]);
-            let mut v = hotel_room(s, &[KING], -1.0, true);
-            v.push(p("Sofa, 2-seat 1300 × 850", RightWall, Middle(0.0), Left));
-            v.push(p("Coffee table 1050 × 500", FromRight(GAP + sofa[1] + 0.45 + table[1] / 2.0), Middle(0.0), Left));
-            v
-        }),
-    ]
+fn gap() -> f64 {
+    crate::catalogue_standards::bath_layouts().interior_gap
 }
 
-const KING: &str = "Bed, king 76 × 80 in";
-const QUEEN: &str = "Bed, queen 60 × 80 in";
-
-/// A hotel guest room's sleeping area (research/15 D6): its beds against the head wall with
-/// nightstands, the dresser and the desk with its chair against the opposite wall, and a luggage
-/// rack against the left wall when there is room beside the beds (`rack`); all shifted along the
-/// head wall by `shift`.
-fn hotel_room(s: &BTreeMap<String, [f64; 3]>, beds: &[&'static str], shift: f64, rack: bool) -> Vec<Piece> {
-    use Along::*;
-    use Facing::*;
-    use Out::*;
-    let n = s["Nightstand"][0];
-    let mut v = Vec::new();
-    match beds {
-        [one] => {
-            let b = s[*one][0];
-            v.push(p(one, Mid(shift), Head, Away));
-            v.push(p("Nightstand", Mid(shift - (b + n) / 2.0 - GAP), Head, Away));
-            v.push(p("Nightstand", Mid(shift + (b + n) / 2.0 + GAP), Head, Away));
-        }
-        _ => {
-            // Two beds with a nightstand between them.
-            for (k, bed) in beds.iter().enumerate().take(2) {
-                let off = (s[*bed][0] + n) / 2.0 + GAP;
-                v.push(p(bed, Mid(shift + if k == 0 { -off } else { off }), Head, Away));
-            }
-            v.push(p("Nightstand", Mid(shift), Head, Away));
-        }
-    }
-    let (dresser, desk, chair) = (s["Dresser"], s["Desk 60 × 30 in"], s["Task chair"]);
-    v.push(p("Dresser", Mid(shift - dresser[0] / 2.0 - 0.05), Opposite, Toward));
-    let at = shift + desk[0] / 2.0 + 0.05;
-    v.push(p("Desk 60 × 30 in", Mid(at), Opposite, Toward));
-    v.push(p("Task chair", Mid(at), FromOpposite(GAP + desk[1] + 0.1 + chair[1] / 2.0), Away));
-    if rack {
-        v.push(p("Luggage rack", LeftWall, Middle(0.0), Right));
-    }
-    v
+fn reach() -> f64 {
+    crate::catalogue_standards::bath_layouts().interior_reach
 }
 
-/// A dining table in the middle of the room with `per_side` chairs along each long side, 50 mm
-/// clear of its edge (pieces may not overlap in plan; a chair's pull-back is in the table's
-/// zone).
-fn dining(s: &BTreeMap<String, [f64; 3]>, table: &'static str, per_side: usize) -> Vec<Piece> {
-    let t = s[table];
-    let c = s["Dining chair"];
-    let off = t[1] / 2.0 + 0.05;
-    let pitch = t[0] / per_side as f64;
-    let mut v = vec![p(table, Along::Mid(0.0), Out::Middle(0.0), Facing::Away)];
-    for k in 0..per_side {
-        let a = -t[0] / 2.0 + pitch * (k as f64 + 0.5);
-        v.push(p("Dining chair", Along::Mid(a), Out::Middle(-off - c[1] / 2.0), Facing::Away));
-        v.push(p("Dining chair", Along::Mid(a), Out::Middle(off + c[1] / 2.0), Facing::Toward));
+/// Evaluates a configured placement expression over catalogue sizes.
+fn eval_expr(v: &Value, s: &BTreeMap<String, [f64; 3]>) -> f64 {
+    match v {
+        Value::Number(n) => n.as_f64().unwrap_or(0.0),
+        Value::Array(a) => a.first().and_then(Value::as_f64).unwrap_or(0.0),
+        Value::Object(o) => {
+            if let Some(sz) = o.get("size") {
+                let name = sz[0].as_str().expect("size name");
+                let idx = sz[1].as_u64().expect("size index") as usize;
+                return s[name][idx];
+            }
+            let op = o["op"].as_str().expect("op");
+            let args: Vec<f64> = o["args"].as_array().expect("args").iter().map(|a| eval_expr(a, s)).collect();
+            match op {
+                "+" => args.iter().sum(),
+                "-" => args.iter().copied().reduce(|a, b| a - b).unwrap_or(0.0),
+                "*" => args.iter().product(),
+                "/" => args[0] / args[1],
+                "neg" => -args[0],
+                other => panic!("interior_layouts: unknown expression op {other:?}"),
+            }
+        }
+        other => panic!("interior_layouts: bad placement expression {other}"),
     }
-    v
+}
+
+fn along_of(spec: &crate::catalogue_standards::AlongSpec, s: &BTreeMap<String, [f64; 3]>) -> Along {
+    match spec.kind.as_str() {
+        "mid" => Along::Mid(eval_expr(spec.value.as_ref().expect("mid value"), s)),
+        "left_wall" => Along::LeftWall,
+        "right_wall" => Along::RightWall,
+        "from_right" => Along::FromRight(eval_expr(spec.value.as_ref().expect("from_right value"), s)),
+        other => panic!("interior_layouts: unknown along kind {other:?}"),
+    }
+}
+
+fn out_of(spec: &crate::catalogue_standards::OutSpec, s: &BTreeMap<String, [f64; 3]>) -> Out {
+    match spec.kind.as_str() {
+        "head" => Out::Head,
+        "opposite" => Out::Opposite,
+        "at" => Out::At(eval_expr(spec.value.as_ref().expect("at value"), s)),
+        "middle" => Out::Middle(eval_expr(spec.value.as_ref().expect("middle value"), s)),
+        "from_opposite" => Out::FromOpposite(eval_expr(spec.value.as_ref().expect("from_opposite value"), s)),
+        other => panic!("interior_layouts: unknown out kind {other:?}"),
+    }
+}
+
+fn facing_of(kind: &str) -> Facing {
+    match kind {
+        "away" => Facing::Away,
+        "toward" => Facing::Toward,
+        "right" => Facing::Right,
+        "left" => Facing::Left,
+        other => panic!("interior_layouts: unknown facing {other:?}"),
+    }
+}
+
+/// The configured interior templates as pieces (survey §5.4: templates are data,
+/// the fitter stays compiled).
+fn build_pieces(id: &str, s: &BTreeMap<String, [f64; 3]>) -> Vec<Piece> {
+    let tpl = crate::catalogue_standards::bath_layouts()
+        .interior_templates
+        .iter()
+        .find(|t| t.id == id)
+        .unwrap_or_else(|| panic!("interior_layouts: no configured template {id:?}"));
+    tpl.pieces
+        .iter()
+        .map(|pc| Piece { item: pc.item.clone(), along: along_of(&pc.along, s), out: out_of(&pc.out, s), facing: facing_of(&pc.facing) })
+        .collect()
 }
 
 pub fn templates() -> Vec<Template> {
     let s = sizes();
-    defs()
-        .into_iter()
-        .map(|(id, title, build)| {
-            let mut items: Vec<&'static str> = build(&s).into_iter().map(|p| p.item).collect();
+    crate::catalogue_standards::bath_layouts()
+        .interior_templates
+        .iter()
+        .map(|def| {
+            let mut items: Vec<String> = build_pieces(&def.id, &s).into_iter().map(|p| p.item).collect();
             items.dedup();
-            Template { id, title, items }
+            Template { id: def.id.clone(), title: def.title.clone(), items }
         })
         .collect()
 }
@@ -358,7 +258,7 @@ struct Room {
 }
 
 fn find_room(store: &Store, p: &LayoutParams, z: f64) -> Result<Room> {
-    let ray = |d: [f64; 2]| crate::bath_rules::ray_to_walls(store, p.point, d, z, REACH);
+    let ray = |d: [f64; 2]| crate::bath_rules::ray_to_walls(store, p.point, d, z, reach());
     let given = p
         .wall_id
         .as_ref()
@@ -401,7 +301,7 @@ fn find_room(store: &Store, p: &LayoutParams, z: f64) -> Result<Room> {
 
 /// A piece's footprint in the room's frame and its placement.
 struct Placed {
-    item: &'static str,
+    item: String,
     /// Set against a side wall, or the opposite wall: it reaches that wall whatever the room's
     /// size, so it is checked against the other pieces, not counted in the size needed.
     to_side: bool,
@@ -420,13 +320,13 @@ fn place_piece(piece: &Piece, size: [f64; 3], room: &Room) -> Placed {
     };
     let a = match piece.along {
         Along::Mid(x) => x,
-        Along::LeftWall => -room.length / 2.0 + GAP + ea / 2.0,
-        Along::RightWall => room.length / 2.0 - GAP - ea / 2.0,
+        Along::LeftWall => -room.length / 2.0 + gap() + ea / 2.0,
+        Along::RightWall => room.length / 2.0 - gap() - ea / 2.0,
         Along::FromRight(x) => room.length / 2.0 - x,
     };
     let o = match piece.out {
-        Out::Head => GAP + eo / 2.0,
-        Out::Opposite => room.depth - GAP - eo / 2.0,
+        Out::Head => gap() + eo / 2.0,
+        Out::Opposite => room.depth - gap() - eo / 2.0,
         Out::At(x) => x,
         Out::Middle(x) => room.depth / 2.0 + x,
         Out::FromOpposite(x) => room.depth - x,
@@ -442,7 +342,7 @@ fn place_piece(piece: &Piece, size: [f64; 3], room: &Room) -> Placed {
     let rotation = f[0].atan2(-f[1]);
     let centre = [room.origin[0] + room.along[0] * a + room.out[0] * o, room.origin[1] + room.along[1] * a + room.out[1] * o];
     Placed {
-        item: piece.item,
+        item: piece.item.clone(),
         to_side: matches!(piece.along, Along::LeftWall | Along::RightWall | Along::FromRight(_)),
         to_opposite: matches!(piece.out, Out::Opposite | Out::FromOpposite(_)),
         rect: [[a - ea / 2.0, a + ea / 2.0], [o - eo / 2.0, o + eo / 2.0]],
@@ -463,18 +363,19 @@ fn overlaps(a: [[f64; 2]; 2], b: [[f64; 2]; 2]) -> bool {
 
 /// Lays out a room (`interior.layout`).
 pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layout> {
-    let all = defs();
-    let (template_id, _, build) = all.iter().find(|t| t.0 == p.template).copied().ok_or_else(|| {
-        let ids: Vec<&str> = all.iter().map(|t| t.0).collect();
+    let all = templates();
+    let template_id = all.iter().find(|t| t.id == p.template).map(|t| t.id.clone()).ok_or_else(|| {
+        let ids: Vec<&str> = all.iter().map(|t| t.id.as_str()).collect();
         bad("interior.no_template", format!("no layout template {:?}; there are: {}", p.template, ids.join(", ")))
     })?;
+    let template_id = template_id.as_str();
     let store = txn.store().clone();
     let level = store.resolve(&p.level).and_then(|l| store.get(l)).ok_or_else(|| bad("element.not_found", "no such level"))?;
     let level_guid = level.guid().to_string();
     let z = crate::levels::elevation_of(&store, &level_guid).unwrap_or(0.0) + 0.6;
     let room = find_room(&store, &p, z)?;
     let s = sizes();
-    let pieces: Vec<Placed> = build(&s).iter().map(|pc| place_piece(pc, s[pc.item], &room)).collect();
+    let pieces: Vec<Placed> = build_pieces(template_id, &s).iter().map(|pc| place_piece(pc, s[pc.item.as_str()], &room)).collect();
     // Earlier pieces of a layout in this room.
     let earlier: Vec<ElementId> = store
         .iter()
@@ -494,7 +395,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
     for x in &pieces {
         let id = crate::mesh_objects::place(
             txn,
-            crate::mesh_objects::PlaceParams { type_id: ElementRef::Id(types[x.item]), point: x.centre, level: p.level.clone(), offset: 0.0, rotation: x.rotation, mirror: false, scale: 1.0 },
+            crate::mesh_objects::PlaceParams { type_id: ElementRef::Id(types[x.item.as_str()]), point: x.centre, level: p.level.clone(), offset: 0.0, rotation: x.rotation, mirror: false, scale: 1.0 },
         )?;
         let tag = json!({ "template": template_id, "room": room.key });
         txn.modify(id, |e| {
@@ -515,7 +416,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
     };
     let mut conflicts = Vec::new();
     for (k, x) in pieces.iter().enumerate() {
-        let (a, o) = ([x.rect[0][0] - GAP, x.rect[0][1] + GAP], [0.0, x.rect[1][1] + GAP]);
+        let (a, o) = ([x.rect[0][0] - gap(), x.rect[0][1] + gap()], [0.0, x.rect[1][1] + gap()]);
         let (mut l, mut h, mut d) = (lo_a, hi_a, hi_o);
         grow([a, o], &mut l, &mut h, &mut d);
         if !x.to_side {
@@ -584,7 +485,7 @@ mod tests {
     fn every_template_uses_catalogue_items() {
         let names = crate::furnishings::names();
         for t in templates() {
-            assert!(t.items.iter().all(|i| names.contains(i)), "{}: {:?}", t.id, t.items);
+            assert!(t.items.iter().all(|i| names.contains(&i.to_string())), "{}: {:?}", t.id, t.items);
         }
     }
 }

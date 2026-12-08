@@ -184,7 +184,7 @@ rm -rf "$STAGE/libraries" && cp -r "$ROOT/libraries" "$STAGE/libraries"
 # Shipped standards text, loaded at runtime (standards_data.rs): rules beside the exe.
 rm -rf "$STAGE/rules" "$STAGE/data"
 mkdir -p "$STAGE/rules" "$STAGE/data"
-cp -r "$ROOT/schemas/bath" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$STAGE/rules/"
+cp -r "$ROOT/schemas/bath" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$ROOT/schemas/catalogues" "$STAGE/rules/"
 cp "$ROOT/schemas/codes/codes.json" "$STAGE/rules/codes.json" 2>/dev/null || true
 mkdir -p "$STAGE/rules/codes" && cp -f "$ROOT/schemas/codes/codes.json" "$STAGE/rules/codes/codes.json"
 cp -r "$ROOT/crates/riviera-core/data/." "$STAGE/data/"
