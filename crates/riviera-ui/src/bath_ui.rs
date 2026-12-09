@@ -1956,7 +1956,7 @@ impl Gui {
         let mut generics: Vec<(riviera_core::ElementId, String)> = store
             .iter()
             .filter(|e| riviera_core::bath_components::is_component(e))
-            .filter_map(|e| e.name.clone().filter(|n| order.contains(&n.as_str())).map(|n| (e.id(), n)))
+            .filter_map(|e| e.name.clone().filter(|n| order.contains(&n)).map(|n| (e.id(), n)))
             .collect();
         generics.sort_by_key(|g| order.iter().position(|n| *n == g.1).unwrap_or(usize::MAX));
         let Some(path) = self.open_target("The manufacturer's model", "3D models (*.obj;*.stl;*.ply;*.gltf;*.glb)|*.obj;*.stl;*.ply;*.gltf;*.glb") else { return };

@@ -20,8 +20,10 @@ use crate::store::Store;
 use crate::walls::RECIPE_KEY;
 
 pub const RECIPE: &str = "recipe.structural_connection";
-/// Members whose axes pass farther apart than this do not meet.
-const JOIN_TOLERANCE: f64 = 0.5;
+/// Members whose axes pass farther apart than this do not meet (configured seed).
+fn join_tolerance() -> f64 {
+    crate::structure_standards::settings_seed().join_tolerance
+}
 
 /// A connection's code-check status.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -140,7 +142,7 @@ pub fn join_point(axes: &[(V3, V3)]) -> Option<V3> {
             }
         }
     }
-    best.filter(|b| b.0 <= JOIN_TOLERANCE).map(|b| b.1)
+    best.filter(|b| b.0 <= join_tolerance()).map(|b| b.1)
 }
 
 fn find(store: &Store, guid: &str) -> Option<ElementId> {

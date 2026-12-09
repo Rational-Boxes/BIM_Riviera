@@ -50,15 +50,21 @@ pub struct RouteParams {
 }
 
 /// A lift's default wait for the car (s), its door time at the two stops together (s), and the
-/// acceleration and deceleration it travels with (m/s²).
-pub const LIFT_WAIT: f64 = 60.0;
-pub const LIFT_DOORS: f64 = 10.0;
-pub const LIFT_ACCELERATION: f64 = 1.0;
+/// acceleration and deceleration it travels with (m/s²) — configured (`egress.lift_times`).
+pub fn lift_wait() -> f64 {
+    crate::egress_standards::lift_times().wait
+}
+pub fn lift_doors() -> f64 {
+    crate::egress_standards::lift_times().doors
+}
+pub fn lift_acceleration() -> f64 {
+    crate::egress_standards::lift_times().acceleration
+}
 
 /// A lift's time between two of its levels `rise` apart: the wait, the doors, and the ride at
 /// its rated speed with the time lost speeding up and slowing down.
 pub fn lift_time(rise: f64, speed: f64, wait: f64) -> f64 {
-    wait + LIFT_DOORS + rise.abs() / speed + speed / LIFT_ACCELERATION
+    wait + lift_doors() + rise.abs() / speed + speed / lift_acceleration()
 }
 
 /// A stretch walked on one level.
@@ -161,7 +167,7 @@ fn links(store: &Store, p: &RouteParams, stair_speed: f64, nodes: &mut Vec<Node>
         }
     }
     if p.lifts {
-        let wait = p.lift_wait.unwrap_or(LIFT_WAIT);
+        let wait = p.lift_wait.unwrap_or_else(lift_wait);
         let levels = crate::levels::list(store);
         for (id, el) in crate::elevators::elevators(store) {
             if el.egress_role != crate::elevators::EgressRole::OccupantEvacuation {
@@ -342,16 +348,29 @@ pub(crate) fn draw(txn: &mut crate::txn::Transaction<'_>, p: RouteParams) -> Res
 
 // ---- Platform clearing (ANA-ROUTE-005) ----
 
-/// NFPA 130 (2020) 5.5.6.3: stair capacity, persons a minute per millimetre of width.
-pub const STAIR_CAPACITY: f64 = 0.0555;
+/// NFPA 130 (2020) 5.5.6.3: stair capacity, persons a minute per millimetre of width
+/// — configured (`egress.platform`).
+pub fn stair_capacity() -> f64 {
+    crate::egress_standards::platform().stair_capacity_per_mm
+}
 /// NFPA 130 walking speed on platforms, corridors and ramps (m/min).
-pub const WALK_SPEED: f64 = 37.7;
+pub fn walk_speed() -> f64 {
+    crate::egress_standards::platform().walk_speed_m_min
+}
 /// Vertical speed on stairs and stopped escalators (m/min), up and down.
-pub const STAIR_UP_SPEED: f64 = 15.0;
-pub const STAIR_DOWN_SPEED: f64 = 18.0;
+pub fn stair_up_speed() -> f64 {
+    crate::egress_standards::platform().stair_up_speed_m_min
+}
+pub fn stair_down_speed() -> f64 {
+    crate::egress_standards::platform().stair_down_speed_m_min
+}
 /// The platform cleared within 4 minutes; the most remote point to a point of safety within 6.
-pub const PLATFORM_LIMIT: f64 = 4.0;
-pub const SAFETY_LIMIT: f64 = 6.0;
+pub fn platform_limit() -> f64 {
+    crate::egress_standards::platform().platform_limit_min
+}
+pub fn safety_limit() -> f64 {
+    crate::egress_standards::platform().safety_limit_min
+}
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -390,14 +409,16 @@ pub struct FareCrossing {
     pub wait: f64,
 }
 
-/// Seconds a passenger takes to board, and again to leave, a lift's car.
-pub const LIFT_PASSENGER_TIME: f64 = 1.2;
+/// Seconds a passenger takes to board, and again to leave, a lift's car — configured.
+pub fn lift_passenger_time() -> f64 {
+    crate::egress_standards::lift_times().passenger_time
+}
 
 /// A lift's evacuation capacity, persons a minute: its rated persons each round trip between
 /// levels `rise` apart (the run both ways, the doors, everyone boarding and leaving), which
 /// over 30 minutes is NFPA 130's carrying capacity.
 pub fn lift_capacity(persons: f64, rise: f64, speed: f64) -> f64 {
-    let round_trip = 2.0 * (rise.abs() / speed + speed / LIFT_ACCELERATION) + LIFT_DOORS + 2.0 * persons * LIFT_PASSENGER_TIME;
+    let round_trip = 2.0 * (rise.abs() / speed + speed / lift_acceleration()) + lift_doors() + 2.0 * persons * lift_passenger_time();
     persons * 60.0 / round_trip
 }
 
@@ -429,8 +450,10 @@ pub struct Occupancy {
 }
 
 /// The zone kept clear in front of a stair or escalator end on a platform, not counted as
-/// standing area (m).
-pub const STANDING_RUN_OFF: f64 = 6.0;
+/// standing area (m) — configured.
+pub fn standing_run_off() -> f64 {
+    crate::egress_standards::platform().standing_run_off
+}
 
 /// A rectangle from `a` along unit `d` for `len`, `w` wide (counter-clockwise).
 fn strip(a: V2, d: V2, len: f64, w: f64) -> Vec<V2> {
@@ -482,9 +505,9 @@ pub fn standing_area(store: &Store, level: &crate::levels::LevelInfo, train: [V2
         out.push(ccw(left.into_iter().chain(right.into_iter().rev()).collect()));
         if base_here {
             let d0 = first.direction;
-            out.push(strip(first.start, [-d0[0], -d0[1]], STANDING_RUN_OFF, first.width));
+            out.push(strip(first.start, [-d0[0], -d0[1]], standing_run_off(), first.width));
         } else {
-            out.push(strip(last.end(r.tread_depth), last.end_direction(r.tread_depth), STANDING_RUN_OFF, last.width));
+            out.push(strip(last.end(r.tread_depth), last.end_direction(r.tread_depth), standing_run_off(), last.width));
         }
     }
     for (_, el) in crate::escalators::escalators(store) {
@@ -497,10 +520,10 @@ pub fn standing_area(store: &Store, level: &crate::levels::LevelInfo, train: [V2
         let along = [c, s];
         out.push(strip(el.at(0.0, 0.0), along, l, w));
         if lo {
-            out.push(strip(el.at(0.0, 0.0), [-c, -s], STANDING_RUN_OFF, w));
+            out.push(strip(el.at(0.0, 0.0), [-c, -s], standing_run_off(), w));
         }
         if hi && el.levels[0] != el.levels[1] {
-            out.push(strip(el.at(l, 0.0), along, STANDING_RUN_OFF, w));
+            out.push(strip(el.at(l, 0.0), along, standing_run_off(), w));
         }
     }
     for (_, el) in crate::elevators::elevators(store) {
@@ -512,9 +535,13 @@ pub fn standing_area(store: &Store, level: &crate::levels::LevelInfo, train: [V2
     difference(&within, &out).iter().map(Shape::area).sum()
 }
 
-/// Square metres an occupant: dense stations (7 ft²) and outlying ones (15 ft²).
-pub const DENSE_AREA: f64 = 0.65;
-pub const OUTLYING_AREA: f64 = 1.39;
+/// Square metres an occupant: dense stations (7 ft²) and outlying ones (15 ft²) — configured.
+pub fn dense_area() -> f64 {
+    crate::egress_standards::platform().dense_area
+}
+pub fn outlying_area() -> f64 {
+    crate::egress_standards::platform().outlying_area
+}
 
 /// How the load was found.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -648,7 +675,7 @@ fn level_capacity(store: &Store, guid: &str, to: Option<&str>, mode: EgressMode,
         let crate::stairs::StairTop::Level(top) = &r.top else { continue };
         if joins(&r.base_level, top) {
             let width = r.runs.iter().map(|x| x.width).fold(f64::INFINITY, f64::min);
-            exits.push(Exit { kind: LinkKind::Stair, element: sid, width, capacity: width * 1000.0 * STAIR_CAPACITY });
+            exits.push(Exit { kind: LinkKind::Stair, element: sid, width, capacity: width * 1000.0 * stair_capacity() });
         }
     }
     let stairs: f64 = exits.iter().map(|x| x.capacity).sum::<f64>() + 0.0;
@@ -657,7 +684,7 @@ fn level_capacity(store: &Store, guid: &str, to: Option<&str>, mode: EgressMode,
         for (eid, el) in crate::escalators::escalators(store) {
             if joins(&el.levels[0], &el.levels[1]) {
                 let width = el.sized.step_width;
-                esc.push(Exit { kind: LinkKind::Escalator, element: eid, width, capacity: width * crate::traffic::EVACUATION_RATE });
+                esc.push(Exit { kind: LinkKind::Escalator, element: eid, width, capacity: width * crate::egress_standards::traffic().evacuation_rate_per_metre });
             }
         }
     }
@@ -735,12 +762,12 @@ pub fn platform_clearing(store: &Store, p: ClearingParams) -> Result<Clearing> {
         .iter()
         .map(|l| {
             let rise = elevation(l.to) - elevation(l.from);
-            rise.abs() / if rise > 0.0 { STAIR_UP_SPEED } else { STAIR_DOWN_SPEED }
+            rise.abs() / if rise > 0.0 { stair_up_speed() } else { stair_down_speed() }
         })
         .sum();
     let walked: f64 = r.legs.iter().map(|g| g.length).sum();
-    let walking_time = walked / WALK_SPEED + climb;
-    let walk_to_exit = if r.links.is_empty() { walking_time } else { r.legs.first().map_or(0.0, |g| g.length) / WALK_SPEED };
+    let walking_time = walked / walk_speed() + climb;
+    let walk_to_exit = if r.links.is_empty() { walking_time } else { r.legs.first().map_or(0.0, |g| g.length) / walk_speed() };
     let wait = (platform_time - walk_to_exit).max(0.0);
     if !(p.concourse_load.is_finite() && p.concourse_load >= 0.0) {
         return Err(bad("route.invalid", "the concourse load must be 0 or more"));
@@ -793,8 +820,8 @@ pub fn platform_clearing(store: &Store, p: ClearingParams) -> Result<Clearing> {
         level_exits,
         exit_wait,
         safety_time,
-        meets_platform: platform_time <= PLATFORM_LIMIT + 1e-9,
-        meets_safety: safety_time <= SAFETY_LIMIT + 1e-9,
+        meets_platform: platform_time <= platform_limit() + 1e-9,
+        meets_safety: safety_time <= safety_limit() + 1e-9,
         notes,
     })
 }

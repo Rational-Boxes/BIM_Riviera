@@ -265,19 +265,20 @@ pub fn of_door(p: &Placed, rules: RuleSet) -> Vec<Clearance> {
         let r = t.width - 2.0 * t.frame_width;
         let side = if p.recipe.flip_hand { 1.0 } else { -1.0 };
         let half = r / 2.0;
-        let height = 2.03;
+        let dm = &crate::codes::accessibility().ada_2010.door_maneuvering;
+        let height = dm.height;
         // Pull side: the swing side, 455 mm past the latch (opposite the hinge); a pair has its
         // latches in the middle, so its space is the opening's width.
         let (x0, x1) = match (t.operation, side < 0.0) {
             (Operation::DoubleSwing, _) => (-half, half),
-            (_, true) => (-half, half + 0.455),
-            (_, false) => (-half - 0.455, half),
+            (_, true) => (-half, half + dm.latch_extra),
+            (_, false) => (-half - dm.latch_extra, half),
         };
         let pull = [
             [x0, face],
             [x1, face],
-            [x1, face + s * 1.525],
-            [x0, face + s * 1.525],
+            [x1, face + s * dm.pull_depth],
+            [x0, face + s * dm.pull_depth],
         ];
         out.push(Clearance {
             element: p.id,
@@ -289,8 +290,8 @@ pub fn of_door(p: &Placed, rules: RuleSet) -> Vec<Clearance> {
         let push = [
             [-half, back],
             [half, back],
-            [half, back - s * 1.22],
-            [-half, back - s * 1.22],
+            [half, back - s * dm.push_depth],
+            [-half, back - s * dm.push_depth],
         ];
         out.push(Clearance {
             element: p.id,

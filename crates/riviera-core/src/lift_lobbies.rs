@@ -18,15 +18,29 @@ use crate::store::Store;
 type V2 = [f64; 2];
 
 /// Square metres a waiting person (3 ft²), a wheelchair space's area (30 × 48 in), the share of
-/// the floor's load the lobby holds, and the persons a wheelchair space is counted for.
-pub const AREA_PER_PERSON: f64 = 0.2787;
-pub const WHEELCHAIR_SPACE: f64 = 0.762 * 1.219;
-pub const SHARE: f64 = 0.25;
-pub const PER_WHEELCHAIR: f64 = 50.0;
+/// the floor's load the lobby holds, and the persons a wheelchair space is counted for — all
+/// configured (`station.lift_lobbies`).
+pub fn area_per_person() -> f64 {
+    crate::station_standards::lift_lobbies().area_per_person
+}
+pub fn wheelchair_space() -> f64 {
+    let s = crate::station_standards::lift_lobbies().wheelchair_space;
+    s[0] * s[1]
+}
+pub fn share() -> f64 {
+    crate::station_standards::lift_lobbies().share
+}
+pub fn per_wheelchair() -> f64 {
+    crate::station_standards::lift_lobbies().per_wheelchair
+}
 /// The floor area per occupant when no load is given (150 ft² gross, IBC Table 1004.5 business).
-pub const DEFAULT_LOAD_FACTOR: f64 = 13.94;
+pub fn default_load_factor() -> f64 {
+    crate::station_standards::lift_lobbies().default_load_factor
+}
 /// How near a stair's end on the floor must be to the lobby to count as direct access (m).
-pub const STAIR_REACH: f64 = 3.0;
+pub fn stair_reach() -> f64 {
+    crate::station_standards::lift_lobbies().stair_reach
+}
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -106,7 +120,7 @@ pub fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Lobby>> {
     if p.occupants.is_some_and(|v| !(v.is_finite() && v >= 0.0)) {
         return Err(bad("vt.invalid", "the occupant load must be 0 or more"));
     }
-    let factor = p.load_factor.unwrap_or(DEFAULT_LOAD_FACTOR);
+    let factor = p.load_factor.unwrap_or_else(default_load_factor);
     if !(factor.is_finite() && factor > 0.0) {
         return Err(bad("vt.invalid", "the load factor must be above 0"));
     }
@@ -131,15 +145,15 @@ pub fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Lobby>> {
                     (a / factor).ceil()
                 }
             };
-            let waiting = (occupants * SHARE).ceil();
-            let wheelchair_spaces = (occupants / PER_WHEELCHAIR).ceil() as u32;
-            let required = waiting * AREA_PER_PERSON + f64::from(wheelchair_spaces) * WHEELCHAIR_SPACE;
+            let waiting = (occupants * share()).ceil();
+            let wheelchair_spaces = (occupants / per_wheelchair()).ceil() as u32;
+            let required = waiting * area_per_person() + f64::from(wheelchair_spaces) * wheelchair_space();
             // Direct access: a stair's end on this floor in the lobby or just beyond its walls.
             let near = room.and_then(|r| r.geometry.region.as_ref()).and_then(|g| {
                 let ring = g.outer_ring();
                 stair_ends(store, guid).into_iter().map(|(s, q)| (s, if g.contains(q) { 0.0 } else { dist_to_ring(q, &ring) })).min_by(|a, b| a.1.total_cmp(&b.1))
             });
-            let stair_access = near.is_some_and(|(_, d)| d <= STAIR_REACH);
+            let stair_access = near.is_some_and(|(_, d)| d <= stair_reach());
             match room {
                 None => problems.push(format!("no enclosed lobby on {}: its landing is in no room (IBC 3008.6)", level.name)),
                 Some(_) => {
@@ -150,7 +164,7 @@ pub fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Lobby>> {
                         ));
                     }
                     if !stair_access {
-                        problems.push(format!("the lobby on {} has no exit stair within {STAIR_REACH} m: it needs direct access to one (IBC 3008.6.2)", level.name));
+                        problems.push(format!("the lobby on {} has no exit stair within {} m: it needs direct access to one (IBC 3008.6.2)", level.name, stair_reach()));
                     }
                 }
             }

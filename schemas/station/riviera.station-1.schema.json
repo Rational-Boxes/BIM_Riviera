@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.station-1",
+  "title": "Riviera station and guideway device standards",
+  "type": "object",
+  "required": ["format", "inclined_elevator", "lift_lobbies", "fare_lines", "apm", "funiculars", "ropeways"],
+  "properties": {
+    "format": {"const": "riviera.station-1"},
+    "title": {"type": "string"},
+    "edition": {"type": "string"},
+    "jurisdiction": {"type": "string"},
+    "inclined_elevator": {"type": "object"},
+    "lift_lobbies": {"type": "object"},
+    "fare_lines": {"type": "object"},
+    "apm": {"type": "object"},
+    "funiculars": {"type": "object"},
+    "ropeways": {"type": "object"}
+  }
+}

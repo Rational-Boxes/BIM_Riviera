@@ -1,0 +1,543 @@
+{
+  "format": "riviera.starters-1",
+  "title": "Starter type catalogue (doors, windows, roofs, floors, ceilings, walls, ramps, stairs, railings) and type defaults",
+  "edition": "Values transcribed verbatim from type_catalogue.rs/stairs.rs/railings.rs (survey §5.4, 2026-12-08). Stair values: IBC 1011.5.2 / IRC R311.7.5; guard spacing IBC 1015.4 sphere note as in source.",
+  "jurisdiction": "multiple",
+  "doors": [
+    {
+      "name": "Single Door 800 x 2100",
+      "width": 0.8,
+      "height": 2.1,
+      "operation": "single_swing",
+      "panel": "solid",
+      "automatic": false
+    },
+    {
+      "name": "Single Door 900 x 2100",
+      "width": 0.9,
+      "height": 2.1,
+      "operation": "single_swing",
+      "panel": "solid",
+      "automatic": false
+    },
+    {
+      "name": "Single Door 1000 x 2100",
+      "width": 1.0,
+      "height": 2.1,
+      "operation": "single_swing",
+      "panel": "solid",
+      "automatic": false
+    },
+    {
+      "name": "Single Door 900 x 2400",
+      "width": 0.9,
+      "height": 2.4,
+      "operation": "single_swing",
+      "panel": "solid",
+      "automatic": false
+    },
+    {
+      "name": "Double Door 1500 x 2100",
+      "width": 1.5,
+      "height": 2.1,
+      "operation": "double_swing",
+      "panel": "solid",
+      "automatic": false
+    },
+    {
+      "name": "Double Door 1800 x 2100",
+      "width": 1.8,
+      "height": 2.1,
+      "operation": "double_swing",
+      "panel": "solid",
+      "automatic": false
+    },
+    {
+      "name": "Glass Door 900 x 2100",
+      "width": 0.9,
+      "height": 2.1,
+      "operation": "single_swing",
+      "panel": "glass",
+      "automatic": false
+    },
+    {
+      "name": "Glass Double Door 1800 x 2400",
+      "width": 1.8,
+      "height": 2.4,
+      "operation": "double_swing",
+      "panel": "glass",
+      "automatic": false
+    },
+    {
+      "name": "Sliding Door 1800 x 2100, automatic",
+      "width": 1.8,
+      "height": 2.1,
+      "operation": "sliding",
+      "panel": "glass",
+      "automatic": true
+    },
+    {
+      "name": "Revolving Door 2100 x 2400",
+      "width": 2.1,
+      "height": 2.4,
+      "operation": "revolving",
+      "panel": "glass",
+      "automatic": false
+    },
+    {
+      "name": "Round-Top Door 900 x 2400",
+      "width": 0.9,
+      "height": 2.4,
+      "operation": "single_swing",
+      "panel": "solid",
+      "automatic": false,
+      "shape": "round_top",
+      "head_profile": "semicircular"
+    }
+  ],
+  "windows": [
+    {
+      "name": "Window 600 x 600",
+      "width": 0.6,
+      "height": 0.6,
+      "sill": 1.5
+    },
+    {
+      "name": "Window 600 x 1200",
+      "width": 0.6,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "name": "Window 900 x 1200",
+      "width": 0.9,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "name": "Window 1200 x 1200",
+      "width": 1.2,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "name": "Window 1200 x 1500",
+      "width": 1.2,
+      "height": 1.5,
+      "sill": 0.75
+    },
+    {
+      "name": "Window 1800 x 1200",
+      "width": 1.8,
+      "height": 1.2,
+      "sill": 0.9
+    },
+    {
+      "name": "Window 2400 x 1500",
+      "width": 2.4,
+      "height": 1.5,
+      "sill": 0.75
+    },
+    {
+      "name": "Window 1500 x 2400, full height",
+      "width": 1.5,
+      "height": 2.4,
+      "sill": 0.1
+    },
+    {
+      "name": "Round Window 900",
+      "width": 0.9,
+      "height": 0.9,
+      "sill": 1.2,
+      "shape": "round"
+    },
+    {
+      "name": "Round-Top Window 900 x 1500",
+      "width": 0.9,
+      "height": 1.5,
+      "sill": 0.9,
+      "shape": "round_top",
+      "head_profile": "semicircular"
+    }
+  ],
+  "roofs": [
+    {
+      "name": "Roof - Metal Deck 150 mm",
+      "thickness": 0.15
+    },
+    {
+      "name": "Roof - Concrete 200 mm",
+      "thickness": 0.2
+    },
+    {
+      "name": "Roof - Timber Rafters 250 mm",
+      "thickness": 0.25
+    },
+    {
+      "name": "Generic Roof - 300mm",
+      "thickness": 0.3
+    },
+    {
+      "name": "Roof - Insulated Concrete 350 mm",
+      "thickness": 0.35
+    }
+  ],
+  "floors": [
+    {
+      "name": "Floor - Concrete 150 mm",
+      "layers": [
+        [
+          "structure",
+          "Concrete",
+          0.15
+        ]
+      ]
+    },
+    {
+      "name": "Floor - Concrete 200 mm",
+      "layers": [
+        [
+          "structure",
+          "Concrete",
+          0.2
+        ]
+      ]
+    },
+    {
+      "name": "Generic Floor - 300mm",
+      "layers": [
+        [
+          "structure",
+          "Concrete",
+          0.3
+        ]
+      ]
+    },
+    {
+      "name": "Floor - Tile on Screed and Concrete 210 mm",
+      "layers": [
+        [
+          "finish1",
+          "Ceramic Tile",
+          0.01
+        ],
+        [
+          "substrate",
+          "Sand-Cement Screed",
+          0.05
+        ],
+        [
+          "structure",
+          "Concrete",
+          0.15
+        ]
+      ]
+    },
+    {
+      "name": "Floor - Composite Metal Deck 150 mm",
+      "layers": [
+        [
+          "structure",
+          "Concrete",
+          0.09
+        ],
+        [
+          "structure",
+          "Steel Deck",
+          0.06
+        ]
+      ]
+    },
+    {
+      "name": "Floor - Timber Joists 290 mm",
+      "layers": [
+        [
+          "finish1",
+          "Timber Flooring",
+          0.022
+        ],
+        [
+          "structure",
+          "Timber Joists",
+          0.25
+        ],
+        [
+          "finish2",
+          "Gypsum Board",
+          0.018
+        ]
+      ]
+    }
+  ],
+  "ceilings": [
+    {
+      "name": "Ceiling - Gypsum Board 13 mm",
+      "layers": [
+        [
+          "finish2",
+          "Gypsum Board",
+          0.013
+        ]
+      ]
+    },
+    {
+      "name": "Ceiling - Acoustic Tile 600 x 600, 20 mm",
+      "layers": [
+        [
+          "finish2",
+          "Acoustic Ceiling Tile",
+          0.02
+        ]
+      ]
+    },
+    {
+      "name": "Basic Ceiling - 25mm",
+      "layers": [
+        [
+          "finish2",
+          "Plaster",
+          0.025
+        ]
+      ]
+    },
+    {
+      "name": "Ceiling - Timber Slats 40 mm",
+      "layers": [
+        [
+          "finish2",
+          "Timber Slats",
+          0.04
+        ]
+      ]
+    }
+  ],
+  "walls": [
+    {
+      "name": "Generic - 200mm",
+      "layers": [
+        [
+          "structure",
+          "",
+          0.2
+        ]
+      ]
+    },
+    {
+      "name": "Interior - Stud Partition 125 mm",
+      "layers": [
+        [
+          "finish1",
+          "Gypsum Board",
+          0.0125
+        ],
+        [
+          "structure",
+          "Steel Studs",
+          0.1
+        ],
+        [
+          "finish2",
+          "Gypsum Board",
+          0.0125
+        ]
+      ]
+    },
+    {
+      "name": "Interior - Concrete Block 150 mm",
+      "layers": [
+        [
+          "structure",
+          "Concrete Block",
+          0.14
+        ],
+        [
+          "finish2",
+          "Plaster",
+          0.01
+        ]
+      ]
+    },
+    {
+      "name": "Concrete 200 mm",
+      "layers": [
+        [
+          "structure",
+          "Concrete",
+          0.2
+        ]
+      ]
+    },
+    {
+      "name": "Concrete 300 mm",
+      "layers": [
+        [
+          "structure",
+          "Concrete",
+          0.3
+        ]
+      ]
+    },
+    {
+      "name": "Exterior - Brick and Block Cavity 300 mm",
+      "layers": [
+        [
+          "finish1",
+          "Brick",
+          0.1
+        ],
+        [
+          "thermal_air",
+          "Insulation",
+          0.075
+        ],
+        [
+          "structure",
+          "Concrete Block",
+          0.11
+        ],
+        [
+          "finish2",
+          "Plaster",
+          0.015
+        ]
+      ]
+    },
+    {
+      "name": "Exterior - Insulated Stud 200 mm",
+      "layers": [
+        [
+          "finish1",
+          "Fibre-Cement Cladding",
+          0.015
+        ],
+        [
+          "membrane",
+          "Weather Barrier",
+          0.0
+        ],
+        [
+          "substrate",
+          "Sheathing",
+          0.012
+        ],
+        [
+          "structure",
+          "Timber Studs with Insulation",
+          0.16
+        ],
+        [
+          "finish2",
+          "Gypsum Board",
+          0.013
+        ]
+      ]
+    }
+  ],
+  "ramps": [
+    {
+      "name": "Ramp 1:12",
+      "max_slope": 12.0
+    },
+    {
+      "name": "Ramp 1:15",
+      "max_slope": 15.0
+    },
+    {
+      "name": "Ramp 1:20",
+      "max_slope": 20.0
+    }
+  ],
+  "stairs_starter": [
+    {
+      "name": "Stair - Commercial 178 / 279, 1118 wide",
+      "max_riser": 0.178,
+      "min_tread": 0.279,
+      "min_width": 1.118
+    },
+    {
+      "name": "Stair - Residential 196 / 254, 914 wide",
+      "max_riser": 0.196,
+      "min_tread": 0.254,
+      "min_width": 0.914
+    },
+    {
+      "name": "Stair - Monumental 150 / 300, 1500 wide",
+      "max_riser": 0.15,
+      "min_tread": 0.3,
+      "min_width": 1.5
+    },
+    {
+      "name": "Stair - Generic 180 / 280, 1000 wide",
+      "max_riser": 0.18,
+      "min_tread": 0.28,
+      "min_width": 1.0
+    }
+  ],
+  "railings_starter": [
+    {
+      "name": "Guard 1067 mm (42 in)",
+      "height": 1.067,
+      "baluster": 0.02,
+      "baluster_spacing": 0.12
+    },
+    {
+      "name": "Guard 1100 mm",
+      "height": 1.1,
+      "baluster": 0.02,
+      "baluster_spacing": 0.12
+    },
+    {
+      "name": "Railing 900 mm",
+      "height": 0.9,
+      "baluster": 0.02,
+      "baluster_spacing": 0.12
+    },
+    {
+      "name": "Pool Fence 1219 mm (48 in)",
+      "height": 1.219,
+      "baluster": 0.02,
+      "baluster_spacing": 0.12
+    }
+  ],
+  "type_defaults": {
+    "stair": {
+      "max_riser": 0.18,
+      "min_tread": 0.28,
+      "min_width": 1.0,
+      "structural_depth": 0.15,
+      "landing_thickness": 0.2
+    },
+    "railing": {
+      "height": 1.0,
+      "top_rail": [
+        0.05,
+        0.05
+      ],
+      "bottom_rail": [
+        0.04,
+        0.04
+      ],
+      "bottom_rail_height": 0.08,
+      "baluster": 0.02,
+      "baluster_spacing": 0.12,
+      "post": 0.08,
+      "post_space": 0.05
+    },
+    "door": {
+      "width": 0.9,
+      "height": 2.1,
+      "frame_width": 0.05,
+      "panel_thickness": 0.04,
+      "frame_depth": 0.0,
+      "default_sill": 0.0
+    },
+    "window": {
+      "width": 1.2,
+      "height": 1.2,
+      "frame_width": 0.06,
+      "panel_thickness": 0.0,
+      "frame_depth": 0.07,
+      "default_sill": 0.9
+    }
+  }
+}

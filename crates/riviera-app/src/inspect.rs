@@ -51,11 +51,13 @@ impl TempState {
         self.hidden.is_empty() && self.translucent.is_empty() && self.isolated.is_none()
     }
 
-    /// The state as the renderer takes it.
+    /// The state as the renderer takes it. Temporary translucency is expressly
+    /// user-set, so its elements are flagged for pivot pass-through (UI-NAV-001).
     pub fn visibility(&self) -> riviera_render::Visibility {
         riviera_render::Visibility {
             hidden: self.hidden.iter().copied().collect(),
             translucent: self.translucent.iter().map(|(k, v)| (*k, *v)).collect(),
+            user_translucent: self.translucent.keys().copied().collect(),
             isolated: self.isolated.as_ref().map(|i| riviera_render::Isolation {
                 elements: i.elements.iter().copied().collect(),
                 after: i.after,

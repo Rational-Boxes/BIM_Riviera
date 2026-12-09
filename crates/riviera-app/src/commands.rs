@@ -52,6 +52,8 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add_host(crate::schedules::ScheduleExport),
         registry.add_host(crate::cobie::ExportCobie),
         registry.add_host(crate::steel_nc::ExportNc),
+        registry.add_host(crate::atrium_smoke::ProvidersList),
+        registry.add_host(crate::atrium_smoke::Check),
         registry.add_host(crate::connection_check::ProvidersList),
         registry.add_host(crate::connection_check::Check),
         registry.add_host(crate::connection_check::Presize),

@@ -190,6 +190,8 @@ pub(crate) fn bonding(store: &Store, p: Option<BondingParams>) -> Result<Vec<Bon
         Some(r) => Some(store.resolve(r).ok_or_else(|| Error::new("element.not_found", "no such pool"))?),
         None => None,
     };
+    let nec = crate::interiors_standards::nec();
+    let iec20 = crate::interiors_standards::iec();
     let basis = p.basis.unwrap_or(match crate::codes::settings(store).code {
         Code::UkAdk | Code::Din18065 | Code::NccAustralia => Basis::Iec,
         _ => Basis::Nec,
@@ -218,8 +220,8 @@ pub(crate) fn bonding(store: &Store, p: Option<BondingParams>) -> Result<Vec<Bon
         // Everything electrical within reach: 20 ft for the NEC, zone 2 for the IEC (and its
         // underwater lights).
         let reach = match basis {
-            Basis::Nec => 20.0 * FT,
-            Basis::Iec => 3.5,
+            Basis::Nec => crate::interiors_standards::nec().reach_ft * FT,
+            Basis::Iec => crate::interiors_standards::iec().reach,
         };
         let mut devices = Vec::new();
         let mut bond = Vec::new();
@@ -237,27 +239,28 @@ pub(crate) fn bonding(store: &Store, p: Option<BondingParams>) -> Result<Vec<Bon
             let cat = ty.category;
             let electrical = cat == Category::LightingFixture || cat.is_electrical_device() || cat.is_electrical_equipment() || matches!(cat, Category::Pump | Category::Fan | Category::ElectricAppliance);
             if let Some(what) = equipment
-                && (it.z[0] < g.deck_z + 3.66)
+                && (it.z[0] < g.deck_z + crate::interiors_standards::nec().bond_height_ft * FT)
                 && match basis {
-                    Basis::Nec => distance <= 5.0 * FT,
-                    Basis::Iec => distance <= 3.5 && it.z[0] < g.deck_z + 2.5,
+                    Basis::Nec => distance <= crate::interiors_standards::nec().bond_horizontal_ft * FT,
+                    Basis::Iec => distance <= crate::interiors_standards::iec().zone2_distance && it.z[0] < g.deck_z + crate::interiors_standards::iec().zone_height,
                 }
             {
                 bond.push(Bonded { element: o.id(), name: o.name.clone().unwrap_or_default(), what: (*what).into(), distance });
             }
-            if !electrical || distance > reach || it.z[1] < g.water_z - 6.0 || it.z[0] > g.deck_z + 6.0 {
+            if !electrical || distance > reach || it.z[1] < g.water_z - crate::interiors_standards::nec().height_scan || it.z[0] > g.deck_z + crate::interiors_standards::nec().height_scan {
                 continue;
             }
             let kind = kind_of(store, o, cat, over && it.z[1] < g.water_z);
             let voltage = crate::mep::ports(store, o).iter().filter_map(|q| q.connector.electrical.as_ref().map(|el| el.voltage)).fold(None, |a: Option<f64>, v| Some(a.map_or(v, |a| a.max(v))));
             let above_water = it.z[0] - g.water_z;
             let above_deck = it.z[0] - g.deck_z;
+            let iec = crate::interiors_standards::iec();
             let zone = (basis == Basis::Iec).then(|| {
-                if (over || distance < 0.05) && it.z[0] < g.water_z {
+                if (over || distance < iec.zone0_epsilon) && it.z[0] < g.water_z {
                     Some(0)
-                } else if above_deck < 2.5 && distance <= 2.0 {
+                } else if above_deck < iec.zone_height && distance <= iec.zone1_distance {
                     Some(1)
-                } else if above_deck < 2.5 && distance <= 3.5 {
+                } else if above_deck < iec.zone_height && distance <= iec.zone2_distance {
                     Some(2)
                 } else {
                     None
@@ -265,30 +268,30 @@ pub(crate) fn bonding(store: &Store, p: Option<BondingParams>) -> Result<Vec<Bon
             });
             let zone = zone.flatten();
             let name = o.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| format!("{} {}", store.get(type_id).and_then(|t| t.name.clone()).unwrap_or_else(|| cat.label().to_string()), o.id()));
-            if matches!(kind, DeviceKind::Switchgear | DeviceKind::Motor) && distance <= 5.0 * FT && basis == Basis::Nec {
+            if matches!(kind, DeviceKind::Switchgear | DeviceKind::Motor) && distance <= crate::interiors_standards::nec().bond_horizontal_ft * FT && basis == Basis::Nec {
                 bond.push(Bonded { element: o.id(), name: name.clone(), what: if kind == DeviceKind::Motor { "Pump or motor" } else { "Electrical equipment" }.into(), distance });
             }
             match basis {
                 Basis::Nec => match kind {
-                    DeviceKind::Receptacle if distance < 6.0 * FT - 1e-6 => find("receptacle_distance", "NEC 680.22(A)(3)", true, o.id(), format!("{name} is {} from the inside wall: receptacles at least 6 ft (1.83 m) from it.", m_ft(distance))),
+                    DeviceKind::Receptacle if distance < nec.receptacle_min_ft * FT - 1e-6 => find("receptacle_distance", "NEC 680.22(A)(3)", true, o.id(), format!("{name} is {} from the inside wall: receptacles at least 6 ft (1.83 m) from it.", m_ft(distance))),
                     DeviceKind::Receptacle => find("receptacle_gfci", "NEC 680.22(A)(4)", false, o.id(), format!("{name}, {} from the inside wall, needs GFCI protection (within 20 ft, 6.1 m).", m_ft(distance))),
-                    DeviceKind::Switch if distance < 5.0 * FT - 1e-6 => find("switch_distance", "NEC 680.22(C)", true, o.id(), format!("{name} is {} from the inside wall: switching devices at least 5 ft (1.52 m) from it unless a permanent barrier separates them.", m_ft(distance))),
-                    DeviceKind::Switchgear if distance < 5.0 * FT - 1e-6 => find("disconnect_distance", "NEC 680.13", true, o.id(), format!("{name} is {} from the water: switchgear and disconnects at least 5 ft (1.52 m) from it unless a barrier intervenes.", m_ft(distance))),
-                    DeviceKind::Luminaire if distance < 5.0 * FT - 1e-6 => {
-                        let (need, how) = if indoor { (7.5 * FT, "indoors with GFCI protection, 7 ft 6 in (2.29 m), 680.22(B)(2)") } else { (12.0 * FT, "12 ft (3.66 m)") };
+                    DeviceKind::Switch if distance < nec.switch_min_ft * FT - 1e-6 => find("switch_distance", "NEC 680.22(C)", true, o.id(), format!("{name} is {} from the inside wall: switching devices at least 5 ft (1.52 m) from it unless a permanent barrier separates them.", m_ft(distance))),
+                    DeviceKind::Switchgear if distance < nec.disconnect_min_ft * FT - 1e-6 => find("disconnect_distance", "NEC 680.13", true, o.id(), format!("{name} is {} from the water: switchgear and disconnects at least 5 ft (1.52 m) from it unless a barrier intervenes.", m_ft(distance))),
+                    DeviceKind::Luminaire if distance < nec.luminaire_within_ft * FT - 1e-6 => {
+                        let (need, how) = if indoor { (nec.luminaire_height_indoor_ft * FT, "indoors with GFCI protection, 7 ft 6 in (2.29 m), 680.22(B)(2)") } else { (nec.luminaire_height_outdoor_ft * FT, "12 ft (3.66 m)") };
                         if above_water < need - 1e-6 {
                             find("luminaire_height", "NEC 680.22(B)", true, o.id(), format!("{name}, {} from the inside wall, is {} over the water: over the pool or within 5 ft of it, at least {how}.", m_ft(distance), m_ft(above_water)));
-                        } else if indoor && above_water < 12.0 * FT - 1e-6 {
+                        } else if indoor && above_water < nec.luminaire_height_outdoor_ft * FT - 1e-6 {
                             find("luminaire_gfci", "NEC 680.22(B)(2)", false, o.id(), format!("{name} is {} over the water: under 12 ft indoors it needs GFCI protection and a totally enclosed fitting.", m_ft(above_water)));
                         }
                     }
-                    DeviceKind::Luminaire if distance < 10.0 * FT - 1e-6 && above_water < 5.0 * FT - 1e-6 => find("luminaire_gfci", "NEC 680.22(B)(4)", false, o.id(), format!("{name}, {} from the inside wall and {} up, needs GFCI protection (5–10 ft away and under 5 ft above the water).", m_ft(distance), m_ft(above_water))),
+                    DeviceKind::Luminaire if distance < nec.luminaire_gfci_ft * FT - 1e-6 && above_water < nec.luminaire_gfci_height_ft * FT - 1e-6 => find("luminaire_gfci", "NEC 680.22(B)(4)", false, o.id(), format!("{name}, {} from the inside wall and {} up, needs GFCI protection (5–10 ft away and under 5 ft above the water).", m_ft(distance), m_ft(above_water))),
                     DeviceKind::UnderwaterLuminaire => {
                         let lens = g.water_z - it.z[1];
-                        if lens < 18.0 * 0.0254 - 1e-6 {
+                        if lens < nec.underwater_lens_in * 0.0254 - 1e-6 {
                             find("underwater_lens_depth", "NEC 680.23(A)(5)", true, o.id(), format!("{name}'s lens top is {:.0} mm ({:.1} in) below the water: at least 18 in (457 mm) unless listed for less.", lens * 1000.0, lens / 0.0254));
                         }
-                        if voltage.is_some_and(|v| v > 15.0) {
+                        if voltage.is_some_and(|v| v > nec.underwater_voltage_limit) {
                             find("underwater_gfci", "NEC 680.23(A)(3)", false, o.id(), format!("{name} runs at {:.0} V, over the 15 V low-voltage contact limit: GFCI protection on its branch circuit.", voltage.unwrap_or_default()));
                         }
                     }
@@ -301,7 +304,7 @@ pub(crate) fn bonding(store: &Store, p: Option<BondingParams>) -> Result<Vec<Bon
                     (DeviceKind::Receptacle | DeviceKind::Switch, Some(_)) => find("zone2_protection", "IEC 60364-7-702.53", false, o.id(), format!("{name} is in zone 2: protect it with a 30 mA RCD, SELV or electrical separation; IPX2 indoors, IPX4 outdoors.")),
                     (DeviceKind::Switchgear, Some(z)) => find("zone_switchgear", "IEC 60364-7-702.53", true, o.id(), format!("{name} is in zone {z}: no switchgear, controlgear or junction boxes in zones 0–2 but SELV's.")),
                     (DeviceKind::Luminaire | DeviceKind::UnderwaterLuminaire | DeviceKind::Other | DeviceKind::Motor, Some(0)) => {
-                        if voltage.is_some_and(|v| v > 12.0) {
+                        if voltage.is_some_and(|v| v > iec20.selv_zone0_v) {
                             find("zone0_selv", "IEC 60364-7-702.414", true, o.id(), format!("{name} runs at {:.0} V in zone 0: SELV at 12 V a.c. (30 V ripple-free d.c.) at most, its source outside zones 0–2.", voltage.unwrap_or_default()));
                         } else {
                             find("zone0_ip", "IEC 60364-7-702.512.2", false, o.id(), format!("{name} is in zone 0: IPX8, SELV at 12 V a.c., its transformer outside zones 0–2."));
@@ -316,30 +319,30 @@ pub(crate) fn bonding(store: &Store, p: Option<BondingParams>) -> Result<Vec<Bon
         let mut notes = Vec::new();
         let zones = match basis {
             Basis::Nec => vec![
-                ZoneRing { name: "Perimeter surface (680.26(B)(2))".into(), distance: 3.0 * FT, height: None, ring: pools::offset(&rec.outline, 3.0 * FT) },
-                ZoneRing { name: "Switches, disconnects, luminaire heights (680.22(B)(1), (C))".into(), distance: 5.0 * FT, height: Some(12.0 * FT + rec.water_level), ring: pools::offset(&rec.outline, 5.0 * FT) },
-                ZoneRing { name: "Receptacles kept out (680.22(A)(3))".into(), distance: 6.0 * FT, height: None, ring: pools::offset(&rec.outline, 6.0 * FT) },
-                ZoneRing { name: "GFCI on receptacles (680.22(A)(4))".into(), distance: 20.0 * FT, height: None, ring: pools::offset(&rec.outline, 20.0 * FT) },
+                ZoneRing { name: "Perimeter surface (680.26(B)(2))".into(), distance: nec.perimeter_surface_ft * FT, height: None, ring: pools::offset(&rec.outline, nec.perimeter_surface_ft * FT) },
+                ZoneRing { name: "Switches, disconnects, luminaire heights (680.22(B)(1), (C))".into(), distance: nec.bond_horizontal_ft * FT, height: Some(nec.luminaire_height_outdoor_ft * FT + rec.water_level), ring: pools::offset(&rec.outline, nec.bond_horizontal_ft * FT) },
+                ZoneRing { name: "Receptacles kept out (680.22(A)(3))".into(), distance: nec.receptacle_min_ft * FT, height: None, ring: pools::offset(&rec.outline, nec.receptacle_min_ft * FT) },
+                ZoneRing { name: "GFCI on receptacles (680.22(A)(4))".into(), distance: nec.receptacle_gfci_ft * FT, height: None, ring: pools::offset(&rec.outline, nec.receptacle_gfci_ft * FT) },
             ],
             Basis::Iec => vec![
-                ZoneRing { name: "Zone 1".into(), distance: 2.0, height: Some(2.5), ring: pools::offset(&rec.outline, 2.0) },
-                ZoneRing { name: "Zone 2".into(), distance: 3.5, height: Some(2.5), ring: pools::offset(&rec.outline, 3.5) },
+                ZoneRing { name: "Zone 1".into(), distance: iec20.zone1_distance, height: Some(iec20.zone_height), ring: pools::offset(&rec.outline, iec20.zone1_distance) },
+                ZoneRing { name: "Zone 2".into(), distance: iec20.zone2_distance, height: Some(iec20.zone_height), ring: pools::offset(&rec.outline, iec20.zone2_distance) },
             ],
         };
         let grid = (basis == Basis::Nec).then(|| {
-            let surface = crate::polygons::area(&pools::offset(&rec.outline, 3.0 * FT)).abs() - g.area;
+            let surface = crate::polygons::area(&pools::offset(&rec.outline, nec.perimeter_surface_ft * FT)).abs() - g.area;
             Grid {
                 perimeter_surface: surface,
-                grid_conductor: 2.0 * surface / FT,
-                ring_length: perimeter(&pools::offset(&rec.outline, 21.0 * 0.0254)),
-                ties: round(&rec.outline, 4),
-                water_contact: 5800.0,
+                grid_conductor: 2.0 * surface / (nec.grid_spacing_ft * FT),
+                ring_length: perimeter(&pools::offset(&rec.outline, nec.ring_mid_in * 0.0254)),
+                ties: round(&rec.outline, nec.ties),
+                water_contact: nec.water_contact_mm2,
             }
         });
         match basis {
             Basis::Nec => {
                 notes.push("Bond the shell's reinforcing steel, the perimeter surface, metal fittings 4 in (100 mm) or larger, pump motors and luminaire shells with solid copper 8 AWG or larger (680.26(B)); metal within 5 ft horizontally and 12 ft vertically of the water too (680.26(B)(7)).".into());
-                if rec.class() == pools::PoolClass::Residential && !devices.iter().any(|d| d.kind == DeviceKind::Receptacle && (6.0 * FT - 1e-6..=20.0 * FT).contains(&d.distance)) {
+                if rec.class() == pools::PoolClass::Residential && !devices.iter().any(|d| d.kind == DeviceKind::Receptacle && (nec.receptacle_min_ft * FT - 1e-6..=nec.receptacle_gfci_ft * FT).contains(&d.distance)) {
                     notes.push("A dwelling's pool needs a 125 V 15 or 20 A receptacle 6–20 ft (1.83–6.1 m) from the inside wall and no more than 6 ft 6 in (1.98 m) up (680.22(A)(1)); none is modelled.".into());
                 }
                 notes.push("Overhead conductors 22.5 ft (6.9 m) over the water and 10 ft (3.05 m) round it; no underground wiring within 5 ft of the inside wall but by the approved methods (680.9, 680.11).".into());

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.interiors-1",
+  "title": "Riviera interior rule-table standards",
+  "type": "object",
+  "required": ["format", "nec", "iec", "foodservice"],
+  "properties": {
+    "format": {"const": "riviera.interiors-1"},
+    "title": {"type": "string"},
+    "edition": {"type": "string"},
+    "jurisdiction": {"type": "string"},
+    "nec": {"type": "object"},
+    "iec": {"type": "object"},
+    "foodservice": {"type": "object"}
+  }
+}

@@ -74,6 +74,7 @@ pub fn toolset_of(command: &str) -> String {
             | "steel_numbering"
             | "steel_nc"
             | "connection_check"
+            | "atrium_smoke"
             | "custom_connection"
             | "rebar"
             | "rebar_bar_type"
