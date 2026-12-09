@@ -268,38 +268,54 @@ impl Origin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
-    #[test]
-    fn user_rules_dir_honours_the_environment() { unsafe {
-        // SAFETY: this test process is single-threaded for env purposes in practice; the
-        // variable is restored after.
-        let prev = std::env::var_os("RIVIERA_RULES");
-        std::env::set_var("RIVIERA_RULES", "/tmp/riviera-rules-test");
-        assert_eq!(user_rules_dir().unwrap(), PathBuf::from("/tmp/riviera-rules-test"));
-        match prev {
-            Some(v) => std::env::set_var("RIVIERA_RULES", v),
-            None => std::env::remove_var("RIVIERA_RULES"),
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    /// Sets `RIVIERA_RULES` for the scope and restores it after (tests run in parallel in
+    /// one process, so env mutation must be serialised).
+    struct RulesEnv(Option<std::ffi::OsString>);
+    impl RulesEnv {
+        fn set(dir: &std::path::Path) -> Self {
+            let prev = std::env::var_os("RIVIERA_RULES");
+            // SAFETY: callers hold ENV_LOCK for the whole scope.
+            unsafe { std::env::set_var("RIVIERA_RULES", dir) };
+            Self(prev)
         }
-    } }
+    }
+    impl Drop for RulesEnv {
+        fn drop(&mut self) {
+            // SAFETY: callers hold ENV_LOCK for the whole scope.
+            unsafe {
+                match &self.0 {
+                    Some(v) => std::env::set_var("RIVIERA_RULES", v),
+                    None => std::env::remove_var("RIVIERA_RULES"),
+                }
+            }
+        }
+    }
 
     #[test]
-    fn a_runtime_file_replaces_the_embedded_copy() { unsafe {
+    fn user_rules_dir_honours_the_environment() {
+        let _lock = ENV_LOCK.lock().unwrap();
+        let _env = RulesEnv::set(std::path::Path::new("/tmp/riviera-rules-test"));
+        assert_eq!(user_rules_dir().unwrap(), PathBuf::from("/tmp/riviera-rules-test"));
+    }
+
+    #[test]
+    fn a_runtime_file_replaces_the_embedded_copy() {
+        let _lock = ENV_LOCK.lock().unwrap();
         let dir = tempfile::tempdir().unwrap();
         let sub = dir.path().join("bath/packs");
         std::fs::create_dir_all(&sub).unwrap();
         std::fs::write(sub.join("ada_2010.json"), "{\"id\":\"ada_2010\",\"edited\":true}").unwrap();
-        let prev = std::env::var_os("RIVIERA_RULES");
-        std::env::set_var("RIVIERA_RULES", dir.path());
+        let _env = RulesEnv::set(dir.path());
         let got = load("bath/packs/ada_2010.json", "{\"id\":\"ada_2010\"}").unwrap();
-        match prev {
-            Some(v) => std::env::set_var("RIVIERA_RULES", v),
-            None => std::env::remove_var("RIVIERA_RULES"),
-        }
         assert!(got.contains("\"edited\":true"), "{got}");
         // With no runtime file, the embedded copy is used.
         let got = load("bath/packs/no_such_pack.json", "{\"embedded\":true}").unwrap();
         assert_eq!(got, "{\"embedded\":true}");
-    } }
+    }
 
     #[test]
     fn memoize_recomputes_only_when_the_bytes_change() {

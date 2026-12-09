@@ -23,7 +23,6 @@ pub const PARTITION_TYPE: &str = "Toilet Partition";
 fn cfg() -> &'static crate::catalogue_standards::ToiletCore {
     &crate::catalogue_standards::bath_layouts().toilet_core
 }
-const T: f64 = 0.025; // provisional; the layout code reads cfg().partition_thickness (same value)
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)

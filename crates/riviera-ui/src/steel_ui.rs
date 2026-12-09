@@ -47,10 +47,10 @@ impl Gui {
             let mut tab = "";
             for d in &t.params {
                 if d.tab != tab {
-                    tab = d.tab;
+                    tab = d.tab.as_str();
                     grid.append(Property::category(tab, format!("c_conn_{tab}")));
                 }
-                let v = values.get(d.key).copied().unwrap_or(0.0);
+                let v = values.get(&d.key).copied().unwrap_or(0.0);
                 let text = if d.kind == "count" {
                     format!("{}", v.round() as i64)
                 } else {
@@ -58,7 +58,7 @@ impl Gui {
                 };
                 // An override is marked: the label column is narrow, so with a dot, and the
                 // row's help says it.
-                let own = c.params.contains_key(d.key);
+                let own = c.params.contains_key(&d.key);
                 let label = if own { format!("● {}", d.label) } else { d.label.to_owned() };
                 let name = format!("cn_p_{}", d.key);
                 grid.append(Property::string(&label, name.clone(), text));
@@ -72,7 +72,7 @@ impl Gui {
                 "cn_type_params",
                 "Edit for the whole project",
             ));
-            let keys: Vec<&str> = t.params.iter().map(|d| d.key).collect();
+            let keys: Vec<&str> = t.params.iter().map(|d| d.key.as_str()).collect();
             grid.set_help_string(
                 "cn_type_params",
                 &format!(
@@ -145,7 +145,7 @@ impl Gui {
             let ty = steel_fab::library()
                 .into_iter()
                 .find(|t| t.name == text)
-                .map_or("generic", |t| t.id);
+                .map_or_else(|| "generic".to_owned(), |t| t.id);
             self.run(
                 "structural_connection.set_type",
                 json!({ "connection_ids": [cid], "connection_type": ty }),

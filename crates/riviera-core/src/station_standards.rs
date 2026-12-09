@@ -188,14 +188,15 @@ pub struct RopewayDefaults {
 }
 
 #[derive(Debug, Deserialize)]
-struct File {
-    format: String,
-    inclined_elevator: Inclined,
-    lift_lobbies: LiftLobbies,
-    fare_lines: FareLines,
-    apm: Apm,
-    funiculars: Funiculars,
-    ropeways: Ropeways,
+pub(crate) struct File {
+    #[allow(dead_code)]
+    pub format: String,
+    pub inclined_elevator: Inclined,
+    pub lift_lobbies: LiftLobbies,
+    pub fare_lines: FareLines,
+    pub apm: Apm,
+    pub funiculars: Funiculars,
+    pub ropeways: Ropeways,
 }
 
 fn validator() -> &'static jsonschema::Validator {
@@ -207,7 +208,7 @@ fn validator() -> &'static jsonschema::Validator {
 }
 
 /// Reads and checks a `riviera.station-1` standards file.
-pub fn parse_config(v: &Value) -> Result<File> {
+pub(crate) fn parse_config(v: &Value) -> Result<File> {
     let errors: Vec<String> = validator().iter_errors(v).take(5).map(|e| format!("{} at {}", e, e.instance_path())).collect();
     if !errors.is_empty() {
         return Err(bad(format!("the station standards do not follow {FORMAT}: {}", errors.join("; "))));
@@ -220,7 +221,7 @@ pub fn parse_config(v: &Value) -> Result<File> {
 
 /// The station standards: the runtime `station/station.json` when installed (correctable
 /// without recompiling), else the embedded copy.
-pub fn config() -> &'static File {
+pub(crate) fn config() -> &'static File {
     static C: OnceLock<File> = OnceLock::new();
     C.get_or_init(|| {
         let text = crate::standards_data::load("station/station.json", EMBEDDED).expect("the station standards read");

@@ -140,8 +140,8 @@ fn inserts_of(kind: Kind) -> Vec<(String, InsertType)> {
                 Kind::Door => door(
                     r.width,
                     r.height,
-                    r.operation.as_deref().map(Operation::parse).flatten().expect("starter door operation"),
-                    r.panel.as_deref().map(Panel::parse).flatten().expect("starter door panel"),
+                    r.operation.as_deref().and_then(Operation::parse).expect("starter door operation"),
+                    r.panel.as_deref().and_then(Panel::parse).expect("starter door panel"),
                     r.automatic,
                 ),
                 Kind::Window => window(r.width, r.height, r.sill),

@@ -200,15 +200,6 @@ fn build_shape(spec: &crate::catalogue_standards::ShapeSpec) -> Shape {
     s
 }
 
-const WOOD: [f32; 4] = [0.62, 0.47, 0.32, 1.0];
-const LINEN: [f32; 4] = [0.88, 0.86, 0.80, 1.0];
-const FABRIC: [f32; 4] = [0.42, 0.48, 0.55, 1.0];
-const BLACK: [f32; 4] = [0.18, 0.18, 0.20, 1.0];
-const STEEL: [f32; 4] = [0.66, 0.68, 0.70, 1.0];
-const WHITE: [f32; 4] = [0.93, 0.93, 0.92, 1.0];
-const GLASS: [f32; 4] = [0.75, 0.85, 0.90, 0.6];
-const RUBBER: [f32; 4] = [0.25, 0.25, 0.27, 1.0];
-const BRASS: [f32; 4] = [0.78, 0.64, 0.32, 1.0];
 
 // ---- Shapes ----
 
@@ -458,12 +449,6 @@ fn three_phase(kw: f64, back: f64) -> Connector {
     crate::mep::power("Power", [0.0, back, 0.3], [0.0, 1.0, 0.0], D::In, 208.0, 3, kw * 1000.0, "Power")
 }
 
-/// What `foodservice.lineup` and `foodservice.check` need to know of a piece (`rxd:foodservice`
-/// on its type): its role, its hood duty class, whether it has open flames or makes grease
-/// laden vapour, its cooking surface's height, and whether it drains indirectly to a floor sink.
-fn fs(role: &str, duty: Option<&str>, flame: bool, grease: bool, surface: f64, indirect: bool) -> Vec<(&'static str, serde_json::Value)> {
-    vec![(crate::foodservice::KEY, serde_json::json!({ "role": role, "duty": duty, "flame": flame, "grease": grease, "surface": surface, "indirect": indirect }))]
-}
 
 // Pool equipment (ARC-POOL-004): its front, toward the water, at −y.
 
@@ -586,13 +571,13 @@ pub fn list(_: &crate::store::Store, p: Option<CatalogueParams>) -> Result<Vec<I
             }
             ItemInfo {
                 library: i.library,
-                folder: i.folder.into(),
-                name: i.name.into(),
-                predefined_type: i.predefined.into(),
+                folder: i.folder.clone(),
+                name: i.name.clone(),
+                predefined_type: i.predefined.clone(),
                 kind: i.kind.clone(),
                 uniclass: i.uniclass.clone(),
-                description: i.description.into(),
-                source: i.source.into(),
+                description: i.description.clone(),
+                source: i.source.clone(),
                 size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
             }
         })
@@ -631,7 +616,7 @@ pub(crate) fn load(txn: &mut Transaction<'_>, p: LoadParams) -> Result<BTreeMap<
                     e.params.insert(MARK.into(), true.into());
                     e.params.insert("@Description".into(), description.into());
                     for (k, v) in params {
-                        e.params.insert(k.into(), v);
+                        e.params.insert(k, v);
                     }
                     if let Some(k) = kind {
                         e.params.insert("@ElementType".into(), k.into());

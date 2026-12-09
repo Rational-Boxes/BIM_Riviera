@@ -114,9 +114,12 @@ pub struct FabType {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[allow(clippy::struct_field_names)]
 pub struct SteelGrade {
     pub material: String,
+    #[allow(non_snake_case)]
     pub fy_MPa: f64,
+    #[allow(non_snake_case)]
     pub fu_MPa: f64,
 }
 
@@ -124,10 +127,13 @@ pub struct SteelGrade {
 pub struct BoltGrade {
     pub grade: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[allow(non_snake_case)]
     pub fub_ksi: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[allow(non_snake_case)]
     pub fnv_ksi: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[allow(non_snake_case)]
     pub fub_MPa: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fnv_factor: Option<f64>,
@@ -236,6 +242,7 @@ pub struct MaterialFallbacks {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct File {
+    #[allow(dead_code)]
     format: String,
     pub slenderness: Vec<SlendernessRow>,
     pub notes: SlendernessNotes,
@@ -257,7 +264,7 @@ fn validator() -> &'static jsonschema::Validator {
 }
 
 /// Reads and checks a `riviera.structure-seeds-1` file.
-pub fn parse_config(v: &Value) -> Result<File> {
+pub(crate) fn parse_config(v: &Value) -> Result<File> {
     let errors: Vec<String> = validator().iter_errors(v).take(5).map(|e| format!("{} at {}", e, e.instance_path())).collect();
     if !errors.is_empty() {
         return Err(bad(format!("the structure seeds do not follow {FORMAT}: {}", errors.join("; "))));
@@ -270,7 +277,7 @@ pub fn parse_config(v: &Value) -> Result<File> {
 
 /// The structure seeds: the runtime `structure/structure-seeds.json` when installed
 /// (correctable without recompiling), else the embedded copy.
-pub fn config() -> &'static File {
+pub(crate) fn config() -> &'static File {
     static C: OnceLock<File> = OnceLock::new();
     C.get_or_init(|| {
         let text = crate::standards_data::load("structure/structure-seeds.json", EMBEDDED).expect("the structure seeds read");

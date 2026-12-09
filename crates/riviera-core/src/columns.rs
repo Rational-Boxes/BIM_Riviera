@@ -736,7 +736,7 @@ fn default_structural_type(txn: &mut crate::txn::Transaction<'_>) -> Result<Elem
         .concrete;
     let t = ColumnType {
         structural: true,
-        material: Some(concrete.into()),
+        material: Some(concrete),
         material_kind: Some(MaterialKind::Concrete),
         ..ColumnType::default()
     };
@@ -1073,7 +1073,7 @@ pub fn check(store: &Store, p: &CheckParams) -> Result<Vec<Advisory>> {
             length,
             slenderness,
             limit: limit.filter(|l| slenderness > *l),
-            note: note.into(),
+            note,
         });
     }
     Ok(out)

@@ -35,7 +35,6 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add(RoofCreateGlazingType),
         registry.add(StairNumberTreads),
         registry.add(AtriumCreate),
-        registry.add(AtriumCheck),
         registry.add(RoofSetGlazingType),
     ];
     for r in results {
@@ -313,17 +312,6 @@ edit_command!(
     crate::atriums::CreateParams,
     crate::atriums::Created,
     crate::atriums::create
-);
-
-read_command!(
-    AtriumCheck,
-    "atrium.check",
-    "Check atriums",
-    "For each atrium (or one): the storeys open to it, its height, area and volume, IBC 404's requirements (smoke control over two storeys, sprinklers and the 55 ft ceiling exception, three open storeys, Class B finishes, 200 ft travel), and the NFPA 92B (1991) steady axisymmetric plume for a design `fire` (default 5,000 kW): the smoke layer held `clearance` (6 ft) above the highest walkway open to it, the plume's mass flow and temperature there, the exhaust that holds it, and the time to fill to it with no exhaust.",
-    [Effect::Read],
-    crate::atriums::CheckParams,
-    Vec<crate::atriums::Report>,
-    |store, p| crate::atriums::check(store, Some(p))
 );
 
 edit_command!(

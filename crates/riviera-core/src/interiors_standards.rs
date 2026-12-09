@@ -104,11 +104,12 @@ pub struct Foodservice {
 }
 
 #[derive(Debug, Deserialize)]
-struct File {
-    format: String,
-    nec: Nec,
-    iec: Iec,
-    foodservice: Foodservice,
+pub(crate) struct File {
+    #[allow(dead_code)]
+    pub format: String,
+    pub nec: Nec,
+    pub iec: Iec,
+    pub foodservice: Foodservice,
 }
 
 fn validator() -> &'static jsonschema::Validator {
@@ -120,7 +121,7 @@ fn validator() -> &'static jsonschema::Validator {
 }
 
 /// Reads and checks a `riviera.interiors-1` standards file.
-pub fn parse_config(v: &Value) -> Result<File> {
+pub(crate) fn parse_config(v: &Value) -> Result<File> {
     let errors: Vec<String> = validator().iter_errors(v).take(5).map(|e| format!("{} at {}", e, e.instance_path())).collect();
     if !errors.is_empty() {
         return Err(bad(format!("the interiors standards do not follow {FORMAT}: {}", errors.join("; "))));
@@ -133,7 +134,7 @@ pub fn parse_config(v: &Value) -> Result<File> {
 
 /// The interiors standards: the runtime `interiors/interiors.json` when installed (correctable
 /// without recompiling), else the embedded copy.
-pub fn config() -> &'static File {
+pub(crate) fn config() -> &'static File {
     static C: OnceLock<File> = OnceLock::new();
     C.get_or_init(|| {
         let text = crate::standards_data::load("interiors/interiors.json", EMBEDDED).expect("the interiors standards read");

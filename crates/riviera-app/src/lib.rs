@@ -25,6 +25,7 @@ pub mod legends;
 pub mod clash;
 pub mod cobie;
 mod steel_nc;
+mod atrium_smoke;
 mod connection_check;
 mod commands;
 pub mod compute;

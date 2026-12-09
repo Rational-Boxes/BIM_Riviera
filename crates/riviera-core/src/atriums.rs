@@ -300,7 +300,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
 
 // ---- The check ----
 
-#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CheckParams {
     pub atrium_id: Option<ElementRef>,
@@ -313,7 +313,7 @@ pub struct CheckParams {
     pub ambient: Option<f64>,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Finding {
     pub rule: String,
     /// `error` or `note`.
@@ -321,7 +321,7 @@ pub struct Finding {
     pub message: String,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Smoke {
     /// The design fire and its convective part (0.7), kW.
     pub fire: f64,
@@ -356,8 +356,99 @@ pub struct Report {
     pub findings: Vec<Finding>,
 }
 
+/// The distilled smoke calculation input (for a Lua smoke provider, survey §6.3): everything
+/// the plume method needs, nothing model-shaped.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SmokeInput {
+    /// The atrium's height (floor to roof plate) and void area (m²).
+    pub height: f64,
+    pub area: f64,
+    /// The highest walkway open to the atrium, above its floor (m).
+    pub walkway_height: f64,
+    /// The design fire (kW), its convective fraction, the layer clearance over the walkway
+    /// (m) and the ambient temperature (°C).
+    pub fire_kw: f64,
+    pub convective_fraction: f64,
+    pub clearance: f64,
+    pub ambient_c: f64,
+    /// The configured plume coefficients.
+    pub coefficients: crate::egress_standards::SmokeCoefficients,
+}
+
+/// A smoke provider's answer: the plume numbers and its findings (typed, validated).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SmokeOutput {
+    pub smoke: Smoke,
+    #[serde(default)]
+    pub findings: Vec<Finding>,
+}
+
+
+/// The built-in NFPA 92B (1991) steady-plume calculation (research/10 §2.4): the layer held
+/// `clearance` above the highest walkway open to the atrium. A Lua provider answers the same
+/// [`SmokeOutput`] shape; this stays as the default/reference method.
+pub fn builtin_smoke(input: &SmokeInput) -> SmokeOutput {
+    let k = &input.coefficients;
+    let fire = input.fire_kw;
+    let qc = input.convective_fraction * fire;
+    let clear = (input.walkway_height + input.clearance).max(1.0);
+    let zl = k.flame_height_k * qc.powf(k.flame_height_exp);
+    let m = if clear > zl { k.mass_above_k * qc.powf(k.mass_above_exp) * clear.powf(5.0 / 3.0) + k.mass_above_lin * qc } else { k.mass_below_k * qc.powf(k.mass_below_exp) * clear };
+    let tp = input.ambient_c + qc / (m * k.cp);
+    let rho = k.rho_k / (tp + 273.15);
+    let exhaust = m / rho;
+    let ah2 = input.area / (input.height * input.height).max(1e-9);
+    let zh = clear / input.height.max(1e-9);
+    let fill_time = ((k.fill_ah2_min..=k.fill_ah2_max).contains(&ah2) && zh >= k.fill_zh_min && zh < k.fill_zh_max).then(|| ah2 * input.height.powf(4.0 / 3.0) / fire.powf(1.0 / 3.0) * ((k.fill_exp_k - zh) / k.fill_exp_div).exp());
+    let mut findings = Vec::new();
+    if clear >= input.height - 1e-6 {
+        findings.push(Finding { rule: "IBC 909 / NFPA 92".into(), severity: "error".into(), message: format!("the smoke layer cannot be held {:.2} m above the highest walkway ({:.1} m up) under a roof {:.1} m up: raise the roof or keep the top floor out of the smoke zone", input.clearance, input.walkway_height, input.height) });
+    } else if input.height - clear < k.layer_depth_share * input.height - 1e-6 {
+        findings.push(Finding { rule: "NFPA 92B".into(), severity: "note".into(), message: format!("the smoke layer is {:.1} m deep, under 20 % of the {:.1} m height: the 6 ft clearance and the layer depth conflict; use the alternative-methods route", input.height - clear, input.height) });
+    }
+    findings.push(Finding { rule: "NFPA 92".into(), severity: "note".into(), message: format!("a {:.0} MW fire's plume carries {m:.0} kg/s at {clear:.1} m; exhaust about {exhaust:.0} m³/s at {tp:.0} °C to hold the layer there (a steady axisymmetric plume, NFPA 92B 1991: check the current edition)", fire / 1000.0) });
+    SmokeOutput {
+        smoke: Smoke { fire, convective: qc, clear_height: clear, flame_height: zl, mass_flow: m, plume_temperature: tp, exhaust, fill_time },
+        findings,
+    }
+}
+
+/// The distilled smoke inputs for every atrium (or one), for a provider dispatch.
+pub fn smoke_inputs(store: &Store, p: Option<CheckParams>) -> Result<Vec<(crate::id::ElementId, SmokeInput)>> {
+    let p = p.unwrap_or_default();
+    let only = p.atrium_id.as_ref().map(|r| resolve(store, r)).transpose()?;
+    let levels = crate::levels::list(store);
+    let mut out = Vec::new();
+    for e in store.iter().filter(|e| only.is_none_or(|o| o == e.id())) {
+        let Some(rec) = recipe(e) else {
+            if only.is_some() {
+                return Err(bad("atrium.not_atrium", format!("element {} is not an atrium", e.id())));
+            }
+            continue;
+        };
+        let lz = |g: &str| levels.iter().find(|l| l.guid == g).map(|l| l.elevation);
+        let (Some(z0), Some(z1)) = (lz(&rec.base_level), lz(&rec.top_level)) else { continue };
+        let open: Vec<&crate::levels::LevelInfo> = levels.iter().filter(|l| l.elevation >= z0 - 1e-6 && l.elevation <= z1 + 1e-6).collect();
+        let height = z1 + rec.roof_offset - z0;
+        let area = crate::polygons::area(&rec.outline).abs();
+        let walkway = open.iter().map(|l| l.elevation).fold(z0, f64::max) - z0;
+        let sd = &acfg().smoke_defaults;
+        out.push((e.id(), SmokeInput {
+            height,
+            area,
+            walkway_height: walkway,
+            fire_kw: p.fire.unwrap_or(sd.fire_kw),
+            convective_fraction: sd.convective_fraction,
+            clearance: p.clearance.unwrap_or(sd.clearance_ft * FT),
+            ambient_c: p.ambient.unwrap_or(sd.ambient_c),
+            coefficients: acfg().smoke_coefficients.clone(),
+        }));
+    }
+    Ok(out)
+}
+
 /// `atrium.check`: every atrium, or one.
-pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>> {
+pub fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>> {
     let p = p.unwrap_or_default();
     let only = p.atrium_id.as_ref().map(|r| resolve(store, r)).transpose()?;
     let levels = crate::levels::list(store);
@@ -394,30 +485,23 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>
         }
         find("IBC 404.8", false, "wall and ceiling finishes in the atrium at least Class B".into());
         find("IBC 404.9", false, format!("exit-access travel within the atrium at most {:.0} ft (61 m) on levels other than the exit discharge", th.exit_access_travel_ft));
-        // Smoke (NFPA 92B 1991, research/10 §2.4): the layer held `clearance` above the highest
-        // walkway open to it.
+        // Smoke: distilled input for the provider (built-in NFPA 92B plume by default; a Lua
+        // provider may replace the method — see riviera-app's atrium smoke dispatch).
         let sd = &acfg().smoke_defaults;
-        let k = &acfg().smoke_coefficients;
-        let fire = p.fire.unwrap_or(sd.fire_kw);
-        let qc = sd.convective_fraction * fire;
         let walkway = open.iter().map(|l| l.elevation).fold(z0, f64::max) - z0;
-        let clearance = p.clearance.unwrap_or(sd.clearance_ft * FT);
-        let clear = (walkway + clearance).max(1.0);
-        let zl = k.flame_height_k * qc.powf(k.flame_height_exp);
-        let m = if clear > zl { k.mass_above_k * qc.powf(k.mass_above_exp) * clear.powf(5.0 / 3.0) + k.mass_above_lin * qc } else { k.mass_below_k * qc.powf(k.mass_below_exp) * clear };
-        let t0 = p.ambient.unwrap_or(sd.ambient_c);
-        let tp = t0 + qc / (m * k.cp);
-        let rho = k.rho_k / (tp + 273.15);
-        let exhaust = m / rho;
-        let ah2 = area / (height * height).max(1e-9);
-        let zh = clear / height.max(1e-9);
-        let fill_time = ((k.fill_ah2_min..=k.fill_ah2_max).contains(&ah2) && zh >= k.fill_zh_min && zh < k.fill_zh_max).then(|| ah2 * height.powf(4.0 / 3.0) / fire.powf(1.0 / 3.0) * ((k.fill_exp_k - zh) / k.fill_exp_div).exp());
-        if clear >= height - 1e-6 {
-            find("IBC 909 / NFPA 92", true, format!("the smoke layer cannot be held {:.2} m above the highest walkway ({:.1} m up) under a roof {:.1} m up: raise the roof or keep the top floor out of the smoke zone", clearance, walkway, height));
-        } else if height - clear < k.layer_depth_share * height - 1e-6 {
-            find("NFPA 92B", false, format!("the smoke layer is {:.1} m deep, under 20 % of the {:.1} m height: the 6 ft clearance and the layer depth conflict; use the alternative-methods route", height - clear, height));
-        }
-        find("NFPA 92", false, format!("a {:.0} MW fire's plume carries {m:.0} kg/s at {clear:.1} m; exhaust about {exhaust:.0} m³/s at {tp:.0} °C to hold the layer there (a steady axisymmetric plume, NFPA 92B 1991: check the current edition)", fire / 1000.0));
+        let input = SmokeInput {
+            height,
+            area,
+            walkway_height: walkway,
+            fire_kw: p.fire.unwrap_or(sd.fire_kw),
+            convective_fraction: sd.convective_fraction,
+            clearance: p.clearance.unwrap_or(sd.clearance_ft * FT),
+            ambient_c: p.ambient.unwrap_or(sd.ambient_c),
+            coefficients: acfg().smoke_coefficients.clone(),
+        };
+        let built = builtin_smoke(&input);
+        findings.extend(built.findings.iter().cloned());
+        let smoke = built.smoke;
         out.push(Report {
             atrium: e.id(),
             name: e.name.clone().unwrap_or_else(|| "Atrium".into()),
@@ -427,7 +511,7 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>
             area,
             volume: area * height,
             roof_area: roof_area.unwrap_or(area),
-            smoke: Smoke { fire, convective: qc, clear_height: clear, flame_height: zl, mass_flow: m, plume_temperature: tp, exhaust, fill_time },
+            smoke,
             findings,
         });
     }

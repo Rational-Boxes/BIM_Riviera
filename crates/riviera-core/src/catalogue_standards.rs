@@ -209,19 +209,21 @@ pub struct BathComponent {
 }
 
 #[derive(Debug, Deserialize)]
-struct FurnishingsFile {
-    format: String,
-    items: Vec<FurnishingItem>,
+pub(crate) struct FurnishingsFile {
+    #[allow(dead_code)]
+    pub format: String,
+    pub items: Vec<FurnishingItem>,
 }
 
 #[derive(Debug, Deserialize)]
-struct BathFile {
-    format: String,
-    items: Vec<BathComponent>,
+pub(crate) struct BathFile {
+    #[allow(dead_code)]
+    pub format: String,
+    pub items: Vec<BathComponent>,
     #[serde(default)]
-    spa_props: BTreeMap<String, SpaProp>,
+    pub spa_props: BTreeMap<String, SpaProp>,
     #[serde(default)]
-    special_params: BTreeMap<String, BTreeMap<String, Value>>,
+    pub special_params: BTreeMap<String, BTreeMap<String, Value>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -469,9 +471,10 @@ pub struct BathLayouts {
 }
 
 #[derive(Debug, Deserialize)]
-struct BathLayoutsFile {
-    format: String,
-    bath_layouts: BathLayouts,
+pub(crate) struct BathLayoutsFile {
+    #[allow(dead_code)]
+    pub format: String,
+    pub bath_layouts: BathLayouts,
 }
 
 /// The bathroom-layout standards: the runtime `catalogues/bath-layouts.json` when installed
@@ -597,10 +600,11 @@ pub struct Starters {
 }
 
 #[derive(Debug, Deserialize)]
-struct StartersFile {
-    format: String,
+pub(crate) struct StartersFile {
+    #[allow(dead_code)]
+    pub format: String,
     #[serde(flatten)]
-    starters: Starters,
+    pub starters: Starters,
 }
 
 /// The starter catalogue: the runtime `catalogues/starters.json` when installed (correctable

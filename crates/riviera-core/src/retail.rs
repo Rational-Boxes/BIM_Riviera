@@ -29,7 +29,6 @@ const IN: f64 = 0.0254;
 mod cfg {
     pub fn upright() -> f64 { crate::retail_standards::retail().upright }
     pub fn allowance() -> f64 { crate::retail_standards::retail().allowance }
-    pub fn base() -> f64 { crate::retail_standards::retail().base }
 }
 const WHITE: [f32; 4] = [0.93, 0.93, 0.92, 1.0];
 

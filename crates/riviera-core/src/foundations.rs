@@ -402,8 +402,7 @@ fn concrete(store: &Store) -> String {
     crate::codes::settings(store)
         .code
         .structural()
-        .concrete
-        .into()
+        .concrete.clone()
 }
 
 /// The default footing type, made on first use: 6'-0" × 6'-0" × 1'-6" in US models, else

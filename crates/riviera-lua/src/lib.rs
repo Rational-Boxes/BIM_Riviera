@@ -334,6 +334,13 @@ pub fn run_in(
     run_entry(host, source, name, dir, None)
 }
 
+/// Loads a plugin module (a constants module: a table of pure data, optionally with a
+/// `constants()` function) and returns it as JSON, without running its `run`. The survey
+/// §6.2 contract: Rust evaluates once, validates the typed result and stamps provenance.
+pub fn load_module(host: &mut dyn Host, source: &str, name: &str, dir: Option<&std::path::Path>) -> Result<Value, ScriptError> {
+    run_entry(host, source, name, dir, Some(("__load_module__", &Value::Null)))
+}
+
 /// Loads a plugin module and calls its function `function` with `arg` (for providers: a
 /// connection check provider's `check(input)`); returns what it returns.
 pub fn call(
@@ -453,6 +460,9 @@ fn run_entry(
         lua.globals().set("riviera", riviera)?;
         let v: LuaValue = lua.load(source).set_name(name).eval()?;
         let v = match (entry, &v) {
+            // load_module: the module table itself (never auto-run) — a constants module may
+            // expose `constants()`; callers that want that value call it via `call`.
+            (Some(("__load_module__", _)), _) => v.clone(),
             // A named function of the module, with its argument.
             (Some((function, arg)), LuaValue::Table(t)) => {
                 let f = t.get::<Option<mlua::Function>>(function)?.ok_or_else(|| {
@@ -492,6 +502,9 @@ pub struct Plugin {
     /// The design codes a provider offers.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub codes: Vec<String>,
+    /// The provider's declared version (providers: their standards edition), for provenance.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     #[serde(skip)]
     pub source: String,
 }
@@ -501,6 +514,7 @@ pub fn builtin_plugins() -> Vec<Plugin> {
     [
         ("turret", include_str!("../plugins/turret/plugin.lua")),
         ("connection_check_sample", include_str!("../plugins/connection_check_sample/plugin.lua")),
+        ("atrium_smoke_sample", include_str!("../plugins/atrium_smoke_sample/plugin.lua")),
     ]
         .into_iter()
         .filter_map(|(name, source)| describe(name, source, None))
@@ -526,6 +540,7 @@ fn describe(name: &str, source: &str, path: Option<PathBuf>) -> Option<Plugin> {
         path,
         capability: t.get::<Option<String>>("capability").ok().flatten(),
         codes: t.get::<Option<Vec<String>>>("codes").ok().flatten().unwrap_or_default(),
+        version: t.get::<Option<String>>("version").ok().flatten(),
         source: source.to_owned(),
     })
 }
@@ -554,6 +569,7 @@ fn describe_file(path: &Path) -> Option<Plugin> {
         path: Some(path.to_owned()),
         capability: None,
         codes: Vec::new(),
+        version: None,
         source,
     })
 }
@@ -752,5 +768,22 @@ mod tests {
     fn the_builtin_turret_plugin_loads() {
         let p = builtin_plugins();
         assert!(p.iter().any(|p| p.name == "turret" && !p.title.is_empty()));
+    }
+
+    #[test]
+    fn providers_carry_versions_and_constants_modules_load_without_running() {
+        let mut h = fake(None);
+        let p = builtin_plugins();
+        let smoke = p.iter().find(|x| x.name == "atrium_smoke_sample").expect("smoke provider ships");
+        assert_eq!(smoke.capability.as_deref(), Some("atrium_smoke"));
+        assert_eq!(smoke.version.as_deref(), Some("1991.1"));
+        // load_module returns the module table and never runs `run` (which would message).
+        let v = load_module(&mut h, &smoke.source, "atrium_smoke_sample", None).unwrap();
+        assert_eq!(v["capability"], "atrium_smoke");
+        assert!(h.out.is_empty(), "loading a constants module must not run it: {:?}", h.out);
+        // A constants() function is callable with a dummy argument (the survey contract).
+        let src = "return { title = 'T', version = '1', constants = function() return { pull = 1.525 } end, run = function() riviera.print('ran') end }";
+        let v = call(&mut h, src, "t", None, "constants", &Value::Null).unwrap();
+        assert_eq!(v["pull"], 1.525);
     }
 }

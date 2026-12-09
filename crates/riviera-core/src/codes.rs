@@ -118,7 +118,7 @@ pub struct StructuralDefaults {
 }
 
 #[derive(Debug, Deserialize)]
-struct ClauseConfig {
+pub(crate) struct ClauseConfig {
     label: String,
     #[serde(default)]
     headroom: Option<BTreeMap<String, Headroom>>,
@@ -127,18 +127,18 @@ struct ClauseConfig {
 }
 
 #[derive(Debug, Deserialize)]
-struct RawStructural {
-    region: Region,
-    catalogs: Vec<String>,
-    steel: String,
-    concrete: String,
-    timber: String,
-    beam: (String, String),
-    brace: (String, String),
-    loads: String,
-    steel_standard: String,
-    concrete_standard: String,
-    timber_standard: String,
+pub(crate) struct RawStructural {
+    pub region: Region,
+    pub catalogs: Vec<String>,
+    pub steel: String,
+    pub concrete: String,
+    pub timber: String,
+    pub beam: (String, String),
+    pub brace: (String, String),
+    pub loads: String,
+    pub steel_standard: String,
+    pub concrete_standard: String,
+    pub timber_standard: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -161,12 +161,13 @@ pub struct AdaAccessibility {
 }
 
 #[derive(Debug, Deserialize)]
-struct CodesFile {
-    format: String,
-    clauses: BTreeMap<String, ClauseConfig>,
+pub(crate) struct CodesFile {
+    #[allow(dead_code)]
+    pub format: String,
+    pub clauses: BTreeMap<String, ClauseConfig>,
     #[serde(default)]
-    selection: BTreeMap<String, Value>,
-    accessibility: AccessibilityCfg,
+    pub selection: BTreeMap<String, Value>,
+    pub accessibility: AccessibilityCfg,
 }
 
 /// The accessibility configuration (door maneuvering clearances).
@@ -183,7 +184,7 @@ fn validator() -> &'static jsonschema::Validator {
 }
 
 /// Reads and checks a `riviera.codes-1` configuration.
-pub fn parse_config(v: &Value) -> Result<CodesFile> {
+pub(crate) fn parse_config(v: &Value) -> Result<CodesFile> {
     let errors: Vec<String> = validator().iter_errors(v).take(5).map(|e| format!("{} at {}", e, e.instance_path())).collect();
     if !errors.is_empty() {
         return Err(bad("codes.bad_config", format!("the codes configuration does not follow {FORMAT}: {}", errors.join("; "))));
@@ -196,7 +197,7 @@ pub fn parse_config(v: &Value) -> Result<CodesFile> {
 
 /// The building-code configuration: the runtime `codes/codes.json` when installed (correctable
 /// without recompiling), else the embedded copy.
-pub fn config() -> &'static CodesFile {
+pub(crate) fn config() -> &'static CodesFile {
     static C: OnceLock<CodesFile> = OnceLock::new();
     C.get_or_init(|| {
         let text = crate::standards_data::load("codes/codes.json", EMBEDDED).expect("the codes configuration reads");
@@ -268,15 +269,10 @@ impl Code {
 /// the configuration names none.
 pub fn selection(code: Code, keys: &[&str]) -> Vec<String> {
     let sel = &config().selection;
+    let _ = code;
     for k in keys {
         if let Some(ids) = sel.get(*k).and_then(Value::as_array) {
             return ids.iter().filter_map(Value::as_str).map(str::to_owned).collect();
-        }
-        // Nested per-domain maps: `vt.ibc`, `bath.uk_adk`, …
-        if *k != "default" {
-            if let Some(ids) = sel.values().filter_map(|v| v.get(code.key())).find_map(Value::as_array) {
-                let _ = ids;
-            }
         }
     }
     Vec::new()

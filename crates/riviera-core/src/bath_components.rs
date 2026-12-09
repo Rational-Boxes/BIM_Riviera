@@ -96,11 +96,6 @@ fn pipe(name: &str, origin: [f64; 3], direction: [f64; 3], cl: K, d: f64, fu: f6
     crate::mep::pipe(name, origin, direction, cl, flow, d, fu)
 }
 
-const WHITE: [f32; 4] = [0.96, 0.96, 0.97, 1.0];
-const MIRROR: [f32; 4] = [0.78, 0.86, 0.92, 1.0];
-const STEEL: [f32; 4] = [0.75, 0.76, 0.78, 1.0];
-const GREY: [f32; 4] = [0.55, 0.56, 0.58, 1.0];
-const WOOD: [f32; 4] = [0.74, 0.6, 0.42, 1.0];
 
 /// One generic component (from the configured catalogue, survey §5.4).
 #[derive(Debug, Clone)]
@@ -152,10 +147,6 @@ fn connectors_of(c: &crate::catalogue_standards::ConnectorSpec) -> Vec<Connector
         ShowerConnectors { args } => shower_connectors(args[0]),
         other => panic!("catalogue: connector kind belongs to the furnishings catalogue: {other:?}"),
     }
-}
-
-fn none() -> Vec<Connector> {
-    Vec::new()
 }
 
 /// The catalogue: the configured components (`catalogues/bath-components.json`,

@@ -168,8 +168,7 @@ pub fn section_type(
             crate::codes::settings(store)
                 .code
                 .structural()
-                .timber
-                .into(),
+                .timber.clone(),
         ),
         None => t.material,
     };
