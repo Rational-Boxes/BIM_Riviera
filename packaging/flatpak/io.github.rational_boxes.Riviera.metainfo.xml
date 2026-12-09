@@ -78,6 +78,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.0~pre.22" date="2026-12-09" type="development">
+      <description>
+        <p>Twenty-second pre-release (tag 0.1.0-pre.22), for testing. Construction-code standards now live in runtime configuration instead of compiled Rust: shipped rule packs, building-code values (headroom, structural defaults, pack selection), station/egress/interior/retail/structure tables, the furnishing and bathroom catalogues, layout templates and starter types all load from text at runtime (user config, then installed share, then embedded fallback) with loud validation, so a figure can be corrected without recompiling; a Lua constants contract and an atrium-smoke provider (NFPA 92B) are included. Also: god-module breakup of the command registry (builtin_arc/mep/builtin split by discipline, DSTV/precast-CAM moved to crates/), and orbit-pivot setting passes through elements the user expressly set translucent (windows remain pickable).</p>
+      </description>
+    </release>
     <release version="0.1.0~pre.21" date="2026-12-02" type="development">
       <description>
         <p>Twenty-first pre-release (tag 0.1.0-pre.21), for testing. New 3D navigation: a left press sets the rotation point, marked with a small sphere on the model (or the camera itself over empty space), and dragging orbits about it; in perspective views the mouse wheel moves the camera forward toward the cursor in steps that slow near the rotation point's plane (never below 5 cm) and pass through it, and panning keeps pace with it; isometric views and plans still zoom about the cursor. The section box, slice planes and grips keep a fixed line width at any distance.</p>
