@@ -54,13 +54,15 @@ pub struct StairType {
 
 impl Default for StairType {
     fn default() -> Self {
+        // Configured defaults (`catalogues/starters.json` type_defaults.stair).
+        let d = &crate::catalogue_standards::starters().type_defaults.stair;
         Self {
             kind: STAIR_TYPE_RECIPE.into(),
-            max_riser: 0.18,
-            min_tread: 0.28,
-            min_width: 1.0,
-            structural_depth: 0.15,
-            landing_thickness: 0.2,
+            max_riser: d.max_riser,
+            min_tread: d.min_tread,
+            min_width: d.min_width,
+            structural_depth: d.structural_depth,
+            landing_thickness: d.landing_thickness,
         }
     }
 }

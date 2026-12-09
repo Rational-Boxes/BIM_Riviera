@@ -746,7 +746,7 @@ fn profile_code(s: crate::columns::Section) -> riviera_dstv::ProfileCode {
     }
 }
 
-const STEEL_DENSITY: f64 = 7850.0;
+fn steel_density() -> f64 { crate::structure_standards::material_fallbacks().steel_density }
 
 fn perimeter(ring: &[[f64; 2]]) -> f64 {
     let n = ring.len();
@@ -817,7 +817,7 @@ pub fn nc_pieces(store: &Store, p: &NcParams) -> Vec<riviera_dstv::Piece> {
                     flange_thickness: f.ty.flange_thickness * 1000.0,
                     web_thickness: f.ty.web_thickness * 1000.0,
                     radius: 0.0,
-                    weight: f.ty.area() * STEEL_DENSITY,
+                    weight: f.ty.area() * steel_density(),
                     paint: perimeter(&f.ty.outline()),
                     skew: [0.0; 4],
                     text: Vec::new(),
@@ -858,7 +858,7 @@ pub fn nc_pieces(store: &Store, p: &NcParams) -> Vec<riviera_dstv::Piece> {
                     flange_thickness: 0.0,
                     web_thickness: thickness * 1000.0,
                     radius: 0.0,
-                    weight: thickness * STEEL_DENSITY,
+                    weight: thickness * steel_density(),
                     paint: 2.0,
                     skew: [0.0; 4],
                     text: Vec::new(),

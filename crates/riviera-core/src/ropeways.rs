@@ -27,20 +27,10 @@ type V3 = [f64; 3];
 pub const DATA_KEY: &str = "rxd:ropeway";
 /// MGD defaults: gauge (m), cabin persons, line speed (m/s), headway (s), tower height and largest
 /// spacing (m, Pinellas), rope height at a station above its ground (m), loaded sag as a share of
-/// the span, and the cabin below the rope (hanger and cabin, m).
-pub const GAUGE: f64 = 6.4;
-pub const CABIN: u32 = 10;
-pub const SPEED: f64 = 6.0;
-pub const HEADWAY: f64 = 15.0;
-pub const TOWER_HEIGHT: f64 = 18.3;
-pub const TOWER_SPACING: f64 = 152.0;
-pub const STATION_HEIGHT: f64 = 6.0;
-pub const SAG: f64 = 0.04;
-pub const CABIN_DROP: f64 = 3.5;
-/// RM2 safety distances to the ground (m).
-pub const CLEARANCE: f64 = 4.0;
-pub const SHORT_SPAN_CLEARANCE: f64 = 2.5;
-pub const SHORT_SPAN: f64 = 200.0;
+/// the span, and the cabin below the rope (hanger and cabin, m) — configured (`station.ropeways`).
+fn rcfg() -> &'static crate::station_standards::Ropeways {
+    crate::station_standards::ropeways()
+}
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -162,12 +152,13 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     if a.pieces.iter().any(|p| !matches!(p, Piece::Line { .. })) {
         return Err(bad("vt.invalid", "a ropeway runs in straight legs: give its alignment corners without curves (each corner becomes an angle station)"));
     }
-    let gauge = p.gauge.unwrap_or(GAUGE);
-    let cabin_capacity = p.cabin_capacity.unwrap_or(CABIN);
-    let speed = p.speed.unwrap_or(SPEED);
-    let headway = p.headway.unwrap_or(HEADWAY);
-    let tower_height = p.tower_height.unwrap_or(TOWER_HEIGHT);
-    let tower_spacing = p.tower_spacing.unwrap_or(TOWER_SPACING);
+    let d = &rcfg().defaults;
+    let gauge = p.gauge.unwrap_or(d.gauge);
+    let cabin_capacity = p.cabin_capacity.unwrap_or(d.cabin_capacity);
+    let speed = p.speed.unwrap_or(d.speed);
+    let headway = p.headway.unwrap_or(d.headway);
+    let tower_height = p.tower_height.unwrap_or(d.tower_height);
+    let tower_spacing = p.tower_spacing.unwrap_or(d.tower_spacing);
     let ok = [gauge, speed, headway, tower_height, tower_spacing].iter().all(|v| v.is_finite() && *v > 0.0) && tower_spacing >= 20.0;
     if !ok {
         return Err(bad("vt.invalid", "gauge, speed, headway and tower height must be above 0, and towers at least 20 m apart"));
@@ -194,7 +185,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
         .map(|(kind, s)| {
             let (q, _, _, _) = a.at(s);
             let g = ground(store, q, z0);
-            let rope = g + if kind == SupportKind::Tower { tower_height } else { STATION_HEIGHT };
+            let rope = g + if kind == SupportKind::Tower { tower_height } else { rcfg().station_height };
             Support { kind, station: s, point: q, ground: g, rope }
         })
         .collect();
@@ -203,13 +194,13 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     for (i, w) in supports.windows(2).enumerate() {
         let (sa, sb) = (&w[0], &w[1]);
         let l = sb.station - sa.station;
-        let f = SAG * l;
+        let f = rcfg().sag_share * l;
         let n = (l.ceil() as usize).max(2);
         let (mut least, mut highest) = (f64::INFINITY, f64::NEG_INFINITY);
         for k in 0..=n {
             let x = l * k as f64 / n as f64;
             let (q, _, _, _) = a.at(sa.station + x);
-            let cabin = rope_at(sa.rope, sb.rope, l, f, x) - CABIN_DROP;
+            let cabin = rope_at(sa.rope, sb.rope, l, f, x) - rcfg().cabin_drop;
             let above = cabin - ground(store, q, z0);
             // Near the stations cabins come down to board.
             let free = (sa.kind == SupportKind::Tower || x > 30.0) && (sb.kind == SupportKind::Tower || l - x > 30.0);
@@ -218,7 +209,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
             }
             highest = highest.max(above);
         }
-        let required = if l < SHORT_SPAN { SHORT_SPAN_CLEARANCE } else { CLEARANCE };
+        let required = if l < rcfg().short_span { rcfg().short_span_clearance } else { rcfg().clearance };
         spans.push(Span { from: i, to: i + 1, length: l, sag: f, clearance: if least.is_finite() { least } else { highest }, required, highest });
     }
     // Over each tower: the slope leaving it less the slope arriving (end slopes of the loaded parabolas).

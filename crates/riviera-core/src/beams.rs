@@ -875,8 +875,8 @@ fn default_type(txn: &mut crate::txn::Transaction<'_>) -> Result<ElementId> {
     load_section(
         txn,
         crate::steel_sections::LoadParams {
-            catalog: catalog.into(),
-            designation: designation.into(),
+            catalog,
+            designation,
             material: None,
         },
     )
@@ -1572,8 +1572,8 @@ pub(crate) fn create_brace(
             load_brace_section(
                 txn,
                 crate::steel_sections::LoadParams {
-                    catalog: catalog.into(),
-                    designation: designation.into(),
+                    catalog,
+                    designation,
                     material: None,
                 },
             )?
@@ -2663,8 +2663,8 @@ pub(crate) fn create_truss(
         load_brace_section(
             txn,
             crate::steel_sections::LoadParams {
-                catalog: catalog.into(),
-                designation: designation.into(),
+                catalog,
+                designation,
                 material: None,
             },
         )

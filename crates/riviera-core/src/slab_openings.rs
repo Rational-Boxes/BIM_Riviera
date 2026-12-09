@@ -849,7 +849,7 @@ fn headroom_for(
         return Ok(crate::codes::Headroom {
             stair: h,
             spiral: h,
-            clause: "a headroom given for this stair",
+            clause: "a headroom given for this stair".into(),
         });
     }
     let code = code

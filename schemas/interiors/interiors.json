@@ -1,0 +1,95 @@
+{
+  "format": "riviera.interiors-1",
+  "title": "Interior rule-table standards: pool electrics (NEC 680 / IEC 60364-7-702) and commercial kitchens",
+  "edition": "Values transcribed verbatim from pool_bonding.rs/foodservice.rs constants (survey \u00a75.5, 2026-12-08); sources S1216-S1231, research/14 as noted.",
+  "jurisdiction": "multiple",
+  "nec": {
+    "reach_ft": 20.0,
+    "bond_horizontal_ft": 5.0,
+    "bond_height_ft": 12.0,
+    "receptacle_min_ft": 6.0,
+    "receptacle_gfci_ft": 20.0,
+    "switch_min_ft": 5.0,
+    "disconnect_min_ft": 5.0,
+    "luminaire_within_ft": 5.0,
+    "luminaire_height_outdoor_ft": 12.0,
+    "luminaire_height_indoor_ft": 7.5,
+    "luminaire_gfci_ft": 10.0,
+    "luminaire_gfci_height_ft": 5.0,
+    "underwater_lens_in": 18.0,
+    "underwater_voltage_limit": 15.0,
+    "perimeter_surface_ft": 3.0,
+    "ring_mid_in": 21.0,
+    "grid_spacing_ft": 1.0,
+    "ties": 4,
+    "water_contact_mm2": 5800.0,
+    "height_scan": 6.0,
+    "clauses": {
+      "receptacle_distance": "NEC 680.22(A)(3)",
+      "receptacle_gfci": "NEC 680.22(A)(4)",
+      "switch_distance": "NEC 680.22(C)",
+      "disconnect_distance": "NEC 680.13",
+      "luminaire_height": "NEC 680.22(B)",
+      "luminaire_gfci": "NEC 680.22(B)(2)",
+      "luminaire_gfci_low": "NEC 680.22(B)(4)",
+      "underwater_lens_depth": "NEC 680.23(A)(5)",
+      "underwater_gfci": "NEC 680.23(A)(3)",
+      "motor_gfci": "NEC 680.21"
+    }
+  },
+  "iec": {
+    "reach": 3.5,
+    "zone1_distance": 2.0,
+    "zone2_distance": 3.5,
+    "zone_height": 2.5,
+    "zone0_epsilon": 0.05,
+    "bond_height": 2.5,
+    "selv_zone0_v": 12.0,
+    "clauses": {
+      "zone_switches": "IEC 60364-7-702.53",
+      "zone2_protection": "IEC 60364-7-702.53",
+      "zone_switchgear": "IEC 60364-7-702.53",
+      "zone0_selv": "IEC 60364-7-702.414",
+      "zone0_ip": "IEC 60364-7-702.512.2",
+      "zone1_protection": "IEC 60364-7-702.410.3"
+    }
+  },
+  "foodservice": {
+    "overhang": 0.15239999999999998,
+    "lip_max": 1.2192,
+    "canopy": 0.6095999999999999,
+    "sheet": 0.02,
+    "fryer_gap": 0.4064,
+    "duty_cfm": {
+      "light": 200.0,
+      "medium": 300.0,
+      "heavy": 400.0,
+      "extra_heavy": 550.0
+    },
+    "makeup_listed": 0.8,
+    "collar_fpm": 1500.0,
+    "lip_default": 1.9811999999999999,
+    "baffle_width": 0.006,
+    "hand_sink_default": 7.62,
+    "aisle_default": 1.0668,
+    "extinguisher_ft": 30.0,
+    "floor_sink_ft": 5.0,
+    "hand_sink_roles": [
+      "cooking",
+      "fryer",
+      "prep",
+      "prep_sink",
+      "ware_sink",
+      "dish_machine",
+      "dish_table",
+      "ice"
+    ],
+    "clauses": {
+      "overhang": "IMC 507.12 (S1226)",
+      "lip": "IMC 507.11 (S1226)",
+      "fryer_gap": "NFPA 96 summary (S1228)",
+      "duty": "CMC 508.10 (S1225)",
+      "collar": "CEC design guide (S1227)"
+    }
+  }
+}

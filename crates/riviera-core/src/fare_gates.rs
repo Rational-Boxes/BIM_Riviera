@@ -23,10 +23,30 @@ type V2 = [f64; 2];
 /// The fare line's data, kept on its object.
 pub const DATA_KEY: &str = "rxd:fare_line";
 
-/// A cabinet's width across the line, its length along the way through, and its height (m).
-pub const CABINET_WIDTH: f64 = 0.3;
-pub const CABINET_LENGTH: f64 = 1.6;
-pub const CABINET_HEIGHT: f64 = 1.0;
+/// A cabinet's width across the line, its length along the way through, and its height (m) —
+/// configured (`station.fare_lines.cabinet`).
+pub fn cabinet_width() -> f64 {
+    crate::station_standards::fare_lines().cabinet[0]
+}
+pub fn cabinet_length() -> f64 {
+    crate::station_standards::fare_lines().cabinet[1]
+}
+pub fn cabinet_height() -> f64 {
+    crate::station_standards::fare_lines().cabinet[2]
+}
+
+fn gate_key(kind: GateKind) -> &'static str {
+    match kind {
+        GateKind::Tripod => "tripod",
+        GateKind::Paddle => "paddle",
+        GateKind::Wide => "wide",
+        GateKind::Emergency => "emergency",
+    }
+}
+
+fn gate_row(kind: GateKind) -> &'static crate::station_standards::GateKindRow {
+    crate::station_standards::fare_lines().kinds.get(gate_key(kind)).expect("every gate kind is in the station standards")
+}
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -48,24 +68,16 @@ pub enum GateKind {
 }
 
 impl GateKind {
-    /// The clear width of its aisle (m).
+    /// The clear width of its aisle (m) — configured (`station.fare_lines.kinds`).
     pub fn aisle(self) -> f64 {
-        match self {
-            GateKind::Tripod => 0.5,
-            GateKind::Paddle => 0.6,
-            GateKind::Wide => 0.9,
-            GateKind::Emergency => 1.0,
-        }
+        gate_row(self).aisle
     }
 
     /// Persons a minute in an evacuation (SCDF CPFPRTS Table 2.2.3i): 25 a turnstile, 50 a gate
-    /// under 850 mm, and 80 a minute per metre of a wider one.
+    /// under 850 mm, and 80 a minute per metre of a wider one — configured.
     pub fn capacity(self) -> f64 {
-        match self {
-            GateKind::Tripod => 25.0,
-            GateKind::Paddle => 50.0,
-            GateKind::Wide | GateKind::Emergency => 80.0 * self.aisle(),
-        }
+        let r = gate_row(self);
+        r.capacity.unwrap_or_else(|| r.capacity_per_metre.unwrap_or(0.0) * self.aisle())
     }
 }
 
@@ -99,17 +111,18 @@ impl FareLine {
     pub fn cabinets(&self) -> Vec<Vec<V2>> {
         let mut out = Vec::new();
         let mut x = 0.0;
-        let h = CABINET_LENGTH / 2.0;
+        let h = cabinet_length() / 2.0;
+        let cw = cabinet_width();
         for k in 0..=self.aisles.len() {
-            out.push(vec![self.at(x, -h), self.at(x + CABINET_WIDTH, -h), self.at(x + CABINET_WIDTH, h), self.at(x, h)]);
-            x += CABINET_WIDTH + self.aisles.get(k).map_or(0.0, |g| g.aisle());
+            out.push(vec![self.at(x, -h), self.at(x + cw, -h), self.at(x + cw, h), self.at(x, h)]);
+            x += cw + self.aisles.get(k).map_or(0.0, |g| g.aisle());
         }
         out
     }
 }
 
 fn length(aisles: &[GateKind]) -> f64 {
-    aisles.iter().map(|g| g.aisle()).sum::<f64>() + CABINET_WIDTH * (aisles.len() + 1) as f64
+    aisles.iter().map(|g| g.aisle()).sum::<f64>() + cabinet_width() * (aisles.len() + 1) as f64
 }
 
 /// A fare line's data, if the element is one.
@@ -153,15 +166,11 @@ pub struct CreateParams {
     #[serde(default)]
     pub kind: GateKind,
     pub count: u32,
-    /// Wide (accessible) gates first (default 1) and emergency gates last (default 0).
-    #[serde(default = "one")]
-    pub wide: u32,
+    /// Wide (accessible) gates first (default: the configured 1) and emergency gates last (default 0).
+    #[serde(default)]
+    pub wide: Option<u32>,
     #[serde(default)]
     pub emergency: u32,
-}
-
-fn one() -> u32 {
-    1
 }
 
 /// What `fare_line.create` made.
@@ -177,16 +186,18 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     let store = txn.store();
     let level = store.resolve(&p.level).ok_or_else(|| bad("element.not_found", "no such level"))?;
     let info = crate::levels::list(store).into_iter().find(|l| l.id == level).ok_or_else(|| bad("vt.not_a_level", format!("element {level} is not a level")))?;
-    let n = p.count + p.wide + p.emergency;
-    if n == 0 || n > 200 {
-        return Err(bad("vt.invalid", "a fare line has from 1 to 200 gates"));
+    let wide = p.wide.unwrap_or_else(|| crate::station_standards::fare_lines().default_wide);
+    let n = p.count + wide + p.emergency;
+    let max_gates = crate::station_standards::fare_lines().max_gates;
+    if n == 0 || n > max_gates {
+        return Err(bad("vt.invalid", format!("a fare line has from 1 to {max_gates} gates")));
     }
     let (dx, dy) = (p.toward[0] - p.start[0], p.toward[1] - p.start[1]);
     let l = dx.hypot(dy);
     if !(l.is_finite() && l > 1e-6) {
         return Err(bad("vt.invalid", "the line needs a direction: `toward` apart from `start`"));
     }
-    let aisles: Vec<GateKind> = std::iter::repeat_n(GateKind::Wide, p.wide as usize)
+    let aisles: Vec<GateKind> = std::iter::repeat_n(GateKind::Wide, wide as usize)
         .chain(std::iter::repeat_n(p.kind, p.count as usize))
         .chain(std::iter::repeat_n(GateKind::Emergency, p.emergency as usize))
         .collect();
@@ -201,7 +212,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     // The cabinets, from the level up.
     let (mut pts, mut tris) = (Vec::new(), Vec::new());
     for c in line.cabinets() {
-        let (q, idx) = crate::bodies::extrude(&c, &[], 0.0, CABINET_HEIGHT);
+        let (q, idx) = crate::bodies::extrude(&c, &[], 0.0, cabinet_height());
         let base = pts.len() as u32;
         pts.extend(q);
         tris.extend(idx.chunks(3).map(|t| [base + t[0], base + t[1], base + t[2]]));

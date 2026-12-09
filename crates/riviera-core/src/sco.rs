@@ -100,7 +100,7 @@ pub(crate) fn place_pod(txn: &mut Transaction<'_>, p: PodParams) -> Result<Pod> 
     if kind != "SelfCheckout" {
         return Err(bad("sco.not_a_unit", format!("{item} is not a self-checkout")));
     }
-    let n = p.units.unwrap_or(4);
+    let n = p.units.unwrap_or(crate::retail_standards::sco().default_units);
     if n == 0 {
         return Err(bad("sco.no_units", "a pod needs a unit"));
     }
@@ -113,11 +113,11 @@ pub(crate) fn place_pod(txn: &mut Transaction<'_>, p: PodParams) -> Result<Pod> 
     // On the left looking in.
     let s = [-d[1], d[0]];
     let (len, width) = (size[0], size[1]);
-    let court = p.courtyard.unwrap_or(11.0 * FT);
+    let court = p.courtyard.unwrap_or(crate::retail_standards::sco().courtyard_default_ft * FT);
     if court <= 0.0 {
         return Err(bad("sco.courtyard", "the courtyard must be wider than nothing"));
     }
-    let pitch = p.pitch.unwrap_or(len + FT);
+    let pitch = p.pitch.unwrap_or(len + crate::retail_standards::sco().pitch_over_unit_ft * FT);
     if pitch < len - 1e-6 {
         return Err(bad("sco.pitch", format!("the pitch is under a unit's {:.0} mm length", len * 1000.0)));
     }
@@ -132,7 +132,7 @@ pub(crate) fn place_pod(txn: &mut Transaction<'_>, p: PodParams) -> Result<Pod> 
         None => (0..required).map(|j| ((f64::from(j) + 0.5) * f64::from(n) / f64::from(required)).floor() as u32).collect(),
     };
     let pod = crate::id::GlobalId::new().as_str().to_owned();
-    let q = p.queue.unwrap_or(3.0);
+    let q = p.queue.unwrap_or_else(|| crate::retail_standards::sco().queue_default);
     let at = |a: f64, b: f64| [p.entry[0] + d[0] * a + s[0] * b, p.entry[1] + d[1] * a + s[1] * b];
     let queue = vec![at(0.0, -court / 2.0), at(0.0, court / 2.0), at(-q, court / 2.0), at(-q, -court / 2.0)];
     let tag = |role: &str| json!({ "pod": pod, "role": role, "courtyard": court, "queue": queue });

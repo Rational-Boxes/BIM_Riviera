@@ -88,7 +88,7 @@ fn sets() -> Vec<Set> {
         },
     ]
     .into_iter()
-    .inspect(|s| assert!(s.members.iter().all(|(m, _, _)| furnishings::names().contains(m)), "{}", s.name))
+    .inspect(|s| assert!(s.members.iter().all(|(m, _, _)| furnishings::names().contains(&m.to_string())), "{}", s.name))
     .collect()
 }
 
@@ -131,9 +131,9 @@ fn regenerate(only: &[&str]) {
         // Each item, then the sets: (path, name, description, tags, sources).
         let mut entries: Vec<(String, String, String, Vec<String>, String)> = Vec::new();
         for i in furnishings::catalogue().into_iter().filter(|i| i.library == l) {
-            let item = write_fragment(dir.path(), &lib, i.folder, &slug(i.name), &[(i.name, [0.0, 0.0], 0.0)]);
+            let item = write_fragment(dir.path(), &lib, &i.folder, &slug(&i.name), &[(&i.name, [0.0, 0.0], 0.0)]);
             let mut tags = vec![i.folder.to_ascii_lowercase()];
-            tags.extend(i.kind.map(str::to_owned));
+            if let Some(k) = &i.kind { tags.push(k.clone()); }
             if i.predefined != "USERDEFINED" {
                 tags.push(i.predefined.to_ascii_lowercase());
             }
@@ -223,9 +223,9 @@ fn the_bundled_libraries_hold_every_item_and_each_places_typed() {
         let m = Manifest::read(&lib).unwrap().expect("a manifest");
         assert_eq!(m.licence.as_deref(), Some("CC0-1.0"));
         for i in furnishings::catalogue().into_iter().filter(|i| i.library == l) {
-            let path = format!("{}/{}.ifc", i.folder, slug(i.name));
+            let path = format!("{}/{}.ifc", i.folder, slug(&i.name));
             let e = m.items.get(&path).unwrap_or_else(|| panic!("{} is not in {}: run with RIVIERA_REGEN_LIBRARIES=1", i.name, l.title()));
-            assert_eq!(e.name.as_deref(), Some(i.name));
+            assert_eq!(e.name.as_deref(), Some(i.name.as_str()));
             assert!(lib.join(&path).is_file(), "{path}");
             // Placed far apart, each comes in as one copy of a type with its IFC type or kind.
             x += 6.0;
@@ -234,8 +234,8 @@ fn the_bundled_libraries_hold_every_item_and_each_places_typed() {
             let copies: Vec<_> = placed.as_array().unwrap().iter().filter_map(|v| store.get(riviera_core::ElementId(v.as_u64()?))).filter(|e| riviera_core::mesh_objects::mesh_object_recipe(e).is_some()).collect();
             assert_eq!(copies.len(), 1, "{}: {placed}", i.name);
             let ty = riviera_core::mesh_objects::type_of(&store, copies[0]).and_then(|(t, _)| store.get(t)).expect("its type");
-            assert_eq!(ty.param("@PredefinedType").and_then(Value::as_str), Some(i.predefined), "{}", i.name);
-            assert_eq!(ty.param("@ElementType").and_then(Value::as_str), i.kind, "{}", i.name);
+            assert_eq!(ty.param("@PredefinedType").and_then(Value::as_str), Some(i.predefined.as_str()), "{}", i.name);
+            assert_eq!(ty.param("@ElementType").and_then(Value::as_str), i.kind.as_deref(), "{}", i.name);
             if i.name == "Treadmill, commercial" {
                 // Its own 120 V circuit: a power connector for the electrical tools.
                 let t = riviera_core::mesh_objects::mesh_object_type(ty).unwrap();
@@ -260,7 +260,7 @@ fn the_bundled_libraries_hold_every_item_and_each_places_typed() {
     // Nothing in any use zone: the sets keep their own clear spaces free. The only findings are
     // the hanging fixtures placed on the floor, short of ADA's 80 in headroom.
     let found = ok(&mut app, "rules.check", json!({}));
-    let hanging = furnishings::catalogue().iter().filter(|i| matches!(i.kind, Some("Chandelier" | "Pendant"))).count();
+    let hanging = furnishings::catalogue().iter().filter(|i| matches!(i.kind.as_deref(), Some("Chandelier" | "Pendant"))).count();
     assert!(found.as_array().unwrap().iter().all(|f| f["kind"] == "headroom" && f["rule"] == "ADA 2010 307.4"), "{found:#}");
     assert_eq!(found.as_array().unwrap().len(), hanging, "{found:#}");
 }

@@ -23,12 +23,21 @@ use crate::txn::Transaction;
 type V3 = [f64; 3];
 
 pub const DATA_KEY: &str = "rxd:funicular";
-/// Each switch of an Abt passing loop, along the track (m).
-pub const SWITCH_LENGTH: f64 = 20.0;
+/// Each switch of an Abt passing loop, along the track (m) — configured (`station.funiculars`).
+pub fn switch_length() -> f64 {
+    crate::station_standards::funiculars().switch_length
+}
 /// Clearance between the cars where they pass (m), and between a car and the gauge each side.
-pub const PASSING_CLEARANCE: f64 = 0.6;
+pub fn passing_clearance() -> f64 {
+    crate::station_standards::funiculars().passing_clearance
+}
 /// Starting and stopping (m/s²).
-pub const ACCELERATION: f64 = 0.5;
+pub fn acceleration() -> f64 {
+    crate::station_standards::funiculars().acceleration
+}
+fn fcfg() -> &'static crate::station_standards::Funiculars {
+    crate::station_standards::funiculars()
+}
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -155,16 +164,18 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     let rec = store.get(aid).and_then(crate::alignments::recipe).ok_or_else(|| bad("vt.invalid", format!("element {aid} is not an alignment")))?;
     let guid = store.get(aid).expect("resolved").guid().to_string();
     let a = Alignment::of(rec)?;
-    let gauge = p.gauge.unwrap_or(1.0);
-    let car_length = p.car_length.unwrap_or(12.0);
-    let car_width = p.car_width.unwrap_or(gauge + 1.2);
-    let car_height = p.car_height.unwrap_or(3.0);
-    let speed = p.speed.unwrap_or(5.0);
-    let dwell = p.dwell.unwrap_or(60.0);
-    let car_capacity = p.car_capacity.unwrap_or(60);
+    let d = &fcfg().defaults;
+    let gauge = p.gauge.unwrap_or(d.gauge);
+    let car_length = p.car_length.unwrap_or(d.car_length);
+    let car_width = p.car_width.unwrap_or(gauge + d.car_width_over_gauge);
+    let car_height = p.car_height.unwrap_or(d.car_height);
+    let speed = p.speed.unwrap_or(d.speed);
+    let dwell = p.dwell.unwrap_or(d.dwell);
+    let car_capacity = p.car_capacity.unwrap_or(d.car_capacity);
     let finite = [gauge, car_length, car_width, car_height, speed, dwell].iter().all(|v| v.is_finite());
-    if !finite || !(0.5..=2.0).contains(&gauge) || car_length <= 0.0 || car_width < gauge || car_height <= 0.0 || !(speed > 0.0 && speed <= 15.0) || dwell < 0.0 {
-        return Err(bad("vt.invalid", "gauge 0.5–2 m, car at least as wide as the gauge, speed above 0 to 15 m/s, a dwell of 0 s or more"));
+    let v = &fcfg().validation;
+    if !finite || !(v.gauge_range[0]..=v.gauge_range[1]).contains(&gauge) || car_length <= 0.0 || car_width < gauge || car_height <= 0.0 || !(speed > 0.0 && speed <= v.speed_max) || dwell < 0.0 {
+        return Err(bad("vt.invalid", format!("gauge {}–{} m, car at least as wide as the gauge, speed above 0 to {} m/s, a dwell of 0 s or more", v.gauge_range[0], v.gauge_range[1], v.speed_max)));
     }
     let start = a.recipe.start_station;
     let (rise_start, rise_end) = (a.at(start).2, a.at(a.end_station()).2);
@@ -173,15 +184,15 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
         return Err(bad("vt.invalid", "a funicular climbs from its alignment's start to its end: give the alignment a rising profile"));
     }
     // Room for a car at each station and, with an Abt loop, the loop between them.
-    let loop_length = car_length + 2.0 * SWITCH_LENGTH;
+    let loop_length = car_length + 2.0 * switch_length();
     let need = 2.0 * car_length + if p.layout == Layout::AbtLoop { loop_length } else { 0.0 };
     if a.length < need {
         return Err(bad("vt.invalid", format!("the alignment is {:.1} m long; the cars and passing loop need {need:.1} m", a.length)));
     }
     let (max_grade, length) = slope(&a);
     // A trip: speeding up and slowing down at the acceleration, the rest at full speed.
-    let ramp = speed / ACCELERATION;
-    let trip = if length > speed * ramp { length / speed + ramp } else { 2.0 * (length / ACCELERATION).sqrt() };
+    let ramp = speed / acceleration();
+    let trip = if length > speed * ramp { length / speed + ramp } else { 2.0 * (length / acceleration()).sqrt() };
     let capacity = f64::from(car_capacity) * 3600.0 / (trip + dwell);
     let middle = start + a.length / 2.0;
     let f = Funicular {
@@ -204,7 +215,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
         capacity,
     };
     // The object (relative to the alignment's level): rails, cars and the drive house.
-    let sep = car_width + PASSING_CLEARANCE;
+    let sep = car_width + passing_clearance();
     // A track's centre offset at chainage s: 0 on single track, ±sep/2 through the loop, eased
     // across each switch.
     let centre = |s: f64, side: f64| -> f64 {
@@ -214,10 +225,10 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
                 let (l0, l1) = (middle - loop_length / 2.0, middle + loop_length / 2.0);
                 let t = if s <= l0 || s >= l1 {
                     0.0
-                } else if s < l0 + SWITCH_LENGTH {
-                    (s - l0) / SWITCH_LENGTH
-                } else if s > l1 - SWITCH_LENGTH {
-                    (l1 - s) / SWITCH_LENGTH
+                } else if s < l0 + switch_length() {
+                    (s - l0) / switch_length()
+                } else if s > l1 - switch_length() {
+                    (l1 - s) / switch_length()
                 } else {
                     1.0
                 };

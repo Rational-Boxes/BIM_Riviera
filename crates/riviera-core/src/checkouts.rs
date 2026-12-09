@@ -29,8 +29,10 @@ use crate::txn::Transaction;
 pub const LANE_KEY: &str = "rxd:checkout_lane";
 const IN: f64 = 0.0254;
 const FT2: f64 = 0.092_903_04;
-/// Table 227.2's exception: under 5,000 ft² of selling space, one accessible aisle.
-const SMALL_STORE: f64 = 5000.0 * FT2;
+/// Table 227.2's exception: under 5,000 ft² of selling space, one accessible aisle — configured.
+fn small_store() -> f64 {
+    crate::retail_standards::checkouts().small_store_ft2 * FT2
+}
 const DEFAULT_ITEM: &str = "Checkstand, carousel rear 142 × 48 in";
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
@@ -50,15 +52,18 @@ pub enum Handing {
     Paired,
 }
 
-/// ADA Table 227.2: accessible check-out aisles for `n` of one function.
+/// ADA Table 227.2: accessible check-out aisles for `n` of one function — configured bands.
 pub fn table_227_2(n: u32) -> u32 {
-    match n {
-        0 => 0,
-        1..=4 => 1,
-        5..=8 => 2,
-        9..=15 => 3,
-        _ => 3 + ((n - 15) * 20).div_ceil(100),
+    let t = &crate::retail_standards::checkouts().table227;
+    if n == 0 {
+        return 0;
     }
+    for band in &t.bands {
+        if n >= band[0] && n <= band[1] {
+            return band[2];
+        }
+    }
+    t.base + ((n - t.base_from) * t.per_additional).div_ceil(t.per)
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -131,7 +136,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Bank>
     if (p.toward[0] - p.start[0]) * n[0] + (p.toward[1] - p.start[1]) * n[1] < 0.0 {
         n = [-n[0], -n[1]];
     }
-    let pitch = p.pitch.unwrap_or(84.0 * IN);
+    let pitch = p.pitch.unwrap_or(crate::retail_standards::checkouts().pitch_default_in * IN);
     if pitch < width + 1e-6 {
         return Err(bad("frontend.pitch", format!("the pitch is under a lane's {:.0} mm width", width * 1000.0)));
     }
@@ -141,7 +146,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Bank>
     let centre = |k: u32| -> f64 {
         if paired {
             let pair = f64::from(k / 2) * 2.0 * pitch;
-            pair + width / 2.0 + if k % 2 == 1 { width + 0.05 } else { 0.0 }
+            pair + width / 2.0 + if k % 2 == 1 { width + crate::retail_standards::checkouts().pair_gap } else { 0.0 }
         } else {
             width / 2.0 + f64::from(k) * pitch
         }
@@ -279,7 +284,7 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<CheckoutChe
             .sum();
         (a > 0.0).then_some(a)
     });
-    let small_store = selling_area.is_some_and(|a| a < SMALL_STORE);
+    let small_store = selling_area.is_some_and(|a| a < small_store());
     let mut functions = Vec::new();
     let mut findings = Vec::new();
     const SRC: &str = "S1354";

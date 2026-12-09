@@ -35,10 +35,14 @@ use crate::walls::RECIPE_KEY;
 
 pub const RECIPE: &str = "recipe.atrium";
 const FT: f64 = 0.3048;
-/// The guard's height (IBC 1015.3: 42 in).
-pub const GUARD: f64 = 42.0 * 0.0254;
-/// How far the guards stand back from the floor's edge.
-const GUARD_BACK: f64 = 0.1;
+/// The guard's height (IBC 1015.3: 42 in) and how far the guards stand back from the floor's
+/// edge — configured (`egress.atrium`).
+pub fn guard_height() -> f64 {
+    crate::egress_standards::atrium().guard_height
+}
+fn acfg() -> &'static crate::egress_standards::Atrium {
+    crate::egress_standards::atrium()
+}
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -181,7 +185,8 @@ fn long_pair(r: &[[f64; 2]]) -> (usize, usize) {
 /// `atrium.create`.
 pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Created> {
     let store = txn.store().clone();
-    if p.outline.len() < 3 || crate::polygons::area(&p.outline).abs() < 1.0 {
+    let ac = acfg();
+    if (p.outline.len() as f64) < ac.min_void_corners as f64 || crate::polygons::area(&p.outline).abs() < ac.min_void_area {
         return Err(bad("atrium.outline", "an atrium's void needs at least three corners and 1 m²"));
     }
     let outline = ccw(p.outline.clone());
@@ -194,18 +199,18 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     }
     let opened: Vec<&crate::levels::LevelInfo> = levels.iter().filter(|l| l.elevation > z0 + 1e-6 && l.elevation <= z1 + 1e-6).collect();
     // The void: from 50 mm over the atrium floor through the top level's floor.
-    let shaft: crate::slab_openings::CreateShaftParams = serde_json::from_value(json!({ "loops": [outline], "base_level": base, "base_offset": 0.05, "top_constraint": { "unconnected": z1 - z0 } })).expect("valid");
+    let shaft: crate::slab_openings::CreateShaftParams = serde_json::from_value(json!({ "loops": [outline], "base_level": base, "base_offset": ac.shaft_base_offset, "top_constraint": { "unconnected": z1 - z0 } })).expect("valid");
     let shaft = crate::slab_openings::create_shaft(txn, shaft)?;
     // Guards on every opened floor.
-    let guard_height = p.guard_height.unwrap_or(GUARD);
+    let guard_height = p.guard_height.unwrap_or_else(guard_height);
     let mut guards = Vec::new();
     if guard_height > 0.0 {
         let name = format!("Atrium guard {:.0} mm", guard_height * 1000.0);
         let ty = named_type(txn, &name, |txn| {
-            let t: crate::railings::CreateTypeParams = serde_json::from_value(json!({ "name": name, "height": guard_height, "baluster_spacing": 0.11 })).expect("valid");
+            let t: crate::railings::CreateTypeParams = serde_json::from_value(json!({ "name": name, "height": guard_height, "baluster_spacing": acfg().baluster_spacing })).expect("valid");
             crate::railings::create_type(txn, t)
         })?;
-        let path = crate::pools::offset(&outline, GUARD_BACK);
+        let path = crate::pools::offset(&outline, acfg().guard_back);
         for l in &opened {
             let r: crate::railings::CreateParams = serde_json::from_value(json!({ "type_id": ty, "path": path, "closed": true, "base_level": l.id })).expect("valid");
             guards.push(crate::railings::create(txn, r)?);
@@ -219,10 +224,10 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
             crate::roofs::glazing::create_type(txn, t)
         })?,
     };
-    let roof_outline = ccw(p.roof_outline.clone().unwrap_or_else(|| crate::pools::offset(&outline, p.overhang.unwrap_or(0.3))));
+    let roof_outline = ccw(p.roof_outline.clone().unwrap_or_else(|| crate::pools::offset(&outline, p.overhang.unwrap_or_else(|| acfg().roof_overhang_default))));
     let form = p.form.unwrap_or_default();
     let (a, b) = long_pair(&roof_outline);
-    let slope = p.slope.clone().unwrap_or(json!("15°"));
+    let slope = p.slope.clone().unwrap_or_else(|| json!(format!("{}°", acfg().slope_default_deg)));
     let offset = p.roof_offset.unwrap_or(0.0);
     let roof = match form {
         RoofForm::Barrel => {
@@ -234,7 +239,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
             };
             let r: crate::roofs::curved::CreateArchedParams = serde_json::from_value(json!({
                 "type_id": glazing, "curves": curves(&roof_outline, &|_| false), "level_id": top, "base_offset": offset,
-                "spring_edges": [a as u32 + 1, b as u32 + 1], "rise": p.rise.unwrap_or(span / 4.0),
+                "spring_edges": [a as u32 + 1, b as u32 + 1], "rise": p.rise.unwrap_or(span / acfg().barrel_rise_divisor),
             }))
             .map_err(|e| bad("atrium.roof", e.to_string()))?;
             crate::roofs::curved::create_arched(txn, r)?
@@ -252,18 +257,18 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
     // The roof's sides closed in glass: curtain walls 0.3 m inside its edges, attached to it.
     let mut walls = Vec::new();
     if p.walls.unwrap_or(false) {
-        let inner = crate::pools::offset(&roof_outline, -0.3);
+        let inner = crate::pools::offset(&roof_outline, -acfg().side_wall_inset);
         let n = inner.len();
         for k in 0..n {
             // Every other wall stops short of the corners by a mullion, so the corners meet once.
             let (mut a, mut b) = (inner[k], inner[(k + 1) % n]);
             if k % 2 == 1 {
                 let l = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-9);
-                let d = [(b[0] - a[0]) / l * 0.1, (b[1] - a[1]) / l * 0.1];
+                let d = [(b[0] - a[0]) / l * acfg().corner_short, (b[1] - a[1]) / l * acfg().corner_short];
                 a = [a[0] + d[0], a[1] + d[1]];
                 b = [b[0] - d[0], b[1] - d[1]];
             }
-            let c: crate::curtain::CreateParams = serde_json::from_value(json!({ "curve": { "start": a, "end": b }, "base_level": top, "top_constraint": { "unconnected": offset + 1.0 } })).expect("valid");
+            let c: crate::curtain::CreateParams = serde_json::from_value(json!({ "curve": { "start": a, "end": b }, "base_level": top, "top_constraint": { "unconnected": offset + acfg().side_wall_height_over_top } })).expect("valid");
             walls.push(crate::curtain::create(txn, c)?);
         }
         let a: crate::walls::attach::AttachParams = serde_json::from_value(json!({ "wall_ids": walls, "target_id": roof })).expect("valid");
@@ -295,7 +300,7 @@ pub(crate) fn create(txn: &mut Transaction<'_>, p: CreateParams) -> Result<Creat
 
 // ---- The check ----
 
-#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CheckParams {
     pub atrium_id: Option<ElementRef>,
@@ -308,7 +313,7 @@ pub struct CheckParams {
     pub ambient: Option<f64>,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Finding {
     pub rule: String,
     /// `error` or `note`.
@@ -316,7 +321,7 @@ pub struct Finding {
     pub message: String,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Smoke {
     /// The design fire and its convective part (0.7), kW.
     pub fire: f64,
@@ -351,8 +356,99 @@ pub struct Report {
     pub findings: Vec<Finding>,
 }
 
+/// The distilled smoke calculation input (for a Lua smoke provider, survey §6.3): everything
+/// the plume method needs, nothing model-shaped.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SmokeInput {
+    /// The atrium's height (floor to roof plate) and void area (m²).
+    pub height: f64,
+    pub area: f64,
+    /// The highest walkway open to the atrium, above its floor (m).
+    pub walkway_height: f64,
+    /// The design fire (kW), its convective fraction, the layer clearance over the walkway
+    /// (m) and the ambient temperature (°C).
+    pub fire_kw: f64,
+    pub convective_fraction: f64,
+    pub clearance: f64,
+    pub ambient_c: f64,
+    /// The configured plume coefficients.
+    pub coefficients: crate::egress_standards::SmokeCoefficients,
+}
+
+/// A smoke provider's answer: the plume numbers and its findings (typed, validated).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SmokeOutput {
+    pub smoke: Smoke,
+    #[serde(default)]
+    pub findings: Vec<Finding>,
+}
+
+
+/// The built-in NFPA 92B (1991) steady-plume calculation (research/10 §2.4): the layer held
+/// `clearance` above the highest walkway open to the atrium. A Lua provider answers the same
+/// [`SmokeOutput`] shape; this stays as the default/reference method.
+pub fn builtin_smoke(input: &SmokeInput) -> SmokeOutput {
+    let k = &input.coefficients;
+    let fire = input.fire_kw;
+    let qc = input.convective_fraction * fire;
+    let clear = (input.walkway_height + input.clearance).max(1.0);
+    let zl = k.flame_height_k * qc.powf(k.flame_height_exp);
+    let m = if clear > zl { k.mass_above_k * qc.powf(k.mass_above_exp) * clear.powf(5.0 / 3.0) + k.mass_above_lin * qc } else { k.mass_below_k * qc.powf(k.mass_below_exp) * clear };
+    let tp = input.ambient_c + qc / (m * k.cp);
+    let rho = k.rho_k / (tp + 273.15);
+    let exhaust = m / rho;
+    let ah2 = input.area / (input.height * input.height).max(1e-9);
+    let zh = clear / input.height.max(1e-9);
+    let fill_time = ((k.fill_ah2_min..=k.fill_ah2_max).contains(&ah2) && zh >= k.fill_zh_min && zh < k.fill_zh_max).then(|| ah2 * input.height.powf(4.0 / 3.0) / fire.powf(1.0 / 3.0) * ((k.fill_exp_k - zh) / k.fill_exp_div).exp());
+    let mut findings = Vec::new();
+    if clear >= input.height - 1e-6 {
+        findings.push(Finding { rule: "IBC 909 / NFPA 92".into(), severity: "error".into(), message: format!("the smoke layer cannot be held {:.2} m above the highest walkway ({:.1} m up) under a roof {:.1} m up: raise the roof or keep the top floor out of the smoke zone", input.clearance, input.walkway_height, input.height) });
+    } else if input.height - clear < k.layer_depth_share * input.height - 1e-6 {
+        findings.push(Finding { rule: "NFPA 92B".into(), severity: "note".into(), message: format!("the smoke layer is {:.1} m deep, under 20 % of the {:.1} m height: the 6 ft clearance and the layer depth conflict; use the alternative-methods route", input.height - clear, input.height) });
+    }
+    findings.push(Finding { rule: "NFPA 92".into(), severity: "note".into(), message: format!("a {:.0} MW fire's plume carries {m:.0} kg/s at {clear:.1} m; exhaust about {exhaust:.0} m³/s at {tp:.0} °C to hold the layer there (a steady axisymmetric plume, NFPA 92B 1991: check the current edition)", fire / 1000.0) });
+    SmokeOutput {
+        smoke: Smoke { fire, convective: qc, clear_height: clear, flame_height: zl, mass_flow: m, plume_temperature: tp, exhaust, fill_time },
+        findings,
+    }
+}
+
+/// The distilled smoke inputs for every atrium (or one), for a provider dispatch.
+pub fn smoke_inputs(store: &Store, p: Option<CheckParams>) -> Result<Vec<(crate::id::ElementId, SmokeInput)>> {
+    let p = p.unwrap_or_default();
+    let only = p.atrium_id.as_ref().map(|r| resolve(store, r)).transpose()?;
+    let levels = crate::levels::list(store);
+    let mut out = Vec::new();
+    for e in store.iter().filter(|e| only.is_none_or(|o| o == e.id())) {
+        let Some(rec) = recipe(e) else {
+            if only.is_some() {
+                return Err(bad("atrium.not_atrium", format!("element {} is not an atrium", e.id())));
+            }
+            continue;
+        };
+        let lz = |g: &str| levels.iter().find(|l| l.guid == g).map(|l| l.elevation);
+        let (Some(z0), Some(z1)) = (lz(&rec.base_level), lz(&rec.top_level)) else { continue };
+        let open: Vec<&crate::levels::LevelInfo> = levels.iter().filter(|l| l.elevation >= z0 - 1e-6 && l.elevation <= z1 + 1e-6).collect();
+        let height = z1 + rec.roof_offset - z0;
+        let area = crate::polygons::area(&rec.outline).abs();
+        let walkway = open.iter().map(|l| l.elevation).fold(z0, f64::max) - z0;
+        let sd = &acfg().smoke_defaults;
+        out.push((e.id(), SmokeInput {
+            height,
+            area,
+            walkway_height: walkway,
+            fire_kw: p.fire.unwrap_or(sd.fire_kw),
+            convective_fraction: sd.convective_fraction,
+            clearance: p.clearance.unwrap_or(sd.clearance_ft * FT),
+            ambient_c: p.ambient.unwrap_or(sd.ambient_c),
+            coefficients: acfg().smoke_coefficients.clone(),
+        }));
+    }
+    Ok(out)
+}
+
 /// `atrium.check`: every atrium, or one.
-pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>> {
+pub fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>> {
     let p = p.unwrap_or_default();
     let only = p.atrium_id.as_ref().map(|r| resolve(store, r)).transpose()?;
     let levels = crate::levels::list(store);
@@ -375,41 +471,37 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>
         let mut findings = Vec::new();
         let mut find = |rule: &str, error: bool, message: String| findings.push(Finding { rule: rule.into(), severity: if error { "error" } else { "note" }.into(), message });
         let n = open.len();
-        // IBC §404 (research/10 §2.1).
-        if n > 2 {
+        // IBC §404 (research/10 §2.1); thresholds configured (`egress.atrium.thresholds`).
+        let th = &acfg().thresholds;
+        if n > th.smoke_control_storeys {
             find("IBC 404.5", false, format!("{n} storeys open to the atrium: smoke control is required (more than two)"));
         }
         find("IBC 404.3", false, "the building is sprinklered throughout".into());
-        if height > 55.0 * FT {
-            find("IBC 404.3", false, format!("its ceiling is {:.1} m ({:.0} ft) up: no sprinklers are needed at the ceiling (over 55 ft)", height, height / FT));
+        if height > th.ceiling_sprinkler_height_ft * FT {
+            find("IBC 404.3", false, format!("its ceiling is {:.1} m ({:.0} ft) up: no sprinklers are needed at the ceiling (over {} ft)", height, height / FT, th.ceiling_sprinkler_height_ft));
         }
-        if n > 3 {
+        if n > th.separation_storeys {
             find("IBC 404.6", false, format!("{n} storeys open: all but three must be separated from the atrium by a 1 h fire barrier or glass wetted by sprinklers 4–12 in from it at 6 ft"));
         }
         find("IBC 404.8", false, "wall and ceiling finishes in the atrium at least Class B".into());
-        find("IBC 404.9", false, "exit-access travel within the atrium at most 200 ft (61 m) on levels other than the exit discharge".into());
-        // Smoke (NFPA 92B 1991, research/10 §2.4): the layer held `clearance` above the highest
-        // walkway open to it.
-        let fire = p.fire.unwrap_or(5000.0);
-        let qc = 0.7 * fire;
+        find("IBC 404.9", false, format!("exit-access travel within the atrium at most {:.0} ft (61 m) on levels other than the exit discharge", th.exit_access_travel_ft));
+        // Smoke: distilled input for the provider (built-in NFPA 92B plume by default; a Lua
+        // provider may replace the method — see riviera-app's atrium smoke dispatch).
+        let sd = &acfg().smoke_defaults;
         let walkway = open.iter().map(|l| l.elevation).fold(z0, f64::max) - z0;
-        let clearance = p.clearance.unwrap_or(6.0 * FT);
-        let clear = (walkway + clearance).max(1.0);
-        let zl = 0.166 * qc.powf(0.4);
-        let m = if clear > zl { 0.071 * qc.powf(1.0 / 3.0) * clear.powf(5.0 / 3.0) + 0.0018 * qc } else { 0.032 * qc.powf(0.6) * clear };
-        let t0 = p.ambient.unwrap_or(20.0);
-        let tp = t0 + qc / (m * 1.0);
-        let rho = 353.0 / (tp + 273.15);
-        let exhaust = m / rho;
-        let ah2 = area / (height * height).max(1e-9);
-        let zh = clear / height.max(1e-9);
-        let fill_time = ((0.9..=14.0).contains(&ah2) && zh >= 0.2 && zh < 1.0).then(|| ah2 * height.powf(4.0 / 3.0) / fire.powf(1.0 / 3.0) * ((1.11 - zh) / 0.28).exp());
-        if clear >= height - 1e-6 {
-            find("IBC 909 / NFPA 92", true, format!("the smoke layer cannot be held {:.2} m above the highest walkway ({:.1} m up) under a roof {:.1} m up: raise the roof or keep the top floor out of the smoke zone", clearance, walkway, height));
-        } else if height - clear < 0.2 * height - 1e-6 {
-            find("NFPA 92B", false, format!("the smoke layer is {:.1} m deep, under 20 % of the {:.1} m height: the 6 ft clearance and the layer depth conflict; use the alternative-methods route", height - clear, height));
-        }
-        find("NFPA 92", false, format!("a {:.0} MW fire's plume carries {m:.0} kg/s at {clear:.1} m; exhaust about {exhaust:.0} m³/s at {tp:.0} °C to hold the layer there (a steady axisymmetric plume, NFPA 92B 1991: check the current edition)", fire / 1000.0));
+        let input = SmokeInput {
+            height,
+            area,
+            walkway_height: walkway,
+            fire_kw: p.fire.unwrap_or(sd.fire_kw),
+            convective_fraction: sd.convective_fraction,
+            clearance: p.clearance.unwrap_or(sd.clearance_ft * FT),
+            ambient_c: p.ambient.unwrap_or(sd.ambient_c),
+            coefficients: acfg().smoke_coefficients.clone(),
+        };
+        let built = builtin_smoke(&input);
+        findings.extend(built.findings.iter().cloned());
+        let smoke = built.smoke;
         out.push(Report {
             atrium: e.id(),
             name: e.name.clone().unwrap_or_else(|| "Atrium".into()),
@@ -419,7 +511,7 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Vec<Report>
             area,
             volume: area * height,
             roof_area: roof_area.unwrap_or(area),
-            smoke: Smoke { fire, convective: qc, clear_height: clear, flame_height: zl, mass_flow: m, plume_temperature: tp, exhaust, fill_time },
+            smoke,
             findings,
         });
     }

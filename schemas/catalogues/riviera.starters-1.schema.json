@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.starters-1",
+  "title": "Riviera starter type catalogue and type defaults",
+  "type": "object",
+  "required": ["format", "doors", "windows", "roofs", "floors", "ceilings", "walls", "ramps", "stairs_starter", "railings_starter", "type_defaults"],
+  "properties": {
+    "format": {"const": "riviera.starters-1"},
+    "title": {"type": "string"},
+    "edition": {"type": "string"},
+    "jurisdiction": {"type": "string"},
+    "doors": {"type": "array", "items": {"type": "object"}},
+    "windows": {"type": "array", "items": {"type": "object"}},
+    "roofs": {"type": "array", "items": {"type": "object"}},
+    "floors": {"type": "array", "items": {"type": "object"}},
+    "ceilings": {"type": "array", "items": {"type": "object"}},
+    "walls": {"type": "array", "items": {"type": "object"}},
+    "ramps": {"type": "array", "items": {"type": "object"}},
+    "stairs_starter": {"type": "array", "items": {"type": "object"}},
+    "railings_starter": {"type": "array", "items": {"type": "object"}},
+    "type_defaults": {"type": "object"}
+  }
+}

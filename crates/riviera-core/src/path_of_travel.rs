@@ -58,8 +58,10 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        // Provisional values for expert review (EXPERT_REVIEW E-35).
-        Settings { zone_bottom: 0.2, zone_top: 2.0, walking_speed: 1.3, clearance: 0.3, ignored_categories: Vec::new(), stair_speed: 0.6 }
+        // Provisional values for expert review (EXPERT_REVIEW E-35), configured
+        // (`egress.path_of_travel.defaults`).
+        let d = &crate::egress_standards::path_of_travel().defaults;
+        Settings { zone_bottom: d.zone_bottom, zone_top: d.zone_top, walking_speed: d.walking_speed, clearance: d.clearance, ignored_categories: Vec::new(), stair_speed: d.stair_speed }
     }
 }
 
@@ -145,8 +147,11 @@ fn rect(a: [f64; 2], b: [f64; 2], half: f64) -> Poly {
 }
 
 /// The clear height a wall opening needs above the zone's bottom to be walked through: with the
-/// zone's usual 0.2 m bottom offset, 2.0 m above the floor (IBC 1003.2's 80 in, rounded).
-const HEADROOM: f64 = 1.8;
+/// zone's usual 0.2 m bottom offset, 2.0 m above the floor (IBC 1003.2's 80 in, rounded) —
+/// configured (`egress.path_of_travel.headroom_above_zone_bottom`).
+fn headroom() -> f64 {
+    crate::egress_standards::path_of_travel().headroom_above_zone_bottom
+}
 
 /// The obstacles of a level's analysis zone, grown by the clearance.
 pub fn obstacles(store: &Store, level: ElementId, s: &Settings) -> Vec<Poly> {
@@ -172,7 +177,7 @@ pub fn obstacles(store: &Store, level: ElementId, s: &Settings) -> Vec<Poly> {
             .iter()
             .filter(|d| d.host == e.id() && d.kind == crate::inserts::Kind::Door && d.z0 <= z0 + 1e-6)
             .map(|d| ((d.recipe.along - d.ty.width / 2.0).max(0.0), (d.recipe.along + d.ty.width / 2.0).min(len)))
-            .chain(openings.iter().filter(|o| o.host == e.id() && o.z[0] <= z0 + 1e-6 && o.z[1] >= z0 + HEADROOM).map(|o| (o.recipe.u[0].max(0.0), o.recipe.u[1].min(len))))
+            .chain(openings.iter().filter(|o| o.host == e.id() && o.z[0] <= z0 + 1e-6 && o.z[1] >= z0 + headroom()).map(|o| (o.recipe.u[0].max(0.0), o.recipe.u[1].min(len))))
             .collect();
         gaps.sort_by(|a, b| a.0.total_cmp(&b.0));
         let u = g.direction();

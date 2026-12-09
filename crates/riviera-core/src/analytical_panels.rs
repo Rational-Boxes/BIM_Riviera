@@ -1013,8 +1013,7 @@ fn type_material(store: &Store, e: &Element) -> Option<String> {
             crate::codes::settings(store)
                 .code
                 .structural()
-                .concrete
-                .into(),
+                .concrete.clone(),
         )
     })
 }

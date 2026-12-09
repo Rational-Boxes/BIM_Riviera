@@ -39,6 +39,10 @@ pub const LINE_LOAD_RECIPE: &str = "recipe.load_line";
 pub const AREA_LOAD_RECIPE: &str = "recipe.load_area";
 const TEMPLATES: &str = include_str!("../data/load_templates.json");
 
+fn templates_text() -> String {
+    crate::standards_data::load_data("data/load_templates.json", TEMPLATES).expect("the load templates read")
+}
+
 // ---- Natures and templates ----
 
 /// A load nature.
@@ -107,9 +111,7 @@ struct TemplateFile {
 
 /// The templates shipped with Riviera.
 pub fn templates() -> Vec<Template> {
-    serde_json::from_str::<TemplateFile>(TEMPLATES)
-        .map(|f| f.templates)
-        .unwrap_or_default()
+    serde_json::from_str::<TemplateFile>(&templates_text()).expect("the load templates parse").templates
 }
 
 /// The project's analysis settings: its template and natures.

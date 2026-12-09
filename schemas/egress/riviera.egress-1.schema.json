@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.egress-1",
+  "title": "Riviera egress and traffic constants",
+  "type": "object",
+  "required": ["format", "lift_times", "platform", "traffic", "egress_modes", "path_of_travel", "atrium"],
+  "properties": {
+    "format": {"const": "riviera.egress-1"},
+    "title": {"type": "string"},
+    "edition": {"type": "string"},
+    "jurisdiction": {"type": "string"},
+    "lift_times": {"type": "object"},
+    "platform": {"type": "object"},
+    "traffic": {"type": "object"},
+    "egress_modes": {"type": "object"},
+    "path_of_travel": {"type": "object"},
+    "atrium": {"type": "object"}
+  }
+}

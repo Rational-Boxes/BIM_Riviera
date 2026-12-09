@@ -72,13 +72,9 @@ pub struct RuleSet {
 
 /// A type's range of applicability: the connected member's depth (metres).
 pub fn applicability(type_id: &str) -> Option<(f64, f64)> {
-    match type_id {
-        // A single plate takes beams from 6" to 36" deep.
-        "shear_plate" => Some((0.15, 0.92)),
-        // An extended end plate takes beams from 8" to 36" deep.
-        "end_plate" => Some((0.20, 0.92)),
-        _ => None,
-    }
+    // Configured ranges (a single plate takes beams from 6" to 36" deep; an extended end
+    // plate 8" to 36").
+    crate::structure_standards::automation_range(type_id).map(|r| (r[0], r[1]))
 }
 
 fn rule(type_id: &str, join: JoinKind) -> Rule {
@@ -589,7 +585,7 @@ pub fn rules_info(store: &Store) -> RulesInfo {
         rule_sets: rule_sets(store),
         ranges: crate::steel_fab::library()
             .iter()
-            .filter_map(|t| Some((t.id.to_owned(), applicability(t.id)?)))
+            .filter_map(|t| Some((t.id.to_owned(), applicability(&t.id)?)))
             .collect(),
         runs: runs(store),
     }
