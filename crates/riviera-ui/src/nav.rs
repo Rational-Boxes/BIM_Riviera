@@ -314,10 +314,11 @@ impl Gui {
     }
 
     /// A left press at pixel (`x`, `y`) sets the pivot (UI-NAV-001): the point of the model
-    /// under the cursor (what the view shows: clipping, hidden elements and translucency as for
-    /// picking), else the camera. Returns the point to orbit about.
+    /// under the cursor (what the view shows: clipping and hidden elements as for picking, but
+    /// the ray passes through elements set translucent, so an internal surface seen through
+    /// one can take the pivot), else the camera. Returns the point to orbit about.
     pub(crate) fn press_pivot(&mut self, x: i32, y: i32) -> Vec3 {
-        let hit = self.point_under(x, y);
+        let hit = self.point_under_through_translucent(x, y);
         let Some(v) = self.active_view_mut() else { return Vec3::ZERO };
         v.nav.pivot = hit.map_or(Pivot::Camera, Pivot::At);
         hit.unwrap_or_else(|| v.camera.eye())
@@ -371,6 +372,16 @@ impl Gui {
 
     /// Where the ray through pixel (`x`, `y`) of the active 3D view first meets the model.
     pub(crate) fn point_under(&self, x: i32, y: i32) -> Option<Vec3> {
+        self.point_under_mode(x, y, false)
+    }
+
+    /// Like [`point_under`], but the ray passes through elements set translucent in the
+    /// view: for setting the orbit pivot on a surface seen through one (UI-NAV-001).
+    pub(crate) fn point_under_through_translucent(&self, x: i32, y: i32) -> Option<Vec3> {
+        self.point_under_mode(x, y, true)
+    }
+
+    fn point_under_mode(&self, x: i32, y: i32, through_translucent: bool) -> Option<Vec3> {
         let v = self.active_view()?;
         let size = v.panel.get_client_size();
         let (origin, dir) = v
@@ -378,12 +389,13 @@ impl Gui {
             .ray(x as f32, y as f32, size.width as f32, size.height as f32);
         let (b, slices) = self.view_clip(v);
         let clipping = riviera_render::Clipping::of(b.as_ref(), &slices);
-        let (_, t) = self.scene().pick_visible(
-            origin,
-            dir,
-            &|p| clipping.keeps(p),
-            &self.view_visibility(v),
-        )?;
+        let visibility = self.view_visibility(v);
+        let hit = if through_translucent {
+            self.scene().pick_through_translucent(origin, dir, &|p| clipping.keeps(p), &visibility)
+        } else {
+            self.scene().pick_visible(origin, dir, &|p| clipping.keeps(p), &visibility)
+        };
+        let (_, t) = hit?;
         Some(origin + dir * t)
     }
 

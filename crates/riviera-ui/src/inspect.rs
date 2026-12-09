@@ -156,6 +156,10 @@ impl Gui {
                 let opacity = if flat { o.line_strength() } else { o.opacity };
                 if opacity < 1.0 {
                     vis.translucent.entry(e).or_insert(opacity);
+                    // A per-view transparency override is expressly user-set: an orbit
+                    // pivot ray passes through it (UI-NAV-001). Material translucency
+                    // (glass) never lands here, so windows stay pickable for the pivot.
+                    vis.user_translucent.insert(e);
                 }
             }
             // A Coarse plan draws structural framing as single lines, not bodies (STR-SET-001).

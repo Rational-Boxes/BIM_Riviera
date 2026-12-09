@@ -153,6 +153,11 @@ pub struct Visibility {
     pub hidden: HashSet<ElementId>,
     /// Translucent elements and their opacity (0..1).
     pub translucent: HashMap<ElementId, f32>,
+    /// Elements the user has expressly set translucent in this view (temporary
+    /// translucency, a per-view transparency override): the only elements an orbit
+    /// pivot ray passes through. Material translucency alone (glass, windows) is
+    /// never user-set, so those stay pickable for the pivot (UI-NAV-001).
+    pub user_translucent: HashSet<ElementId>,
     pub isolated: Option<Isolation>,
     /// How virtual volumes show.
     pub virtual_volumes: VirtualMode,
@@ -296,11 +301,43 @@ impl RenderScene {
         keep: &dyn Fn(Vec3) -> bool,
         visibility: &Visibility,
     ) -> Option<(usize, f32)> {
+        self.pick_visible_mode(origin, dir, keep, visibility, false)
+    }
+
+    /// Like [`pick_visible`], but the ray passes through elements the user has expressly
+    /// set translucent in this view ([`Visibility::user_translucent`]): for setting an
+    /// orbit pivot on a surface seen through a see-through element (UI-NAV-001).
+    /// Material translucency alone (glass, windows) is not user-set, so those are
+    /// still hit. Pass-through here does not change ordinary picking, which still
+    /// hits translucent elements.
+    pub fn pick_through_translucent(
+        &self,
+        origin: Vec3,
+        dir: Vec3,
+        keep: &dyn Fn(Vec3) -> bool,
+        visibility: &Visibility,
+    ) -> Option<(usize, f32)> {
+        self.pick_visible_mode(origin, dir, keep, visibility, true)
+    }
+
+    fn pick_visible_mode(
+        &self,
+        origin: Vec3,
+        dir: Vec3,
+        keep: &dyn Fn(Vec3) -> bool,
+        visibility: &Visibility,
+        through_translucent: bool,
+    ) -> Option<(usize, f32)> {
         let mut opaque: Option<(usize, f32)> = None;
         let mut faint: Option<(usize, f32)> = None;
         for (i, m) in self.meshes.iter().enumerate() {
             // Virtual volumes are not selectable, however they are shown.
             if visibility.opacity(m.element).is_none() || is_virtual(&m.class) {
+                continue;
+            }
+            if through_translucent
+                && m.element.is_some_and(|e| visibility.user_translucent.contains(&e))
+            {
                 continue;
             }
             let best = if visibility.ghosted(m.element) {
@@ -916,6 +953,23 @@ mod tests {
         // A translucent wall in front is still hit; only hiding passes through it.
         v.translucent.insert(ElementId(2), 0.25);
         assert_eq!(hit(&all, &v), Some(1), "the translucent wall in front");
+        // For a pivot, the ray passes only through elements the user expressly set
+        // translucent (`user_translucent`): material translucency alone (a window's
+        // glass, opacity below 1 in the map but not user-flagged) is still hit, so a
+        // window takes the pivot unless the user set it translucent (UI-NAV-001).
+        let through_glass = scene
+            .pick_through_translucent(Vec3::ZERO, Vec3::X, &all, &v)
+            .map(|(i, _)| i);
+        assert_eq!(through_glass, Some(1), "glass not user-set translucent is still hit for the pivot");
+        v.user_translucent.insert(ElementId(2));
+        let through = scene
+            .pick_through_translucent(Vec3::ZERO, Vec3::X, &all, &v)
+            .map(|(i, _)| i);
+        assert_eq!(through, Some(2), "the pivot ray passes through the user-translucent wall");
+        let through_opaque = scene
+            .pick_through_translucent(Vec3::ZERO, Vec3::X, &all, &Visibility::default())
+            .map(|(i, _)| i);
+        assert_eq!(through_opaque, Some(0), "with nothing translucent, the first wall takes it");
         v.hidden.insert(ElementId(2));
         assert_eq!(hit(&all, &v), Some(2));
         // A slice keeping x >= 1.5 removes the first wall.
