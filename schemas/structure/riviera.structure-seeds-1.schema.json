@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.structure-seeds-1",
+  "title": "Riviera structure defaults and seeds",
+  "type": "object",
+  "required": ["format", "slenderness", "notes", "rebar", "steel_fab", "connection_fallbacks", "automation_ranges", "foundation_defaults", "settings_seed", "material_fallbacks"],
+  "properties": {
+    "format": {"const": "riviera.structure-seeds-1"},
+    "title": {"type": "string"},
+    "edition": {"type": "string"},
+    "jurisdiction": {"type": "string"},
+    "slenderness": {"type": "array", "items": {"type": "object"}},
+    "notes": {"type": "object"},
+    "rebar": {"type": "object"},
+    "steel_fab": {"type": "array", "items": {"type": "object"}},
+    "connection_fallbacks": {"type": "object"},
+    "automation_ranges": {"type": "object"},
+    "foundation_defaults": {"type": "object"},
+    "settings_seed": {"type": "object"},
+    "material_fallbacks": {"type": "object"}
+  }
+}

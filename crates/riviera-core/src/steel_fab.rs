@@ -34,105 +34,45 @@ pub const TYPES_KEY: &str = "rxd:connection_types";
 type V3 = [f64; 3];
 
 /// A parameter of a connection type.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct ParamDef {
-    pub key: &'static str,
-    pub label: &'static str,
+    pub key: String,
+    pub label: String,
     /// `length` (metres) or `count`.
-    pub kind: &'static str,
+    pub kind: String,
     /// The tab it is shown on (Plates, Bolts, Welds).
-    pub tab: &'static str,
+    pub tab: String,
     pub metric: f64,
     pub us: f64,
 }
 
-/// A connection type: its id, name, group, input signature and parameters.
+/// A connection type: its id, name, group, input signature and parameters. (Owned strings
+/// since the library became configured text, survey §5.6.)
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct ConnectionType {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub group: &'static str,
+    pub id: String,
+    pub name: String,
+    pub group: String,
     /// Its members, in order: `column`, `beam` (a beam or girder), `brace`, `main` (a column or a
     /// beam).
-    pub inputs: &'static [&'static str],
+    pub inputs: Vec<String>,
     pub params: Vec<ParamDef>,
-    pub description: &'static str,
+    pub description: String,
 }
 
-fn p(key: &'static str, label: &'static str, kind: &'static str, tab: &'static str, metric: f64, us: f64) -> ParamDef {
-    ParamDef { key, label, kind, tab, metric, us }
-}
-
-const IN: f64 = 0.0254;
-
-/// The built-in library.
+/// The built-in library (configured, `structure/structure-seeds.json` `steel_fab`).
 pub fn library() -> Vec<ConnectionType> {
-    vec![
-        ConnectionType {
-            id: "shear_plate",
-            name: "Shear plate (fin plate)",
-            group: "Beam–column",
-            inputs: &["main", "beam"],
-            description: "A plate welded to the main member's face and bolted through the beam's web: a simple shear connection.",
-            params: vec![
-                p("plate_thickness", "Plate thickness", "length", "Plates", 0.010, 0.375 * IN),
-                p("plate_width", "Plate width", "length", "Plates", 0.100, 4.0 * IN),
-                p("rows", "Bolt rows", "count", "Bolts", 3.0, 3.0),
-                p("bolt_diameter", "Bolt diameter", "length", "Bolts", 0.020, 0.75 * IN),
-                p("pitch", "Bolt pitch", "length", "Bolts", 0.070, 3.0 * IN),
-                p("edge", "Edge distance", "length", "Bolts", 0.040, 1.5 * IN),
-                p("weld_size", "Weld size", "length", "Welds", 0.006, 0.25 * IN),
-            ],
-        },
-        ConnectionType {
-            id: "end_plate",
-            name: "Extended end plate",
-            group: "Beam–column",
-            inputs: &["main", "beam"],
-            description: "A plate welded across the beam's end, extended above and below its flanges, bolted to the main member: a moment connection.",
-            params: vec![
-                p("plate_thickness", "Plate thickness", "length", "Plates", 0.020, 0.75 * IN),
-                p("extension", "Extension beyond the flanges", "length", "Plates", 0.080, 3.0 * IN),
-                p("side", "Plate beyond the flanges' edges", "length", "Plates", 0.025, 1.0 * IN),
-                p("bolt_diameter", "Bolt diameter", "length", "Bolts", 0.020, 0.75 * IN),
-                p("gauge", "Bolt gauge", "length", "Bolts", 0.100, 5.5 * IN),
-                p("inner_offset", "Inner bolts from the flanges", "length", "Bolts", 0.050, 2.0 * IN),
-                p("weld_size", "Weld size", "length", "Welds", 0.008, 0.3125 * IN),
-            ],
-        },
-        ConnectionType {
-            id: "base_plate",
-            name: "Pinned base plate",
-            group: "Base plates",
-            inputs: &["column"],
-            description: "A plate under the column's foot with four anchor rods, the column welded all round.",
-            params: vec![
-                p("plate_thickness", "Plate thickness", "length", "Plates", 0.025, 1.0 * IN),
-                p("projection", "Plate beyond the column", "length", "Plates", 0.075, 3.0 * IN),
-                p("anchor_diameter", "Anchor rod diameter", "length", "Bolts", 0.020, 0.75 * IN),
-                p("anchor_edge", "Anchor edge distance", "length", "Bolts", 0.040, 1.5 * IN),
-                p("anchor_embedment", "Anchor embedment", "length", "Bolts", 0.300, 12.0 * IN),
-                p("weld_size", "Weld size", "length", "Welds", 0.008, 0.3125 * IN),
-            ],
-        },
-        ConnectionType {
-            id: "gusset",
-            name: "Brace gusset plate",
-            group: "Bracing",
-            inputs: &["main", "brace"],
-            description: "A plate in the brace's plane, welded to the main member and bolted through the brace.",
-            params: vec![
-                p("plate_thickness", "Plate thickness", "length", "Plates", 0.012, 0.5 * IN),
-                p("length", "Plate length along the brace", "length", "Plates", 0.400, 16.0 * IN),
-                p("height", "Plate height", "length", "Plates", 0.300, 12.0 * IN),
-                p("bolts", "Bolts", "count", "Bolts", 3.0, 3.0),
-                p("bolt_diameter", "Bolt diameter", "length", "Bolts", 0.020, 0.75 * IN),
-                p("pitch", "Bolt pitch", "length", "Bolts", 0.070, 3.0 * IN),
-                p("edge", "Edge distance", "length", "Bolts", 0.040, 1.5 * IN),
-                p("weld_size", "Weld size", "length", "Welds", 0.006, 0.25 * IN),
-            ],
-        },
-    ]
+    crate::structure_standards::steel_fab()
+        .iter()
+        .map(|t| ConnectionType {
+            id: t.id.clone(),
+            name: t.name.clone(),
+            group: t.group.clone(),
+            inputs: t.inputs.clone(),
+            description: t.description.clone(),
+            params: t.params.iter().map(|p| ParamDef { key: p.key.clone(), label: p.label.clone(), kind: p.kind.clone(), tab: p.tab.clone(), metric: p.metric, us: p.us }).collect(),
+        })
+        .collect()
 }
 
 pub fn connection_type(id: &str) -> Option<ConnectionType> {
@@ -170,7 +110,7 @@ pub fn params(store: &Store, c: &ConnectionRecipe) -> BTreeMap<String, f64> {
         out.insert(d.key.to_owned(), if us { d.us } else { d.metric });
     }
     let layers = [
-        project_values(store).remove(t.id).unwrap_or_default(),
+        project_values(store).remove(&t.id).unwrap_or_default(),
         c.params.clone(),
     ];
     for m in layers {
@@ -315,7 +255,7 @@ pub fn parts(store: &Store, e: &Element) -> Result<Vec<Part>> {
         .collect();
     let bad = |m: &str| Error::new("connection.inputs", format!("{}: {m}", t.name));
     let mut out = Vec::new();
-    match t.id {
+    match t.id.as_str() {
         "base_plate" => {
             let col = *members.first().ok_or_else(|| bad("needs a column"))?;
             let ce = store.get(col).ok_or_else(|| bad("its column is gone"))?;
@@ -814,7 +754,7 @@ pub(crate) fn check_inputs(store: &Store, t: &ConnectionType, members: &[String]
         let column = crate::columns::column_recipe(e).is_some();
         let beam = crate::beams::beam_recipe(e);
         let brace = beam.as_ref().is_some_and(|b| b.brace);
-        let ok = match *role {
+        let ok = match role.as_str() {
             "column" => column,
             "beam" => beam.is_some() && !brace,
             "brace" => brace,
@@ -873,7 +813,7 @@ pub struct EditTypeParams {
 
 fn check_values(t: &ConnectionType, values: &Map<String, Value>) -> Result<()> {
     for (k, v) in values {
-        let Some(d) = t.params.iter().find(|d| d.key == k) else {
+        let Some(d) = t.params.iter().find(|d| &d.key == k) else {
             return Err(Error::new(
                 "connection.unknown_param",
                 format!("{} has no parameter `{k}`", t.name),

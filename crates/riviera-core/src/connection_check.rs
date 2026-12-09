@@ -174,13 +174,10 @@ fn strength(name: &str, fallback: (&str, f64, f64)) -> (String, f64, f64) {
     }
 }
 
-/// The plate steel by region: ASTM A36 (fy 250, fu 400 MPa) or S275 (275, 430).
+/// The plate steel by region (configured fallbacks; materials library first).
 fn plate_steel(us: bool) -> (String, f64, f64) {
-    if us {
-        strength("Steel ASTM A36", ("Steel ASTM A36", 250.0, 400.0))
-    } else {
-        strength("Steel S275 (EN 10025-2)", ("Steel S275 (EN 10025-2)", 275.0, 430.0))
-    }
+    let g = &crate::structure_standards::connection_fallbacks().plate_steel[if us { "us" } else { "metric" }];
+    strength(&g.material, (&g.material, g.fy_MPa, g.fu_MPa))
 }
 
 fn recipe_of(store: &Store, id: ElementId) -> Result<connections::ConnectionRecipe> {
@@ -225,7 +222,8 @@ pub fn input_with(store: &Store, id: ElementId, code: &str, overrides: &BTreeMap
     let member_in: Vec<MemberIn> = members
         .iter()
         .map(|(role, f)| {
-            let fallback = if us { ("Steel ASTM A992", 345.0, 450.0) } else { ("Steel S355 (EN 10025-2)", 355.0, 490.0) };
+            let ms = &crate::structure_standards::connection_fallbacks().member_steel[if us { "us" } else { "metric" }];
+            let fallback = (ms.material.as_str(), ms.fy_MPa, ms.fu_MPa);
             let (material, fy, fu) = strength(f.ty.material.as_deref().unwrap_or(fallback.0), fallback);
             MemberIn {
                 role: role.clone(),
@@ -245,12 +243,14 @@ pub fn input_with(store: &Store, id: ElementId, code: &str, overrides: &BTreeMap
     let parts = steel_fab::parts(store, e).unwrap_or_default();
     let counted = parts.iter().filter(|p| matches!(p, Part::Bolt { anchor: false, .. })).count();
     let count = g("rows").or(g("bolts")).map_or(counted, |n| n.round().max(0.0) as usize);
+    let cf = crate::structure_standards::connection_fallbacks();
     let bolts = g("bolt_diameter").filter(|_| count > 0).map(|d| {
-        let (grade, fub, fnv) = if us {
-            ("ASTM F3125 A325".to_owned(), 120.0 * 6.894_757 * MPA, 54.0 * 6.894_757 * MPA)
-        } else {
-            ("ISO 898-1 8.8".to_owned(), 800.0 * MPA, 0.45 * 800.0 * MPA)
-        };
+        let bg = &cf.bolts[if us { "us" } else { "metric" }];
+        let (grade, fub, fnv) = (
+            bg.grade.clone(),
+            (bg.fub_ksi.unwrap_or_else(|| bg.fub_MPa.unwrap_or(0.0) / cf.mpa_per_ksi) * cf.mpa_per_ksi) * MPA,
+            bg.fnv_ksi.map_or_else(|| bg.fnv_factor.unwrap_or(0.0) * bg.fub_MPa.unwrap_or(0.0) * MPA, |k| k * cf.mpa_per_ksi * MPA),
+        );
         BoltGroup {
             count,
             diameter: d,
@@ -258,7 +258,7 @@ pub fn input_with(store: &Store, id: ElementId, code: &str, overrides: &BTreeMap
             grade,
             fub,
             fnv,
-            hole_diameter: d + if us { 0.0625 * IN } else { 0.002 },
+            hole_diameter: d + if us { cf.hole_clearance.us_in * IN } else { cf.hole_clearance.metric_m },
             pitch: g("pitch").or(g("gauge")),
             edge: g("edge"),
             shear_planes: 1,
@@ -294,7 +294,7 @@ pub fn input_with(store: &Store, id: ElementId, code: &str, overrides: &BTreeMap
         }
         _ => {}
     }
-    let fexx = if us { 70.0 * 6.894_757 * MPA } else { pfu };
+    let fexx = if us { cf.weld_fexx_ksi * cf.mpa_per_ksi * MPA } else { pfu };
     let size = g("weld_size").unwrap_or(0.0);
     let welds = parts
         .iter()
@@ -339,16 +339,17 @@ pub fn hash(input: &CheckInput) -> String {
 
 /// The next size up of a parameter, from the bolt, plate and weld tables (a count by one).
 pub fn next_size(parameter: &str, current: f64, us: bool) -> Option<f64> {
-    let table: Vec<f64> = match (parameter, us) {
-        ("bolt_diameter" | "anchor_diameter", true) => [0.5, 0.625, 0.75, 0.875, 1.0, 1.125, 1.25, 1.5].iter().map(|v| v * IN).collect(),
-        ("bolt_diameter" | "anchor_diameter", false) => vec![0.012, 0.016, 0.020, 0.022, 0.024, 0.027, 0.030, 0.036],
-        ("plate_thickness", true) => [0.25, 0.3125, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0, 1.25, 1.5, 2.0].iter().map(|v| v * IN).collect(),
-        ("plate_thickness", false) => vec![0.006, 0.008, 0.010, 0.012, 0.015, 0.020, 0.025, 0.030, 0.035, 0.040, 0.050],
-        ("weld_size", true) => [0.1875, 0.25, 0.3125, 0.375, 0.5, 0.625, 0.75].iter().map(|v| v * IN).collect(),
-        ("weld_size", false) => vec![0.004, 0.005, 0.006, 0.008, 0.010, 0.012],
-        ("rows" | "bolts", _) => return (current < 12.0).then_some(current.round() + 1.0),
+    let tables = &crate::structure_standards::connection_fallbacks().presize_tables;
+    if parameter == "rows" || parameter == "bolts" {
+        return (current < tables.count_cap).then_some(current.round() + 1.0);
+    }
+    let series = match parameter {
+        "bolt_diameter" | "anchor_diameter" => &tables.bolt_diameter,
+        "plate_thickness" => &tables.plate_thickness,
+        "weld_size" => &tables.weld_size,
         _ => return None,
     };
+    let table: Vec<f64> = if us { series.us_in.iter().map(|v| v * IN).collect() } else { series.metric_m.clone() };
     table.into_iter().find(|v| *v > current + 1e-9)
 }
 

@@ -26,22 +26,10 @@ pub const STATION_KEY: &str = "rxd:apm_station";
 
 /// Track separation (m), a lane's dynamic envelope (width and height above the running surface,
 /// m), the deck's depth, the vehicle floor above the running surface, and an emergency walkway's
-/// width (m).
-pub const TRACK_SEPARATION: f64 = 4.75;
-pub const ENVELOPE_WIDTH: f64 = 3.66;
-pub const ENVELOPE_HEIGHT: f64 = 3.6;
-pub const DECK_DEPTH: f64 = 0.6;
-pub const FLOOR_HEIGHT: f64 = 1.0;
-pub const WALKWAY_WIDTH: f64 = 0.61;
-/// Curve radii (m): mainline, and the absolute least.
-pub const MIN_RADIUS: f64 = 91.0;
-pub const ABSOLUTE_MIN_RADIUS: f64 = 46.0;
-/// Grades: between stations (6 %) and in them (level, within 0.5 %).
-pub const MAX_GRADE: f64 = 0.06;
-pub const STATION_GRADE: f64 = 0.005;
-/// A vehicle's length, width and height (m), and the least headway (s).
-pub const CAR: [f64; 3] = [12.2, 2.9, 3.5];
-pub const MIN_HEADWAY: f64 = 90.0;
+/// width (m) — all configured (`station.apm`).
+fn cfg() -> &'static crate::station_standards::Apm {
+    crate::station_standards::apm()
+}
 
 fn bad(code: &'static str, msg: impl Into<String>) -> Error {
     Error::new(code, msg)
@@ -178,22 +166,22 @@ pub(crate) fn create_guideway(txn: &mut Transaction<'_>, p: GuidewayParams) -> R
     let level = level_of(store, &rec.level)?;
     let a = Alignment::of(rec)?;
     let lanes = p.lanes.unwrap_or(2);
-    let sep = p.track_separation.unwrap_or(TRACK_SEPARATION);
-    if !(lanes == 1 || lanes == 2) || !(sep.is_finite() && sep >= ENVELOPE_WIDTH) {
+    let sep = p.track_separation.unwrap_or_else(|| cfg().track_separation);
+    if !(lanes == 1 || lanes == 2) || !(sep.is_finite() && sep >= cfg().envelope_width) {
         return Err(bad("vt.invalid", "an APM guideway has 1 or 2 lanes, at least a dynamic envelope's width (3.66 m) apart"));
     }
     let walkway = p.walkway.unwrap_or(true);
-    let deck_width = if lanes == 1 { ENVELOPE_WIDTH } else { sep + ENVELOPE_WIDTH } + if walkway { WALKWAY_WIDTH } else { 0.0 };
-    let g = Guideway { alignment: guid, lanes, track_separation: sep, envelope_width: ENVELOPE_WIDTH, walkway, deck_width, length: a.length };
+    let deck_width = if lanes == 1 { cfg().envelope_width } else { sep + cfg().envelope_width } + if walkway { cfg().walkway_width } else { 0.0 };
+    let g = Guideway { alignment: guid, lanes, track_separation: sep, envelope_width: cfg().envelope_width, walkway, deck_width, length: a.length };
     // The deck, centred on the lanes (the walkway on the left).
-    let shift = if walkway { WALKWAY_WIDTH / 2.0 } else { 0.0 };
-    let mesh = band(&a, a.recipe.start_station, a.end_station(), shift, deck_width, 0.0, DECK_DEPTH);
+    let shift = if walkway { cfg().walkway_width / 2.0 } else { 0.0 };
+    let mesh = band(&a, a.recipe.start_station, a.end_station(), shift, deck_width, 0.0, cfg().deck_depth);
     let id = place(txn, level, &format!("APM Guideway, {lanes} lane(s), {:.0} m", a.length), "APMGUIDEWAY", mesh, [0.72, 0.72, 0.70, 1.0])?;
     let data = serde_json::to_value(&g).expect("serialises");
     let props = vec![
         ("Riviera_ApmGuideway.Lanes".to_owned(), measure("IfcCountMeasure", lanes)),
         ("Riviera_ApmGuideway.TrackSeparation".to_owned(), measure("IfcPositiveLengthMeasure", sep)),
-        ("Riviera_ApmGuideway.DynamicEnvelopeWidth".to_owned(), measure("IfcPositiveLengthMeasure", ENVELOPE_WIDTH)),
+        ("Riviera_ApmGuideway.DynamicEnvelopeWidth".to_owned(), measure("IfcPositiveLengthMeasure", cfg().envelope_width)),
         ("Riviera_ApmGuideway.EmergencyWalkway".to_owned(), measure("IfcBoolean", walkway)),
     ];
     txn.modify(id, |e| {
@@ -246,12 +234,12 @@ pub(crate) fn create_station(txn: &mut Transaction<'_>, p: StationParams) -> Res
         return Err(bad("vt.invalid", "a train has 1 to 6 cars and a platform is at least 2 m wide"));
     }
     // As long as the train and 3 m at each end (door alignment margin).
-    let length = f64::from(cars) * CAR[0] + 6.0;
+    let length = f64::from(cars) * cfg().car[0] + 6.0;
     if p.station - length / 2.0 < a.recipe.start_station - 1e-9 || p.station + length / 2.0 > a.end_station() + 1e-9 {
         return Err(bad("vt.invalid", format!("a {length:.1} m station at {:.1} runs off the guideway ({:.1} to {:.1})", p.station, a.recipe.start_station, a.end_station())));
     }
     let lanes = lane_offsets(&g);
-    let gap = ENVELOPE_WIDTH / 2.0;
+    let gap = cfg().envelope_width / 2.0;
     let offsets: Vec<f64> = match p.platform {
         // Outside each lane (left of a single lane).
         Platform::Side => lanes
@@ -262,8 +250,8 @@ pub(crate) fn create_station(txn: &mut Transaction<'_>, p: StationParams) -> Res
             })
             .collect(),
         Platform::Centre => {
-            if g.lanes != 2 || g.track_separation < ENVELOPE_WIDTH + width - 1e-9 {
-                return Err(bad("vt.invalid", format!("a centre platform needs two lanes at least {:.2} m apart (the envelope and the platform)", ENVELOPE_WIDTH + width)));
+            if g.lanes != 2 || g.track_separation < cfg().envelope_width + width - 1e-9 {
+                return Err(bad("vt.invalid", format!("a centre platform needs two lanes at least {:.2} m apart (the envelope and the platform)", cfg().envelope_width + width)));
             }
             vec![0.0]
         }
@@ -271,16 +259,16 @@ pub(crate) fn create_station(txn: &mut Transaction<'_>, p: StationParams) -> Res
     let (s0, s1) = (p.station - length / 2.0, p.station + length / 2.0);
     let mut mesh = (Vec::new(), Vec::new());
     for o in &offsets {
-        merge(&mut mesh, band(&a, s0, s1, *o, width, FLOOR_HEIGHT, FLOOR_HEIGHT));
+        merge(&mut mesh, band(&a, s0, s1, *o, width, cfg().floor_height, cfg().floor_height));
     }
     let n = stations(store).len() + 1;
     let name = p.name.unwrap_or_else(|| format!("Station {n}"));
-    let train = f64::from(cars) * CAR[0];
+    let train = f64::from(cars) * cfg().car[0];
     let id = place(txn, level, &format!("APM Station {name}"), "APMSTATION", mesh, [0.80, 0.78, 0.72, 1.0])?;
     // The train at the platform on each lane: a vehicle of its own (IfcVehicle in IFC 4.3), part
     // of the station.
     for (k, o) in lanes.iter().enumerate() {
-        let body = band(&a, p.station - train / 2.0, p.station + train / 2.0, *o, CAR[1], 0.3 + CAR[2], CAR[2]);
+        let body = band(&a, p.station - train / 2.0, p.station + train / 2.0, *o, cfg().car[1], 0.3 + cfg().car[2], cfg().car[2]);
         let v = crate::mesh_objects::place_generated(txn, level, &format!("{name} train {}", k + 1), crate::mesh_objects::Category::Transport, &body, [0.85, 0.85, 0.90, 1.0], "APMVehicle")?;
         crate::mesh_objects::ifc4x3_class(txn, v, "IfcVehicle")?;
         crate::mesh_objects::part_of(txn, v, id)?;
@@ -313,7 +301,7 @@ pub fn zones(store: &Store) -> Vec<Clearance> {
     for (id, g) in guideways(store) {
         let Some((_, a)) = alignment_of(store, &g.alignment) else { continue };
         for o in lane_offsets(&g) {
-            let mesh = band(&a, a.recipe.start_station, a.end_station(), o, g.envelope_width, ENVELOPE_HEIGHT, ENVELOPE_HEIGHT - 0.05);
+            let mesh = band(&a, a.recipe.start_station, a.end_station(), o, g.envelope_width, cfg().envelope_height, cfg().envelope_height - 0.05);
             out.push(Clearance { element: id, kind: ClearanceKind::ApmEnvelope, rule: "ASCE 21: the dynamic envelope".into(), mesh, door_swing_forbidden: false });
         }
     }
@@ -414,10 +402,10 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Check> {
         let mut add = |severity: &str, rule: &str, message: String| findings.push(Finding { element: Some(id), severity: severity.into(), rule: rule.into(), message });
         for p in &a.pieces {
             if let Piece::Arc { radius, .. } = p {
-                if *radius < ABSOLUTE_MIN_RADIUS {
-                    add("error", "curve radius", format!("a {radius:.0} m curve is below the {ABSOLUTE_MIN_RADIUS:.0} m least"));
-                } else if *radius < MIN_RADIUS {
-                    add("warning", "curve radius", format!("a {radius:.0} m curve is below the {MIN_RADIUS:.0} m mainline radius"));
+                if *radius < cfg().absolute_min_radius {
+                    add("error", "curve radius", format!("a {radius:.0} m curve is below the {:.0} m least", cfg().absolute_min_radius));
+                } else if *radius < cfg().min_radius {
+                    add("warning", "curve radius", format!("a {radius:.0} m curve is below the {:.0} m mainline radius", cfg().min_radius));
                 }
             }
         }
@@ -431,10 +419,10 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Check> {
             let g = a.at(s).3.abs();
             if in_station(s) { station_steepest = station_steepest.max(g) } else { steepest = steepest.max(g) }
         }
-        if steepest > MAX_GRADE + 1e-9 {
+        if steepest > cfg().max_grade + 1e-9 {
             add("error", "grade", format!("{:.1} % between stations is steeper than 6 %", steepest * 100.0));
         }
-        if station_steepest > STATION_GRADE + 1e-9 {
+        if station_steepest > cfg().station_grade + 1e-9 {
             add("error", "station grade", format!("{:.1} % at a station: stations are level", station_steepest * 100.0));
         }
         for st in &here {
@@ -451,8 +439,8 @@ pub(crate) fn check(store: &Store, p: Option<CheckParams>) -> Result<Check> {
             }
         }
     }
-    if headway < MIN_HEADWAY {
-        findings.push(Finding { element: None, severity: "warning".into(), rule: "headway".into(), message: format!("a {headway:.0} s headway is below the {MIN_HEADWAY:.0} s APMs run at") });
+    if headway < cfg().min_headway {
+        findings.push(Finding { element: None, severity: "warning".into(), rule: "headway".into(), message: format!("a {headway:.0} s headway is below the {:.0} s APMs run at", cfg().min_headway) });
     }
     if let Some(d) = p.demand.filter(|d| *d > capacity + 1e-9) {
         findings.push(Finding { element: None, severity: "error".into(), rule: "capacity".into(), message: format!("{capacity:.0} persons an hour each way for {d:.0} needed: more cars or a shorter headway") });

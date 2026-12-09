@@ -57,16 +57,18 @@ pub struct RailingType {
 
 impl Default for RailingType {
     fn default() -> Self {
+        // Configured defaults (`catalogues/starters.json` type_defaults.railing).
+        let d = &crate::catalogue_standards::starters().type_defaults.railing;
         Self {
             kind: RAILING_TYPE_RECIPE.into(),
-            height: 1.0,
-            top_rail: [0.05, 0.05],
-            bottom_rail: [0.04, 0.04],
-            bottom_rail_height: 0.08,
-            baluster: 0.02,
-            baluster_spacing: 0.12,
-            post: 0.08,
-            post_space: 0.05,
+            height: d.height,
+            top_rail: d.top_rail,
+            bottom_rail: d.bottom_rail,
+            bottom_rail_height: d.bottom_rail_height,
+            baluster: d.baluster,
+            baluster_spacing: d.baluster_spacing,
+            post: d.post,
+            post_space: d.post_space,
         }
     }
 }

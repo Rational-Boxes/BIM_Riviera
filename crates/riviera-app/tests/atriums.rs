@@ -130,3 +130,22 @@ fn an_atrium_is_made_again_as_one() {
     ok(&mut app, "edit.undo", json!({}));
     assert_eq!(ok(&mut app, "atrium.check", json!({}))[0]["storeys"], 5);
 }
+
+
+#[test]
+fn the_lua_smoke_provider_agrees_with_the_built_in_plume() {
+    let (_dir, mut app, levels) = building();
+    let a = ok(&mut app, "atrium.create", json!({ "outline": [[10.0, 9.0], [20.0, 9.0], [20.0, 21.0], [10.0, 21.0]], "base_level": levels[0], "top_level": levels[4], "roof_offset": 4.5 }));
+    let providers = ok(&mut app, "atrium_smoke.providers", json!({}));
+    assert!(providers.as_array().unwrap().iter().any(|p| p["id"] == "atrium_smoke_sample" && p["version"] == "1991.1"), "{providers:#}");
+    let builtin = ok(&mut app, "atrium.check", json!({ "atrium_id": a["atrium"] }))[0].clone();
+    let via_lua = ok(&mut app, "atrium.check", json!({ "atrium_id": a["atrium"], "smoke_by": "atrium_smoke_sample" }))[0].clone();
+    assert_eq!(via_lua["smoke"], builtin["smoke"], "the Lua plume matches the built-in");
+    let findings = |r: &Value| -> Vec<(String, String)> {
+        r["findings"].as_array().unwrap().iter().map(|f| (f["rule"].as_str().unwrap().to_owned(), f["message"].as_str().unwrap().to_owned())).collect()
+    };
+    assert_eq!(findings(&via_lua), findings(&builtin), "provider findings match the built-in");
+    // An unknown provider is a loud error, not a silent fallback.
+    let err = app.execute("atrium.check", json!({ "smoke_by": "nope" }), &Caller::user()).unwrap_err();
+    assert_eq!(err.code, "atrium_smoke.no_provider");
+}

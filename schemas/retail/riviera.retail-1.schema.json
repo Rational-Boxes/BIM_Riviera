@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.retail-1",
+  "title": "Riviera retail, checkout, gym and seating standards",
+  "type": "object",
+  "required": ["format", "retail", "checkouts", "sco", "gym", "seating"],
+  "properties": {
+    "format": {"const": "riviera.retail-1"},
+    "title": {"type": "string"},
+    "edition": {"type": "string"},
+    "jurisdiction": {"type": "string"},
+    "retail": {"type": "object"},
+    "checkouts": {"type": "object"},
+    "sco": {"type": "object"},
+    "gym": {"type": "object"},
+    "seating": {"type": "object"}
+  }
+}

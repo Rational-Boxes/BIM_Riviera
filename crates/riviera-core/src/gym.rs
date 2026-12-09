@@ -42,27 +42,15 @@ fn bad(code: &'static str, msg: impl Into<String>) -> Error {
 /// The gym library's kinds, each with the clear height over it its use needs (metres; `None`:
 /// its own height and 0.1 m) and whether it is exercise equipment under ADA §236.1 (storage is
 /// not).
-const KINDS: &[(&str, Option<f64>, bool)] = &[
-    // A tall runner (1.93 m) on a 0.25 m deck with a bounce: 2.5 m (judgement, E-114).
-    ("Treadmill", Some(2.5), true),
-    ("Elliptical", Some(2.5), true),
-    // 2.0 m machine; the user stands about 0.6 m up on its steps.
-    ("StairClimber", Some(2.9), true),
-    // A retailer's 2.5 m for riding a connected bike (S1370).
-    ("ExerciseBike", Some(2.5), true),
-    ("Rower", None, true),
-    ("LegPress", None, true),
-    ("CableCrossover", None, true),
-    // Overhead presses and pull-ups: 2.7 m comfortable (S1388).
-    ("PowerRack", Some(2.7), true),
-    ("HalfRack", Some(2.7), true),
-    ("SmithMachine", Some(2.7), true),
-    ("WeightBench", Some(2.4), true),
-    // Olympic lifting: about 3.7 m at least (S1388).
-    ("LiftingPlatform", Some(3.7), true),
-    ("DumbbellRack", None, false),
-    ("PlateTree", None, false),
-];
+/// The gym kinds, from the configured standards (`retail.gym.kinds`): (name, clear height,
+/// exercise-equipment flag).
+fn kinds() -> Vec<(&'static str, Option<f64>, bool)> {
+    crate::retail_standards::gym().kinds.iter().map(|k| (k.name.as_str(), k.height, k.ada)).collect()
+}
+
+fn gymcfg() -> &'static crate::retail_standards::Gym {
+    crate::retail_standards::gym()
+}
 
 /// An element's ElementType, its own or its type's.
 fn kind_of<'a>(store: &'a Store, e: &'a Element) -> Option<&'a str> {
@@ -100,7 +88,7 @@ pub(crate) fn mirror(txn: &mut Transaction<'_>, p: MirrorParams) -> Result<Eleme
     if len < 0.1 {
         return Err(bad("gym.too_short", "a mirror needs to be longer than 0.1 m"));
     }
-    let (bottom, top) = (p.bottom.unwrap_or(0.4), p.top.unwrap_or(2.1));
+    let (bottom, top) = (p.bottom.unwrap_or(gymcfg().mirror.bottom_default), p.top.unwrap_or(gymcfg().mirror.top_default));
     if !(bottom >= 0.0 && top > bottom + 0.05) {
         return Err(bad("gym.bad_height", "the mirror's top must be above its bottom, its bottom at or above the floor"));
     }
@@ -190,7 +178,7 @@ fn plan(it: &crate::rules::Item, q: &[[f64; 2]]) -> Vec<[f64; 2]> {
 /// The 30 × 48 in clear floor spaces that could serve an item: along each side (parallel) and
 /// at each end (forward), centred.
 fn spaces(it: &crate::rules::Item) -> Vec<Vec<[f64; 2]>> {
-    let (w, l) = (30.0 * IN, 48.0 * IN);
+    let (w, l) = (gymcfg().check.ada_space_in[0] * IN, gymcfg().check.ada_space_in[1] * IN);
     let (cx, cy) = ((it.x[0] + it.x[1]) / 2.0, (it.front + it.back) / 2.0);
     let g = 0.005;
     let rect = |x0: f64, x1: f64, y0: f64, y1: f64| plan(it, &[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
@@ -213,7 +201,8 @@ pub(crate) fn check(store: &Store, _: Option<CheckParams>) -> Result<GymCheck> {
             continue;
         }
         let Some(k) = kind_of(store, e) else { continue };
-        let Some(&(kind, need, equipment)) = KINDS.iter().find(|(n, ..)| n.eq_ignore_ascii_case(k)) else { continue };
+        let found = kinds().into_iter().find(|(n, ..)| n.eq_ignore_ascii_case(k));
+        let Some((kind, need, equipment)) = found else { continue };
         if let Some(it) = crate::rules::item(store, e) {
             pieces.push((kind, need, equipment, it));
         }
@@ -281,7 +270,7 @@ pub(crate) fn check(store: &Store, _: Option<CheckParams>) -> Result<GymCheck> {
             let q: Vec<[f64; 2]> = corners.iter().map(|c| local(it, *c)).collect();
             let (x0, x1) = q.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
             let (y0, y1) = q.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[1]), b.max(p[1])));
-            let near = x0 < it.x[1] && x1 > it.x[0] && y0 < it.back + 3.0 && y1 > it.front - 3.0;
+            let near = x0 < it.x[1] && x1 > it.x[0] && y0 < it.back + gymcfg().check.mirror_from && y1 > it.front - gymcfg().check.mirror_from;
             if near {
                 note("Sport England mirrors", "S1376", "note", Some(*m), format!("a mirror in line with a treadmill ({}): Sport England keeps them to the free-weight area, as they confuse visually impaired users", crate::sco::name(store, it.element)));
             }
@@ -297,10 +286,10 @@ pub(crate) fn check(store: &Store, _: Option<CheckParams>) -> Result<GymCheck> {
             continue;
         }
         let area = r.geometry.area();
-        if area / f64::from(n) < 5.0 - 1e-9 {
+        if area / f64::from(n) < gymcfg().check.density_m2_per_piece - 1e-9 {
             note("Sport England density", "S1377", "note", Some(r.id), format!("{n} pieces in {area:.0} m²: Sport England plans 5 m² a piece with its circulation"));
         }
-        rooms.push(GymRoom { room: r.id, name: r.name.clone(), area, pieces: n, occupants: (area / (50.0 * 0.092_903_04) - 1e-9).ceil().max(0.0) as u32 });
+        rooms.push(GymRoom { room: r.id, name: r.name.clone(), area, pieces: n, occupants: (area / (gymcfg().check.occupant_ft2 * 0.092_903_04) - 1e-9).ceil().max(0.0) as u32 });
     }
     findings.sort_by_key(|f| f.severity != "error");
     Ok(GymCheck { types: types.into_values().collect(), rooms, findings })
@@ -310,19 +299,20 @@ pub(crate) fn check(store: &Store, _: Option<CheckParams>) -> Result<GymCheck> {
 
 /// The tag on a layout's pieces: `{layout, row}`.
 pub const LAYOUT_KEY: &str = "rxd:gym_layout";
-/// An accessible route between rows (ADA §403.5.1).
-const AISLE: f64 = 36.0 * IN;
+/// An accessible route between rows (ADA §403.5.1) — configured (`retail.gym.aisle_in`).
+fn aisle_w() -> f64 {
+    gymcfg().aisle_in * IN
+}
 
 /// The clear margins a piece keeps round its body when laid out: (sides, back, front), metres. A
 /// treadmill's front is its step-on end; a strength station's 0.9 m is the ACSM's.
 fn margins(kind: &str) -> (f64, f64, f64) {
-    match kind {
-        "Treadmill" => (0.5, 0.3, 2.0),
-        "Rower" => (0.305, 0.15, 0.15),
-        "DumbbellRack" => (0.3, 0.0, 0.91),
-        "LegPress" | "CableCrossover" | "PowerRack" | "HalfRack" | "SmithMachine" => (0.9, 0.9, 0.9),
-        // Circuit machines: 0.6 m (a consumer guide's minimum; 0.9 m preferred).
-        _ => (0.6, 0.3, 0.6),
+    match crate::retail_standards::gym_kind(kind) {
+        Some(k) => (k.margins[0], k.margins[1], k.margins[2]),
+        None => {
+            let d = gymcfg().default_margins;
+            (d[0], d[1], d[2])
+        }
     }
 }
 
@@ -411,7 +401,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
     let to_local = |q: [f64; 2]| [(q[0] - o[0]) * u[0] + (q[1] - o[1]) * u[1], (q[0] - o[0]) * n[0] + (q[1] - o[1]) * n[1]];
     let local_ring: Vec<[f64; 2]> = ring.iter().map(|q| to_local(*q)).collect();
     let (a0, a1) = local_ring.iter().fold((f64::MAX, f64::MIN), |(lo, hi), q| (lo.min(q[0]), hi.max(q[0])));
-    let aisle = p.aisle.unwrap_or(AISLE);
+    let aisle = p.aisle.unwrap_or(aisle_w());
     let names: Vec<String> = p.pieces.iter().map(|q| q.item.clone()).collect();
     let types = crate::furnishings::load(txn, crate::furnishings::LoadParams { names: names.clone() })?;
     let sizes = crate::interior_layouts::sizes();
@@ -420,7 +410,7 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
     for q in &p.pieces {
         let ty = types[&q.item];
         let kind = store.get(ty).and_then(|t| t.param("@ElementType")).and_then(Value::as_str).unwrap_or_default().to_owned();
-        if !KINDS.iter().any(|k| k.0 == kind) {
+        if !kinds().iter().any(|k| k.0 == kind.as_str()) {
             return Err(bad("gym.not_equipment", format!("{} is not gym equipment", q.item)));
         }
         for _ in 0..q.count {
@@ -546,10 +536,11 @@ pub(crate) fn studio(txn: &mut Transaction<'_>, p: StudioParams) -> Result<Studi
     let (ring, level) = room_outline(txn.store(), &p.room_id)?;
     let area = crate::sketch::signed_area(&ring).abs();
     const FT2: f64 = 0.092_903_04;
+    let st = &gymcfg().studio;
     let (per, note) = match p.kind {
-        Studio::Cycle => (3.0, "1.5 × 2.0 m a bike (Spinning); Les Mills plans about 2 m²"),
-        Studio::Mat => (25.0 * FT2, "25 ft² a person for yoga and mat Pilates (20–25 ft²; dynamic styles 25–30)"),
-        Studio::Hiit => (50.0 * FT2, "50 ft² a person for HIIT and functional classes (35–50 ft²)"),
+        Studio::Cycle => (st.cycle_per, "1.5 × 2.0 m a bike (Spinning); Les Mills plans about 2 m²"),
+        Studio::Mat => (st.mat_ft2 * FT2, "25 ft² a person for yoga and mat Pilates (20–25 ft²; dynamic styles 25–30)"),
+        Studio::Hiit => (st.hiit_ft2 * FT2, "50 ft² a person for HIIT and functional classes (35–50 ft²)"),
     };
     let capacity = (area / per).floor() as u32;
     let mut placed = Vec::new();

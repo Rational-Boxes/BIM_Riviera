@@ -40,19 +40,19 @@ pub const CHOICE_KEY: &str = "rxd:rule_choice";
 pub const ACCESSIBLE_KEY: &str = "rxd:accessible";
 /// The published schema.
 pub const SCHEMA: &str = include_str!("../../../schemas/rules/riviera.rules-1.schema.json");
-const SHIPPED: &[&str] = &[
-    include_str!("../../../schemas/rules/packs/ada_2010_interiors.json"),
-    include_str!("../../../schemas/rules/packs/practice_interiors.json"),
-    include_str!("../../../schemas/rules/packs/us_ibc_mercantile.json"),
-    include_str!("../../../schemas/rules/packs/practice_retail.json"),
-    include_str!("../../../schemas/rules/packs/gym_equipment.json"),
-    include_str!("../../../schemas/rules/packs/us_mahc_2024.json"),
-    include_str!("../../../schemas/rules/packs/us_ispsc.json"),
-    include_str!("../../../schemas/rules/packs/ada_2010_pools.json"),
-    include_str!("../../../schemas/rules/packs/us_vgb.json"),
-    include_str!("../../../schemas/rules/packs/world_aquatics.json"),
-    include_str!("../../../schemas/rules/packs/uk_sport_england.json"),
-    include_str!("../../../schemas/rules/packs/uk_hsg179.json"),
+const SHIPPED: &[(&str, &str)] = &[
+    ("ada_2010_interiors", include_str!("../../../schemas/rules/packs/ada_2010_interiors.json")),
+    ("practice_interiors", include_str!("../../../schemas/rules/packs/practice_interiors.json")),
+    ("us_ibc_mercantile", include_str!("../../../schemas/rules/packs/us_ibc_mercantile.json")),
+    ("practice_retail", include_str!("../../../schemas/rules/packs/practice_retail.json")),
+    ("gym_equipment", include_str!("../../../schemas/rules/packs/gym_equipment.json")),
+    ("us_mahc_2024", include_str!("../../../schemas/rules/packs/us_mahc_2024.json")),
+    ("us_ispsc", include_str!("../../../schemas/rules/packs/us_ispsc.json")),
+    ("ada_2010_pools", include_str!("../../../schemas/rules/packs/ada_2010_pools.json")),
+    ("us_vgb", include_str!("../../../schemas/rules/packs/us_vgb.json")),
+    ("world_aquatics", include_str!("../../../schemas/rules/packs/world_aquatics.json")),
+    ("uk_sport_england", include_str!("../../../schemas/rules/packs/uk_sport_england.json")),
+    ("uk_hsg179", include_str!("../../../schemas/rules/packs/uk_hsg179.json")),
 ];
 /// A zone's height above the floor when its rule gives none (metres).
 pub const DEFAULT_HEIGHT: f64 = 1.0;
@@ -444,10 +444,11 @@ pub fn parse(v: &Value) -> Result<Pack> {
     serde::Deserialize::deserialize(v).map_err(|e| bad("rules.pack_schema", e.to_string()))
 }
 
-/// The shared-format packs that ship with Riviera.
+/// The shared-format packs that ship with Riviera: the runtime files when an installed or
+/// user `rules/rules/` tree exists (correctable without recompiling), else the embedded copies.
 pub fn shipped() -> &'static [Pack] {
     static P: OnceLock<Vec<Pack>> = OnceLock::new();
-    P.get_or_init(|| SHIPPED.iter().map(|t| parse(&serde_json::from_str(t).expect("a shipped pack is JSON")).expect("a shipped pack is valid")).collect())
+    P.get_or_init(|| crate::standards_data::shipped_packs("rules", SHIPPED, parse).expect("shipped packs are valid"))
 }
 
 fn project(store: &Store) -> Option<&Element> {
@@ -458,15 +459,19 @@ fn project_id(txn: &Transaction<'_>) -> Result<ElementId> {
     project(txn.store()).map(Element::id).ok_or_else(|| bad("project.missing", "the model has no project"))
 }
 
-/// The project's own shared-format packs.
-pub fn project_packs(store: &Store) -> Vec<Pack> {
-    project(store).and_then(|e| e.param(PACKS_KEY)).and_then(|v| serde::Deserialize::deserialize(v).ok()).unwrap_or_default()
+/// The project's own shared-format packs, validated: a corrupt stored pack is a loud
+/// `rules.pack_schema` error naming it, never a silent empty (survey §2.5).
+pub fn project_packs(store: &Store) -> Result<Vec<Pack>> {
+    let Some(v) = project(store).and_then(|e| e.param(PACKS_KEY)) else { return Ok(Vec::new()) };
+    let values: Vec<Value> = serde::Deserialize::deserialize(v)
+        .map_err(|e| bad("rules.pack_schema", format!("the project's stored packs are not a list: {e}")))?;
+    values.iter().map(parse).collect()
 }
 
 /// Every shared-format pack of `domain` the project can use: the shipped ones, each replaced by
 /// a project pack of its id, then the project's others.
 pub fn available(store: &Store, domain: &str) -> Vec<Pack> {
-    let own = project_packs(store);
+    let own = project_packs(store).expect("the project's stored packs are valid");
     let mut out: Vec<Pack> = shipped().iter().map(|s| own.iter().find(|p| p.id == s.id).unwrap_or(s).clone()).collect();
     out.extend(own.into_iter().filter(|p| !shipped().iter().any(|s| s.id == p.id)));
     out.retain(|p| p.domain == domain);
@@ -475,7 +480,7 @@ pub fn available(store: &Store, domain: &str) -> Vec<Pack> {
 
 /// The shared-format domains the project has packs for.
 pub fn domains(store: &Store) -> Vec<String> {
-    let mut out: Vec<String> = shipped().iter().map(|p| p.domain.clone()).chain(project_packs(store).into_iter().map(|p| p.domain)).collect();
+    let mut out: Vec<String> = shipped().iter().map(|p| p.domain.clone()).chain(project_packs(store).expect("the project's stored packs are valid").into_iter().map(|p| p.domain)).collect();
     out.sort();
     out.dedup();
     out
@@ -497,28 +502,30 @@ pub fn chosen(store: &Store, domain: &str) -> Option<Vec<String>> {
 /// Aquatics' for competition pools always (the MAHC is chosen per project: `POOLS_PLAN.md`
 /// Question 3).
 pub fn automatic(store: &Store, domain: &str) -> Vec<String> {
+    // Configured in `schemas/codes/codes.json` (`selection.rules.*`), not compiled here;
+    // the *conditions* (which code, which rule set) stay, the pack lists are data.
+    let code = crate::codes::settings(store).code;
+    let ada = crate::clearances::rule_set(store) == crate::clearances::RuleSet::Ada2010;
+    let flat = crate::codes::flat_selection;
     let mut out = Vec::new();
-    if domain == "interiors" && crate::clearances::rule_set(store) == crate::clearances::RuleSet::Ada2010 {
-        out.push("ada_2010_interiors".to_owned());
-    }
-    if domain == "retail" && crate::codes::settings(store).code == crate::codes::Code::Ibc {
-        out.push("us_ibc_mercantile".to_owned());
-    }
-    if domain == "gym" {
-        out.push("gym_equipment".to_owned());
-    }
-    if domain == "pool" {
-        if crate::codes::settings(store).code == crate::codes::Code::Ibc {
-            out.extend(["us_ispsc".to_owned(), "us_vgb".to_owned()]);
+    match domain {
+        "interiors" if ada => out.extend(flat("rules.interiors_ada")),
+        "retail" if code == crate::codes::Code::Ibc => out.extend(flat("rules.retail_ibc")),
+        "gym" => out.extend(flat("rules.gym")),
+        "pool" => {
+            if code == crate::codes::Code::Ibc {
+                out.extend(flat("rules.pool_ibc"));
+            }
+            if ada {
+                out.extend(flat("rules.pool_ada"));
+            }
+            if code == crate::codes::Code::UkAdk {
+                out.extend(flat("rules.pool_uk"));
+            }
+            // Only pools marked for competition are checked by it.
+            out.extend(flat("rules.pool_always"));
         }
-        if crate::clearances::rule_set(store) == crate::clearances::RuleSet::Ada2010 {
-            out.push("ada_2010_pools".to_owned());
-        }
-        if crate::codes::settings(store).code == crate::codes::Code::UkAdk {
-            out.extend(["uk_sport_england".to_owned(), "uk_hsg179".to_owned()]);
-        }
-        // Only pools marked for competition are checked by it.
-        out.push("world_aquatics".to_owned());
+        _ => {}
     }
     out
 }
@@ -861,7 +868,7 @@ pub fn packs(store: &Store, p: Option<PacksParams>) -> Result<Vec<PackSummary>> 
         let list = crate::elevators::list_rule_packs(store, None)?;
         out.extend(list.into_iter().map(|i| summary(VT, &i.pack, i.in_use, i.shipped)));
     }
-    let own = project_packs(store);
+    let own = project_packs(store)?;
     let mut domains = domains(store);
     if let Some(o) = &only
         && !matches!(o.as_str(), BATH | VT)
@@ -949,7 +956,7 @@ pub(crate) fn add_pack(txn: &mut Transaction<'_>, p: AddPackParams) -> Result<Ad
         other => return Err(bad("rules.pack_schema", format!("unknown pack format {other:?}: expected {FORMAT}, riviera.bath-rules-1 or riviera.vt-rules-1"))),
     }
     let pack = parse(&p.pack)?;
-    let mut own = project_packs(txn.store());
+    let mut own = project_packs(txn.store())?;
     own.retain(|o| o.id != pack.id);
     let added = Added { domain: pack.domain.clone(), id: pack.id.clone() };
     own.push(pack);
@@ -976,7 +983,7 @@ pub(crate) fn remove_pack(txn: &mut Transaction<'_>, p: RemovePackParams) -> Res
         VT => return crate::elevators::remove_rule_pack(txn, crate::elevators::RemovePackParams { id: p.id }),
         _ => {}
     }
-    let mut own = project_packs(txn.store());
+    let mut own = project_packs(txn.store())?;
     let before = own.len();
     own.retain(|o| !(o.id == p.id && o.domain == p.domain));
     if own.len() == before {

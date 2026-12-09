@@ -140,27 +140,24 @@ fn is_default<T: Default + PartialEq>(v: &T) -> bool {
 
 impl InsertType {
     pub fn default_for(kind: Kind) -> Self {
-        match kind {
-            Kind::Door => Self {
-                kind: DOOR_TYPE_RECIPE.into(),
-                width: 0.9,
-                height: 2.1,
-                frame_width: 0.05,
-                panel_thickness: 0.04,
-                frame_depth: 0.0,
-                default_sill: 0.0,
-                ..Self::rectangle()
+        // Configured defaults (`catalogues/starters.json` type_defaults.door/window).
+        let td = &crate::catalogue_standards::starters().type_defaults;
+        let d = match kind {
+            Kind::Door => &td.door,
+            Kind::Window => &td.window,
+        };
+        Self {
+            kind: match kind {
+                Kind::Door => DOOR_TYPE_RECIPE.into(),
+                Kind::Window => WINDOW_TYPE_RECIPE.into(),
             },
-            Kind::Window => Self {
-                kind: WINDOW_TYPE_RECIPE.into(),
-                width: 1.2,
-                height: 1.2,
-                frame_width: 0.06,
-                panel_thickness: 0.0,
-                frame_depth: 0.07,
-                default_sill: 0.9,
-                ..Self::rectangle()
-            },
+            width: d.width,
+            height: d.height,
+            frame_width: d.frame_width,
+            panel_thickness: d.panel_thickness,
+            frame_depth: d.frame_depth,
+            default_sill: d.default_sill,
+            ..Self::rectangle()
         }
     }
 

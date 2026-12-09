@@ -1,0 +1,658 @@
+{
+  "format": "riviera.structure-seeds-1",
+  "title": "Structure defaults and seeds: column slenderness, rebar bends/hooks/covers, steel-fabrication library, connection fallbacks, automation ranges, foundation defaults and analytical-settings seeds",
+  "edition": "Values transcribed verbatim from the Rust constants they replace (survey §5.6, 2026-12-08). Clauses as noted per domain in the survey.",
+  "jurisdiction": "multiple",
+  "slenderness": [
+    {
+      "materials": [
+        "steel"
+      ],
+      "regions": [
+        "*"
+      ],
+      "limit": 200.0,
+      "note": "Steel: L/r preferably not over 200 (AISC 360, user note to E2; guidance, not a requirement)"
+    },
+    {
+      "materials": [
+        "concrete",
+        "precast_concrete"
+      ],
+      "regions": [
+        "united_states",
+        "canada"
+      ],
+      "limit": 22.0,
+      "note": "Concrete: k·lu/r over 22 (k = 1) — slenderness effects may need to be considered (ACI 318, sway frames)"
+    },
+    {
+      "materials": [
+        "wood"
+      ],
+      "regions": [
+        "united_states",
+        "canada"
+      ],
+      "limit": 50.0,
+      "requires_rectangular": true,
+      "note": "Timber: le/d not over 50 (NDS 3.7.1.4; CSA O86, Cc not over 50)"
+    }
+  ],
+  "notes": {
+    "concrete_other": "Concrete: λ = l0/i; its limit depends on the axial load (EN 1992-1-1 5.8.3.1)",
+    "timber_other": "Timber: λ = le/i, the relative slenderness checked by EN 1995-1-1 6.3.2",
+    "default": "No public slenderness guidance applied to this material"
+  },
+  "rebar": {
+    "us_bends": {
+      "hook_bands": [
+        [
+          8,
+          6.0
+        ],
+        [
+          11,
+          8.0
+        ],
+        [
+          1000000,
+          10.0
+        ]
+      ],
+      "stirrup_bands": [
+        [
+          5,
+          4.0
+        ],
+        [
+          1000000,
+          6.0
+        ]
+      ]
+    },
+    "metric_bends": {
+      "threshold_mm": 16,
+      "multiplier_le": 4.0,
+      "multiplier_gt": 7.0
+    },
+    "hooks": {
+      "us": [
+        {
+          "id": "standard_90",
+          "name": "Standard 90°",
+          "angle": 90.0,
+          "multiplier": 12.0,
+          "minimum": 0.0
+        },
+        {
+          "id": "standard_180",
+          "name": "Standard 180°",
+          "angle": 180.0,
+          "multiplier": 4.0,
+          "minimum": 0.0635
+        },
+        {
+          "id": "stirrup_135",
+          "name": "Stirrup/tie 135°",
+          "angle": 135.0,
+          "multiplier": 6.0,
+          "minimum": 0.07619999999999999
+        }
+      ],
+      "metric": [
+        {
+          "id": "standard_90",
+          "name": "Standard 90°",
+          "angle": 90.0,
+          "multiplier": 10.0,
+          "minimum": 0.0
+        },
+        {
+          "id": "standard_180",
+          "name": "Standard 180°",
+          "angle": 180.0,
+          "multiplier": 5.0,
+          "minimum": 0.05
+        },
+        {
+          "id": "stirrup_135",
+          "name": "Link 135°",
+          "angle": 135.0,
+          "multiplier": 10.0,
+          "minimum": 0.07
+        }
+      ]
+    },
+    "covers": {
+      "us": [
+        {
+          "id": "interior",
+          "name": "Interior 3/4\"",
+          "offset": 0.019049999999999997
+        },
+        {
+          "id": "beams",
+          "name": "Beams and columns 1 1/2\"",
+          "offset": 0.038099999999999995
+        },
+        {
+          "id": "exposed",
+          "name": "Exposed 2\"",
+          "offset": 0.0508
+        },
+        {
+          "id": "earth",
+          "name": "Cast against earth 3\"",
+          "offset": 0.07619999999999999
+        }
+      ],
+      "metric": [
+        {
+          "id": "interior",
+          "name": "Interior 25",
+          "offset": 0.025
+        },
+        {
+          "id": "beams",
+          "name": "Beams and columns 35",
+          "offset": 0.035
+        },
+        {
+          "id": "exposed",
+          "name": "Exterior 40",
+          "offset": 0.04
+        },
+        {
+          "id": "earth",
+          "name": "Against ground 75",
+          "offset": 0.075
+        }
+      ]
+    }
+  },
+  "steel_fab": [
+    {
+      "id": "shear_plate",
+      "name": "Shear plate (fin plate)",
+      "group": "Beam–column",
+      "inputs": [
+        "main",
+        "beam"
+      ],
+      "description": "A plate welded to the main member's face and bolted through the beam's web: a simple shear connection.",
+      "params": [
+        [
+          "plate_thickness",
+          "Plate thickness",
+          "length",
+          "Plates",
+          0.01,
+          0.009524999999999999
+        ],
+        [
+          "plate_width",
+          "Plate width",
+          "length",
+          "Plates",
+          0.1,
+          0.1016
+        ],
+        [
+          "rows",
+          "Bolt rows",
+          "count",
+          "Bolts",
+          3.0,
+          3.0
+        ],
+        [
+          "bolt_diameter",
+          "Bolt diameter",
+          "length",
+          "Bolts",
+          0.02,
+          0.019049999999999997
+        ],
+        [
+          "pitch",
+          "Bolt pitch",
+          "length",
+          "Bolts",
+          0.07,
+          0.07619999999999999
+        ],
+        [
+          "edge",
+          "Edge distance",
+          "length",
+          "Bolts",
+          0.04,
+          0.038099999999999995
+        ],
+        [
+          "weld_size",
+          "Weld size",
+          "length",
+          "Welds",
+          0.006,
+          0.00635
+        ]
+      ]
+    },
+    {
+      "id": "end_plate",
+      "name": "Extended end plate",
+      "group": "Beam–column",
+      "inputs": [
+        "main",
+        "beam"
+      ],
+      "description": "A plate welded across the beam's end, extended above and below its flanges, bolted to the main member: a moment connection.",
+      "params": [
+        [
+          "plate_thickness",
+          "Plate thickness",
+          "length",
+          "Plates",
+          0.02,
+          0.019049999999999997
+        ],
+        [
+          "extension",
+          "Extension beyond the flanges",
+          "length",
+          "Plates",
+          0.08,
+          0.07619999999999999
+        ],
+        [
+          "side",
+          "Plate beyond the flanges' edges",
+          "length",
+          "Plates",
+          0.025,
+          0.0254
+        ],
+        [
+          "bolt_diameter",
+          "Bolt diameter",
+          "length",
+          "Bolts",
+          0.02,
+          0.019049999999999997
+        ],
+        [
+          "gauge",
+          "Bolt gauge",
+          "length",
+          "Bolts",
+          0.1,
+          0.1397
+        ],
+        [
+          "inner_offset",
+          "Inner bolts from the flanges",
+          "length",
+          "Bolts",
+          0.05,
+          0.0508
+        ],
+        [
+          "weld_size",
+          "Weld size",
+          "length",
+          "Welds",
+          0.008,
+          0.0079375
+        ]
+      ]
+    },
+    {
+      "id": "base_plate",
+      "name": "Pinned base plate",
+      "group": "Base plates",
+      "inputs": [
+        "column"
+      ],
+      "description": "A plate under the column's foot with four anchor rods, the column welded all round.",
+      "params": [
+        [
+          "plate_thickness",
+          "Plate thickness",
+          "length",
+          "Plates",
+          0.025,
+          0.0254
+        ],
+        [
+          "projection",
+          "Plate beyond the column",
+          "length",
+          "Plates",
+          0.075,
+          0.07619999999999999
+        ],
+        [
+          "anchor_diameter",
+          "Anchor rod diameter",
+          "length",
+          "Bolts",
+          0.02,
+          0.019049999999999997
+        ],
+        [
+          "anchor_edge",
+          "Anchor edge distance",
+          "length",
+          "Bolts",
+          0.04,
+          0.038099999999999995
+        ],
+        [
+          "anchor_embedment",
+          "Anchor embedment",
+          "length",
+          "Bolts",
+          0.3,
+          0.30479999999999996
+        ],
+        [
+          "weld_size",
+          "Weld size",
+          "length",
+          "Welds",
+          0.008,
+          0.0079375
+        ]
+      ]
+    },
+    {
+      "id": "gusset",
+      "name": "Brace gusset plate",
+      "group": "Bracing",
+      "inputs": [
+        "main",
+        "brace"
+      ],
+      "description": "A plate in the brace's plane, welded to the main member and bolted through the brace.",
+      "params": [
+        [
+          "plate_thickness",
+          "Plate thickness",
+          "length",
+          "Plates",
+          0.012,
+          0.0127
+        ],
+        [
+          "length",
+          "Plate length along the brace",
+          "length",
+          "Plates",
+          0.4,
+          0.4064
+        ],
+        [
+          "height",
+          "Plate height",
+          "length",
+          "Plates",
+          0.3,
+          0.30479999999999996
+        ],
+        [
+          "bolts",
+          "Bolts",
+          "count",
+          "Bolts",
+          3.0,
+          3.0
+        ],
+        [
+          "bolt_diameter",
+          "Bolt diameter",
+          "length",
+          "Bolts",
+          0.02,
+          0.019049999999999997
+        ],
+        [
+          "pitch",
+          "Bolt pitch",
+          "length",
+          "Bolts",
+          0.07,
+          0.07619999999999999
+        ],
+        [
+          "edge",
+          "Edge distance",
+          "length",
+          "Bolts",
+          0.04,
+          0.038099999999999995
+        ],
+        [
+          "weld_size",
+          "Weld size",
+          "length",
+          "Welds",
+          0.006,
+          0.00635
+        ]
+      ]
+    }
+  ],
+  "connection_fallbacks": {
+    "plate_steel": {
+      "us": {
+        "material": "Steel ASTM A36",
+        "fy_MPa": 250.0,
+        "fu_MPa": 400.0
+      },
+      "metric": {
+        "material": "Steel S275 (EN 10025-2)",
+        "fy_MPa": 275.0,
+        "fu_MPa": 430.0
+      }
+    },
+    "member_steel": {
+      "us": {
+        "material": "Steel ASTM A992",
+        "fy_MPa": 345.0,
+        "fu_MPa": 450.0
+      },
+      "metric": {
+        "material": "Steel S355 (EN 10025-2)",
+        "fy_MPa": 355.0,
+        "fu_MPa": 490.0
+      }
+    },
+    "bolts": {
+      "us": {
+        "grade": "ASTM F3125 A325",
+        "fub_ksi": 120.0,
+        "fnv_ksi": 54.0
+      },
+      "metric": {
+        "grade": "ISO 898-1 8.8",
+        "fub_MPa": 800.0,
+        "fnv_factor": 0.45
+      }
+    },
+    "hole_clearance": {
+      "us_in": 0.0625,
+      "metric_m": 0.002
+    },
+    "weld_fexx_ksi": 70.0,
+    "mpa_per_ksi": 6.894757,
+    "presize_tables": {
+      "bolt_diameter": {
+        "us_in": [
+          0.5,
+          0.625,
+          0.75,
+          0.875,
+          1.0,
+          1.125,
+          1.25,
+          1.5
+        ],
+        "metric_m": [
+          0.012,
+          0.016,
+          0.02,
+          0.022,
+          0.024,
+          0.027,
+          0.03,
+          0.036
+        ]
+      },
+      "plate_thickness": {
+        "us_in": [
+          0.25,
+          0.3125,
+          0.375,
+          0.5,
+          0.625,
+          0.75,
+          0.875,
+          1.0,
+          1.25,
+          1.5,
+          2.0
+        ],
+        "metric_m": [
+          0.006,
+          0.008,
+          0.01,
+          0.012,
+          0.015,
+          0.02,
+          0.025,
+          0.03,
+          0.035,
+          0.04,
+          0.05
+        ]
+      },
+      "weld_size": {
+        "us_in": [
+          0.1875,
+          0.25,
+          0.3125,
+          0.375,
+          0.5,
+          0.625,
+          0.75
+        ],
+        "metric_m": [
+          0.004,
+          0.005,
+          0.006,
+          0.008,
+          0.01,
+          0.012
+        ]
+      },
+      "count_cap": 12.0
+    },
+    "bolt_proportions": {
+      "generic_inch": {
+        "nut": 0.875,
+        "washer": 0.16,
+        "thread": 0.3,
+        "step_in": 0.25
+      },
+      "generic_metric": {
+        "nut": 0.8,
+        "washer": 0.15,
+        "thread": 0.3,
+        "step_m": 0.005
+      },
+      "head_height_factor": 0.6,
+      "anchor_nut_extra": 0.5,
+      "shear_stud_length": 0.1,
+      "anchor_length": 0.4
+    }
+  },
+  "automation_ranges": {
+    "shear_plate": [
+      0.15,
+      0.92
+    ],
+    "end_plate": [
+      0.2,
+      0.92
+    ]
+  },
+  "foundation_defaults": {
+    "footing": {
+      "us": {
+        "name": "Footing 6'-0\" x 6'-0\" x 1'-6\"",
+        "width": 1.8288,
+        "thickness": 0.4572
+      },
+      "metric": {
+        "name": "Footing 1800 x 1800 x 500",
+        "width": 1.8,
+        "thickness": 0.5
+      }
+    },
+    "wall_foundation": {
+      "us": {
+        "name": "Bearing Footing 24\" x 12\"",
+        "width": 0.6096,
+        "thickness": 0.3048
+      },
+      "metric": {
+        "name": "Bearing Footing 600 x 300",
+        "width": 0.6,
+        "thickness": 0.3
+      }
+    },
+    "slab": {
+      "us": {
+        "name": "Foundation Slab 12\"",
+        "thickness": 0.3048
+      },
+      "metric": {
+        "name": "Foundation Slab 300",
+        "thickness": 0.3
+      }
+    },
+    "pile": {
+      "us": {
+        "name": "Bored Pile 18\" x 40'",
+        "diameter": 0.4572,
+        "length": 12.192
+      },
+      "metric": {
+        "name": "Bored Pile 450 x 12000",
+        "diameter": 0.45,
+        "length": 12.0
+      }
+    },
+    "pile_cap": {
+      "spacing_diameters": 3.0,
+      "depth_diameters": 2.0,
+      "min_depth": 0.6,
+      "rows": 2,
+      "columns": 2,
+      "name": "Pile Cap 4 Piles"
+    }
+  },
+  "settings_seed": {
+    "support_distance": 0.3,
+    "analytical_distance": 0.15,
+    "node_merge_distance": 0.005,
+    "alignment_distance": 0.3,
+    "join_tolerance": 0.5
+  },
+  "material_fallbacks": {
+    "shear_divisor": 2.6,
+    "steel_density": 7850.0
+  }
+}

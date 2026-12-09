@@ -1,0 +1,265 @@
+{
+  "format": "riviera.station-1",
+  "title": "Station and guideway devices: inclined elevators, APM, funiculars, ropeways, fare lines and evacuation lobbies",
+  "edition": "Values transcribed verbatim from the Rust constants they replace (survey \u00a75.1, 2026-12-08). Sources (ACR P37/ASCE 21, SCDF CPFPRTS Table 2.2.3i, A17.1 \u00a75.1, RM2) as noted per domain in the survey.",
+  "jurisdiction": "multiple",
+  "inclined_elevator": {
+    "max_angle_deg": 70.0,
+    "landing_depth": 1.5,
+    "landing_headroom": 2.0,
+    "rail_drop": 0.2,
+    "track_width_small_car": 0.914,
+    "track_width_default": 1.219,
+    "speed_default": 0.25,
+    "track_width_range": [
+      0.3,
+      3.0
+    ],
+    "speed_range_max": 2.0,
+    "wall_heights": {
+      "open": 1.067,
+      "enclosed": 1.905
+    },
+    "accessible": {
+      "min_car": 1.524,
+      "min_door": 0.914
+    },
+    "cars": {
+      "small": {
+        "car_ft": [
+          3.0,
+          3.0
+        ],
+        "frame_in": [
+          40.75,
+          55.5
+        ],
+        "door_in": 19.75,
+        "capacity_lb": [
+          428.0,
+          789.0
+        ]
+      },
+      "medium": {
+        "car_ft": [
+          3.0,
+          4.0
+        ],
+        "frame_in": [
+          40.75,
+          67.5
+        ],
+        "door_in": 31.75,
+        "capacity_lb": [
+          855.0,
+          1038.0
+        ]
+      },
+      "large": {
+        "car_ft": [
+          4.0,
+          4.0
+        ],
+        "frame_in": [
+          52.75,
+          67.5
+        ],
+        "door_in": 31.75,
+        "capacity_lb": [
+          1141.0,
+          1439.0
+        ]
+      },
+      "xl": {
+        "car_ft": [
+          4.0,
+          5.0
+        ],
+        "frame_in": [
+          52.75,
+          79.5
+        ],
+        "door_in": 36.0,
+        "capacity_lb": [
+          1391.0,
+          1814.0
+        ]
+      },
+      "ada": {
+        "car_ft": [
+          5.0,
+          5.0
+        ],
+        "frame_in": [
+          64.75,
+          79.5
+        ],
+        "door_in": 36.0,
+        "capacity_lb": [
+          1738.0,
+          2371.0
+        ]
+      },
+      "hd": {
+        "car_ft": [
+          5.0,
+          6.0
+        ],
+        "frame_in": [
+          64.6,
+          91.5
+        ],
+        "door_in": 36.0,
+        "capacity_lb": null
+      },
+      "hdx": {
+        "car_ft": [
+          5.0,
+          7.0
+        ],
+        "frame_in": [
+          64.6,
+          103.5
+        ],
+        "door_in": 36.0,
+        "capacity_lb": null
+      },
+      "hdxl": {
+        "car_ft": [
+          5.0,
+          8.0
+        ],
+        "frame_in": [
+          64.6,
+          115.5
+        ],
+        "door_in": 36.0,
+        "capacity_lb": [
+          4078.0,
+          4078.0
+        ]
+      }
+    },
+    "drives": {
+      "wd": {
+        "max_travel_ft": 500.0,
+        "max_load_lb": 2000.0
+      },
+      "wdx": {
+        "max_travel_ft": 155.0,
+        "max_load_lb": 1200.0
+      },
+      "clx": {
+        "max_travel_ft": null,
+        "max_load_lb": 1200.0
+      },
+      "wdd": {
+        "max_travel_ft": 500.0,
+        "max_load_lb": 3800.0
+      }
+    }
+  },
+  "lift_lobbies": {
+    "area_per_person": 0.2787,
+    "wheelchair_space": [
+      0.762,
+      1.219
+    ],
+    "share": 0.25,
+    "per_wheelchair": 50.0,
+    "default_load_factor": 13.94,
+    "stair_reach": 3.0,
+    "clauses": {
+      "area": "IBC 3008.6.3",
+      "share": "IBC 3008.6.3",
+      "stair_access": "IBC 3008.6.2",
+      "load_factor": "IBC Table 1004.5"
+    }
+  },
+  "fare_lines": {
+    "cabinet": [
+      0.3,
+      1.6,
+      1.0
+    ],
+    "max_gates": 200,
+    "default_wide": 1,
+    "kinds": {
+      "tripod": {
+        "aisle": 0.5,
+        "capacity": 25.0
+      },
+      "paddle": {
+        "aisle": 0.6,
+        "capacity": 50.0
+      },
+      "wide": {
+        "aisle": 0.9,
+        "capacity_per_metre": 80.0
+      },
+      "emergency": {
+        "aisle": 1.0,
+        "capacity_per_metre": 80.0
+      }
+    },
+    "source": "SCDF CPFPRTS Table 2.2.3i"
+  },
+  "apm": {
+    "track_separation": 4.75,
+    "envelope_width": 3.66,
+    "envelope_height": 3.6,
+    "deck_depth": 0.6,
+    "floor_height": 1.0,
+    "walkway_width": 0.61,
+    "min_radius": 91.0,
+    "absolute_min_radius": 46.0,
+    "max_grade": 0.06,
+    "station_grade": 0.005,
+    "car": [
+      12.2,
+      2.9,
+      3.5
+    ],
+    "min_headway": 90.0,
+    "source": "ACRP Report 37 (advisory; ASCE 21 numbers not reachable)"
+  },
+  "funiculars": {
+    "switch_length": 20.0,
+    "passing_clearance": 0.6,
+    "acceleration": 0.5,
+    "defaults": {
+      "gauge": 1.0,
+      "car_length": 12.0,
+      "car_width_over_gauge": 1.2,
+      "car_height": 3.0,
+      "car_capacity": 60,
+      "speed": 5.0,
+      "dwell": 60.0
+    },
+    "validation": {
+      "gauge_range": [
+        0.5,
+        2.0
+      ],
+      "speed_max": 15.0
+    },
+    "source": "research/16 Q4 C3 (E-98)"
+  },
+  "ropeways": {
+    "defaults": {
+      "gauge": 6.4,
+      "cabin_capacity": 10,
+      "speed": 6.0,
+      "headway": 15.0,
+      "tower_height": 18.3,
+      "tower_spacing": 152.0
+    },
+    "station_height": 6.0,
+    "sag_share": 0.04,
+    "cabin_drop": 3.5,
+    "clearance": 4.0,
+    "short_span_clearance": 2.5,
+    "short_span": 200.0,
+    "source": "RM2 (E-100)"
+  }
+}

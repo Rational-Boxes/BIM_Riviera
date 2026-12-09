@@ -1,0 +1,2715 @@
+{
+  "format": "riviera.bath-components-1",
+  "title": "Generic bathroom components catalogue",
+  "edition": "Items transcribed mechanically from bath_components.rs (survey §5.4, 2026-12-08): shapes are cuboid/prism op lists (or the bath_shape builder) exactly as the Rust closures built them; connectors likewise.",
+  "jurisdiction": "multiple",
+  "items": [
+    {
+      "name": "WC, close-coupled",
+      "category": "plumbing_fixture",
+      "predefined": "TOILETPAN",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.19,
+                0.19
+              ],
+              [
+                0.17,
+                0.35
+              ],
+              [
+                0.4,
+                0.78
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.12,
+                0.12
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.0,
+                0.38
+              ]
+            ]
+          },
+          {
+            "prism_bowl": {
+              "back": 0.19,
+              "w": 0.36,
+              "depth": 0.54
+            },
+            "z": [
+              0.38,
+              0.43
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            0.12,
+            0.35,
+            0.2
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 2.5
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.045,
+            0.0
+          ],
+          "direction": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "classification": "sanitary",
+          "d": 0.1,
+          "fu": 4.0
+        }
+      ]
+    },
+    {
+      "name": "WC, wall-hung",
+      "category": "plumbing_fixture",
+      "predefined": "TOILETPAN",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.17,
+                0.17
+              ],
+              [
+                0.15,
+                0.27
+              ],
+              [
+                0.25,
+                0.42
+              ]
+            ]
+          },
+          {
+            "prism_bowl": {
+              "back": 0.17,
+              "w": 0.36,
+              "depth": 0.44
+            },
+            "z": [
+              0.28,
+              0.43
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            0.1,
+            0.27,
+            0.35
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 2.5
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.27,
+            0.23
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "sanitary",
+          "d": 0.1,
+          "fu": 4.0
+        }
+      ]
+    },
+    {
+      "name": "WC, accessible height",
+      "category": "plumbing_fixture",
+      "predefined": "TOILETPAN",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.19,
+                0.19
+              ],
+              [
+                0.19,
+                0.37
+              ],
+              [
+                0.43,
+                0.81
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.12,
+                0.12
+              ],
+              [
+                -0.2,
+                0.21
+              ],
+              [
+                0.0,
+                0.41
+              ]
+            ]
+          },
+          {
+            "prism_bowl": {
+              "back": 0.21,
+              "w": 0.37,
+              "depth": 0.58
+            },
+            "z": [
+              0.41,
+              0.46
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            0.12,
+            0.37,
+            0.2
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 2.5
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.065,
+            0.0
+          ],
+          "direction": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "classification": "sanitary",
+          "d": 0.1,
+          "fu": 4.0
+        }
+      ]
+    },
+    {
+      "name": "Urinal, wall-hung",
+      "category": "plumbing_fixture",
+      "predefined": "URINAL",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                0.0
+              ],
+              "w": 0.36,
+              "d": 0.35,
+              "r": 0.12
+            },
+            "z": [
+              0.43,
+              0.95
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            0.0,
+            0.175,
+            0.9
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 4.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.175,
+            0.5
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "sanitary",
+          "d": 0.05,
+          "fu": 2.0
+        }
+      ]
+    },
+    {
+      "name": "Lavatory, wall-hung",
+      "category": "plumbing_fixture",
+      "predefined": "WASHHANDBASIN",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                0.0
+              ],
+              "w": 0.55,
+              "d": 0.45,
+              "r": 0.08
+            },
+            "z": [
+              0.69,
+              0.85
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            -0.08,
+            0.225,
+            0.55
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Hot",
+          "origin": [
+            0.08,
+            0.225,
+            0.55
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_hot_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.225,
+            0.45
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "sanitary",
+          "d": 0.04,
+          "fu": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Lavatory, pedestal",
+      "category": "plumbing_fixture",
+      "predefined": "WASHHANDBASIN",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                0.0
+              ],
+              "w": 0.55,
+              "d": 0.45,
+              "r": 0.08
+            },
+            "z": [
+              0.69,
+              0.85
+            ]
+          },
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                0.08
+              ],
+              "w": 0.18,
+              "d": 0.16,
+              "r": 0.05
+            },
+            "z": [
+              0.0,
+              0.69
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            -0.08,
+            0.225,
+            0.55
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Hot",
+          "origin": [
+            0.08,
+            0.225,
+            0.55
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_hot_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.225,
+            0.45
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "sanitary",
+          "d": 0.04,
+          "fu": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Hand-rinse basin",
+      "category": "plumbing_fixture",
+      "predefined": "WASHHANDBASIN",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                0.0
+              ],
+              "w": 0.35,
+              "d": 0.2,
+              "r": 0.05
+            },
+            "z": [
+              0.68,
+              0.8
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            0.0,
+            0.1,
+            0.55
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 0.5
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.1,
+            0.45
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "sanitary",
+          "d": 0.032,
+          "fu": 0.5
+        }
+      ]
+    },
+    {
+      "name": "Vanity basin, 900",
+      "category": "plumbing_fixture",
+      "predefined": "WASHHANDBASIN",
+      "element_type": null,
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.43,
+                0.43
+              ],
+              [
+                -0.24,
+                0.265
+              ],
+              [
+                0.0,
+                0.1
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.45,
+                0.45
+              ],
+              [
+                -0.265,
+                0.265
+              ],
+              [
+                0.1,
+                0.82
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.45,
+                0.45
+              ],
+              [
+                -0.265,
+                0.265
+              ],
+              [
+                0.82,
+                0.85
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            -0.08,
+            0.265,
+            0.55
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Hot",
+          "origin": [
+            0.08,
+            0.265,
+            0.55
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_hot_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.265,
+            0.45
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "sanitary",
+          "d": 0.04,
+          "fu": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Bidet",
+      "category": "plumbing_fixture",
+      "predefined": "BIDET",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.12,
+                0.12
+              ],
+              [
+                -0.18,
+                0.28
+              ],
+              [
+                0.0,
+                0.34
+              ]
+            ]
+          },
+          {
+            "prism_bowl": {
+              "back": 0.28,
+              "w": 0.36,
+              "depth": 0.56
+            },
+            "z": [
+              0.34,
+              0.4
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            -0.08,
+            0.28,
+            0.2
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Hot",
+          "origin": [
+            0.08,
+            0.28,
+            0.2
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_hot_water",
+          "d": 0.015,
+          "fu": 1.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Waste",
+          "origin": [
+            0.0,
+            0.1,
+            0.0
+          ],
+          "direction": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "classification": "sanitary",
+          "d": 0.04,
+          "fu": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Bath, 1700 × 700",
+      "category": "plumbing_fixture",
+      "predefined": "BATH",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "bath_shape",
+        "args": [
+          1.7,
+          0.7,
+          0.55
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "bath_connectors",
+          "args": [
+            1.7,
+            0.7
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Whirlpool bath, 1700 × 750",
+      "category": "plumbing_fixture",
+      "predefined": "BATH",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "bath_shape",
+        "args": [
+          1.7,
+          0.75,
+          0.55
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "bath_connectors",
+          "args": [
+            1.7,
+            0.75
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bath, 60 × 30 in",
+      "category": "plumbing_fixture",
+      "predefined": "BATH",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "bath_shape",
+        "args": [
+          1.525,
+          0.76,
+          0.38
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "bath_connectors",
+          "args": [
+            1.525,
+            0.76
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shower tray, 900 × 900",
+      "category": "plumbing_fixture",
+      "predefined": "SHOWER",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.45,
+                0.45
+              ],
+              [
+                -0.45,
+                0.45
+              ],
+              [
+                0.0,
+                0.04
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "shower_connectors",
+          "args": [
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shower tray, 1200 × 800",
+      "category": "plumbing_fixture",
+      "predefined": "SHOWER",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.6,
+                0.6
+              ],
+              [
+                -0.4,
+                0.4
+              ],
+              [
+                0.0,
+                0.04
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "shower_connectors",
+          "args": [
+            0.8
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Roll-in shower, 60 × 30 in",
+      "category": "plumbing_fixture",
+      "predefined": "SHOWER",
+      "element_type": null,
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.7625,
+                0.7625
+              ],
+              [
+                -0.38,
+                0.38
+              ],
+              [
+                0.0,
+                0.013
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "shower_connectors",
+          "args": [
+            0.76
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hot tub, 2.0 × 2.0 m",
+      "category": "plumbing_fixture",
+      "predefined": "USERDEFINED",
+      "element_type": "Hot Tub",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                0.0
+              ],
+              "w": 2.0,
+              "d": 2.0,
+              "r": 0.2
+            },
+            "z": [
+              0.0,
+              0.9
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Hot tub, 2.3 × 2.3 m",
+      "category": "plumbing_fixture",
+      "predefined": "USERDEFINED",
+      "element_type": "Hot Tub",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                0.0
+              ],
+              "w": 2.3,
+              "d": 2.3,
+              "r": 0.25
+            },
+            "z": [
+              0.0,
+              0.95
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna heater, wall",
+      "category": "space_heater",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Heater",
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.15,
+                0.15
+              ],
+              [
+                0.15,
+                0.65
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.17,
+                0.17
+              ],
+              [
+                -0.12,
+                0.12
+              ],
+              [
+                0.65,
+                0.75
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna vent 100",
+      "category": "air_terminal",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Vent",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                -0.01
+              ],
+              "w": 0.14,
+              "d": 0.02,
+              "r": 0.0
+            },
+            "z": [
+              -0.07,
+              0.07
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna vent 200",
+      "category": "air_terminal",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Vent",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "prism_rounded": {
+              "centre": [
+                0.0,
+                -0.01
+              ],
+              "w": 0.24,
+              "d": 0.02,
+              "r": 0.0
+            },
+            "z": [
+              -0.12,
+              0.12
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna thermostat sensor",
+      "category": "sensor",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Sensor",
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.03,
+                0.03
+              ],
+              [
+                -0.04,
+                0.0
+              ],
+              [
+                -0.03,
+                0.0
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna door vent 4 × 8 in",
+      "category": "air_terminal",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Door Vent",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.1015,
+                0.1015
+              ],
+              [
+                -0.02,
+                0.02
+              ],
+              [
+                -0.051,
+                0.051
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna notice",
+      "category": "generic_model",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Notice",
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.15,
+                0.15
+              ],
+              [
+                -0.005,
+                0.0
+              ],
+              [
+                -0.1,
+                0.1
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna bench, upper 600",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Bench",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                0.41,
+                0.45
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.3,
+                -0.28
+              ],
+              [
+                0.0,
+                0.41
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna bench, lower 600",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Bench",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.225,
+                0.225
+              ],
+              [
+                0.41,
+                0.45
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.225,
+                -0.205
+              ],
+              [
+                0.0,
+                0.41
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Steam head",
+      "category": "plumbing_fixture",
+      "predefined": "USERDEFINED",
+      "element_type": "Steam Head",
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.06,
+                0.06
+              ],
+              [
+                -0.06,
+                0.0
+              ],
+              [
+                0.25,
+                0.35
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Steam",
+          "origin": [
+            0.0,
+            0.0,
+            0.3
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_hot_water",
+          "d": 0.015,
+          "fu": 0.0
+        }
+      ]
+    },
+    {
+      "name": "Steam control",
+      "category": "controller",
+      "predefined": "USERDEFINED",
+      "element_type": "Steam Control",
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.06,
+                0.06
+              ],
+              [
+                -0.02,
+                0.0
+              ],
+              [
+                1.46,
+                1.54
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Steam generator",
+      "category": "humidifier",
+      "predefined": "STEAMINJECTION",
+      "element_type": null,
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.225,
+                0.225
+              ],
+              [
+                -0.25,
+                0.0
+              ],
+              [
+                0.0,
+                0.4
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Steam",
+          "origin": [
+            0.15,
+            -0.125,
+            0.4
+          ],
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "classification": "domestic_hot_water",
+          "d": 0.015,
+          "fu": 0.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Cold water",
+          "origin": [
+            -0.15,
+            -0.125,
+            0.4
+          ],
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 0.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Drain",
+          "origin": [
+            0.0,
+            -0.125,
+            0.0
+          ],
+          "direction": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "classification": "sanitary",
+          "d": 0.02,
+          "fu": 0.0
+        }
+      ]
+    },
+    {
+      "name": "Steam room bench 600",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Steam Bench",
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.225,
+                0.225
+              ],
+              [
+                0.0,
+                0.45
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sauna bench, accessible 600",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Sauna Bench",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.305,
+                0.305
+              ],
+              [
+                0.42,
+                0.46
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.305,
+                -0.285
+              ],
+              [
+                0.0,
+                0.42
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Steam room bench, accessible 600",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Steam Bench",
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.305,
+                0.305
+              ],
+              [
+                0.0,
+                0.46
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Spa transfer wall",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Spa Transfer Wall",
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.7625,
+                0.7625
+              ],
+              [
+                -0.1775,
+                0.1775
+              ],
+              [
+                0.0,
+                0.455
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.325,
+                -0.285
+              ],
+              [
+                -0.1775,
+                0.1775
+              ],
+              [
+                0.455,
+                0.585
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                0.285,
+                0.325
+              ],
+              [
+                -0.1775,
+                0.1775
+              ],
+              [
+                0.455,
+                0.585
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Pool lift",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Pool Lift",
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.08,
+                0.08
+              ],
+              [
+                0.2,
+                0.36
+              ],
+              [
+                0.0,
+                1.4
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.23,
+                0.23
+              ],
+              [
+                -0.25,
+                0.2
+              ],
+              [
+                0.42,
+                0.46
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Mirror, 600 × 800",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Mirror",
+      "color": [
+        0.78,
+        0.86,
+        0.92,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.3,
+                0.3
+              ],
+              [
+                -0.01,
+                0.01
+              ],
+              [
+                1.0,
+                1.8
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Toilet roll holder",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Toilet Roll Holder",
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.075,
+                0.075
+              ],
+              [
+                -0.05,
+                0.05
+              ],
+              [
+                0.6,
+                0.7
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Soap dispenser",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Soap Dispenser",
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.06,
+                0.06
+              ],
+              [
+                -0.055,
+                0.055
+              ],
+              [
+                0.95,
+                1.2
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Paper towel dispenser",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Paper Towel Dispenser",
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.14,
+                0.14
+              ],
+              [
+                -0.06,
+                0.06
+              ],
+              [
+                0.9,
+                1.28
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Hand dryer",
+      "category": "electric_appliance",
+      "predefined": "HANDDRYER",
+      "element_type": null,
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.15,
+                0.15
+              ],
+              [
+                -0.1,
+                0.1
+              ],
+              [
+                0.95,
+                1.6
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "power_named",
+          "name": "Power",
+          "origin": [
+            0.0,
+            0.1,
+            1.3
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "voltage": 230.0,
+          "phases": 1,
+          "va": 1800.0
+        }
+      ]
+    },
+    {
+      "name": "Baby changing unit",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Baby Changing Unit",
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.4475,
+                0.4475
+              ],
+              [
+                -0.05,
+                0.05
+              ],
+              [
+                0.505,
+                1.07
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Sanitary bin",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Sanitary Bin",
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.125,
+                0.125
+              ],
+              [
+                -0.1,
+                0.1
+              ],
+              [
+                0.0,
+                0.45
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Coat hook",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Coat Hook",
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.015,
+                0.015
+              ],
+              [
+                -0.03,
+                0.03
+              ],
+              [
+                1.17,
+                1.23
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Shower seat, folding",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Shower Seat",
+      "color": [
+        0.96,
+        0.96,
+        0.97,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.42,
+                0.46
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.17,
+                0.2
+              ],
+              [
+                0.46,
+                0.6
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Locker, full height",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Locker",
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.18,
+                0.18
+              ],
+              [
+                -0.21,
+                0.2285
+              ],
+              [
+                0.0,
+                0.152
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.1905,
+                0.1905
+              ],
+              [
+                -0.2285,
+                0.2285
+              ],
+              [
+                0.152,
+                1.981
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Locker, two tier",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Locker",
+      "color": [
+        0.55,
+        0.56,
+        0.58,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.18,
+                0.18
+              ],
+              [
+                -0.21,
+                0.2285
+              ],
+              [
+                0.0,
+                0.152
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.1905,
+                0.1905
+              ],
+              [
+                -0.2285,
+                0.2285
+              ],
+              [
+                0.152,
+                1.06
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.1905,
+                0.1905
+              ],
+              [
+                -0.2285,
+                0.2285
+              ],
+              [
+                1.073,
+                1.981
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Bench, locker room",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Bench",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.915,
+                0.915
+              ],
+              [
+                -0.1525,
+                0.1525
+              ],
+              [
+                0.415,
+                0.445
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.75,
+                -0.69
+              ],
+              [
+                -0.06,
+                0.06
+              ],
+              [
+                0.0,
+                0.415
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                0.69,
+                0.75
+              ],
+              [
+                -0.06,
+                0.06
+              ],
+              [
+                0.0,
+                0.415
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Bench, accessible",
+      "category": "furniture",
+      "predefined": "USERDEFINED",
+      "element_type": "Bench",
+      "color": [
+        0.74,
+        0.6,
+        0.42,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.5325,
+                0.5325
+              ],
+              [
+                -0.305,
+                0.305
+              ],
+              [
+                0.42,
+                0.46
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.5325,
+                0.5325
+              ],
+              [
+                0.28,
+                0.305
+              ],
+              [
+                0.51,
+                0.9
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": []
+    },
+    {
+      "name": "Shower head, gang",
+      "category": "plumbing_fixture",
+      "predefined": "SHOWER",
+      "element_type": null,
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.06,
+                0.06
+              ],
+              [
+                -0.04,
+                0.04
+              ],
+              [
+                1.0,
+                1.15
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.05,
+                0.05
+              ],
+              [
+                -0.15,
+                0.04
+              ],
+              [
+                1.95,
+                2.0
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "pipe",
+          "name": "Cold",
+          "origin": [
+            -0.03,
+            0.04,
+            1.1
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_cold_water",
+          "d": 0.015,
+          "fu": 2.0
+        },
+        {
+          "kind": "pipe",
+          "name": "Hot",
+          "origin": [
+            0.03,
+            0.04,
+            1.1
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "classification": "domestic_hot_water",
+          "d": 0.015,
+          "fu": 2.0
+        }
+      ]
+    },
+    {
+      "name": "Heated towel rail, 500 × 800",
+      "category": "space_heater",
+      "predefined": "RADIATOR",
+      "element_type": null,
+      "color": [
+        0.75,
+        0.76,
+        0.78,
+        1.0
+      ],
+      "shape": {
+        "builder": "ops",
+        "ops": [
+          {
+            "cuboid": [
+              [
+                -0.25,
+                -0.22
+              ],
+              [
+                -0.03,
+                0.0
+              ],
+              [
+                0.3,
+                1.1
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                0.22,
+                0.25
+              ],
+              [
+                -0.03,
+                0.0
+              ],
+              [
+                0.3,
+                1.1
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                0.36,
+                0.38
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                0.45999999999999996,
+                0.48
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                0.56,
+                0.5800000000000001
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                0.66,
+                0.68
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                0.76,
+                0.78
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                0.86,
+                0.88
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                0.9600000000000001,
+                0.9800000000000001
+              ]
+            ]
+          },
+          {
+            "cuboid": [
+              [
+                -0.22,
+                0.22
+              ],
+              [
+                -0.025,
+                -0.005
+              ],
+              [
+                1.06,
+                1.08
+              ]
+            ]
+          }
+        ]
+      },
+      "connectors": [
+        {
+          "kind": "power_named",
+          "name": "Power",
+          "origin": [
+            0.2,
+            0.0,
+            0.3
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "voltage": 230.0,
+          "phases": 1,
+          "va": 300.0
+        }
+      ]
+    }
+  ],
+  "spa_props": {
+    "Hot tub, 2.0 × 2.0 m": {
+      "weight_kg": 1800.0,
+      "seats": 5
+    },
+    "Hot tub, 2.3 × 2.3 m": {
+      "weight_kg": 2400.0,
+      "seats": 7
+    }
+  },
+  "special_params": {
+    "Heated towel rail, 500 × 800": {
+      "Pset_ElectricalDeviceCommon.IP_Code": {
+        "type": "IfcLabel",
+        "value": "IPX4"
+      }
+    },
+    "Whirlpool bath, 1700 × 750": {
+      "Pset_SanitaryTerminalTypeBath.BathType": {
+        "type": "IfcLabel",
+        "value": "SPA"
+      },
+      "WhirlpoolBath.PumpPosition": {
+        "type": "IfcLengthMeasure",
+        "value": 0.6
+      }
+    },
+    "Sauna heater, wall": {
+      "SaunaHeater.Power": {
+        "type": "IfcPowerMeasure",
+        "value": 6000.0
+      },
+      "SaunaHeater.SideClearance": {
+        "type": "IfcPositiveLengthMeasure",
+        "value": 0.08
+      },
+      "SaunaHeater.FrontClearance": {
+        "type": "IfcPositiveLengthMeasure",
+        "value": 0.08
+      },
+      "SaunaHeater.CeilingClearance": {
+        "type": "IfcPositiveLengthMeasure",
+        "value": 1.1
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riviera.catalogues-1",
+  "title": "Riviera component catalogues (furnishings and bathroom components)",
+  "type": "object",
+  "required": [
+    "format"
+  ],
+  "properties": {
+    "format": {
+      "enum": [
+        "riviera.furnishings-1",
+        "riviera.bath-components-1",
+        "riviera.bath-layouts-1"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "edition": {
+      "type": "string"
+    },
+    "jurisdiction": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "spa_props": {
+      "type": "object"
+    },
+    "special_params": {
+      "type": "object"
+    },
+    "bath_layouts": {
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "properties": {
+        "format": {
+          "const": "riviera.furnishings-1"
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    {
+      "properties": {
+        "format": {
+          "const": "riviera.bath-components-1"
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    {
+      "properties": {
+        "format": {
+          "const": "riviera.bath-layouts-1"
+        }
+      },
+      "required": [
+        "bath_layouts"
+      ]
+    }
+  ]
+}

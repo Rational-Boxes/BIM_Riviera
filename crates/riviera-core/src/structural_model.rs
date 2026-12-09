@@ -93,7 +93,7 @@ pub fn distill(store: &Store) -> Result<Distilled> {
                 format!("{material} has no modulus of elasticity in the library"),
             )
         })? * 1e6;
-        let g = lib.properties.get("G_MPa").map_or(e / 2.6, |g| g * 1e6);
+        let g = lib.properties.get("G_MPa").map_or(e / crate::structure_standards::material_fallbacks().shear_divisor, |g| g * 1e6);
         let props = ty.properties();
         let n = |g: &str| node_key.get(g).cloned().unwrap_or_default();
         let a = guid_of(store, m.nodes[0]);

@@ -59,12 +59,14 @@ pub enum Style {
 }
 
 impl Style {
-    /// IBC Table 1004.5's net area an occupant (ft²) and what it is for.
+    /// IBC Table 1004.5's net area an occupant (ft²) and what it is for — configured
+    /// (`retail.seating.factors`).
     fn factor(self) -> (f64, &'static str) {
+        let f = &crate::retail_standards::seating().factors;
         match self {
-            Style::Theatre => (7.0, "concentrated, chairs only"),
-            Style::Reception => (5.0, "standing space"),
-            _ => (15.0, "unconcentrated, tables and chairs"),
+            Style::Theatre => (f.theatre_ft2, "concentrated, chairs only"),
+            Style::Reception => (f.reception_ft2, "standing space"),
+            _ => (f.tables_ft2, "unconcentrated, tables and chairs"),
         }
     }
 }
@@ -367,11 +369,19 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
     let (factor, what) = p.style.factor();
     let code_load = (area / (factor * FT2)).floor() as u32;
     let design_load = code_load.max(seats as u32);
-    let exits_needed = match design_load {
-        0..=49 => 1,
-        50..=500 => 2,
-        501..=1000 => 3,
-        _ => 4,
+    let exits_needed = {
+        let bands = &crate::retail_standards::seating().exits_bands;
+        let mut n = bands.last().map_or(1, |b| b[2]);
+        for b in bands {
+            if design_load >= b[0] && design_load <= b[1] {
+                n = b[2];
+                break;
+            }
+        }
+        if design_load > bands.last().map_or(0, |b| b[1]) {
+            n = bands.last().map_or(1, |b| b[2] + 1);
+        }
+        n
     };
     let s = txn.store().clone();
     let doors: Vec<f64> = crate::inserts::placed(&s)
@@ -385,7 +395,11 @@ pub(crate) fn layout(txn: &mut Transaction<'_>, p: LayoutParams) -> Result<Layou
         })
         .map(|d| d.recipe.width.unwrap_or(d.ty.width) / IN)
         .collect();
-    let per = if p.sprinklered.unwrap_or(true) { 0.15 } else { 0.2 };
+    let per = if p.sprinklered.unwrap_or(true) {
+        crate::retail_standards::seating().egress_per_occupant.sprinklered_in
+    } else {
+        crate::retail_standards::seating().egress_per_occupant.unsprinklered_in
+    };
     let width_needed = f64::from(design_load) * per;
     let width: f64 = doors.iter().sum();
     let mut findings = Vec::new();

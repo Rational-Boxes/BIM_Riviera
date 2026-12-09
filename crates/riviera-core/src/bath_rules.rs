@@ -42,15 +42,15 @@ pub const ACCESSIBLE_KEY: &str = "rxd:bath_accessible";
 
 /// The published pack schema (MIT).
 pub const SCHEMA: &str = include_str!("../../../schemas/bath/riviera.bath-rules-1.schema.json");
-const SHIPPED: &[&str] = &[
-    include_str!("../../../schemas/bath/packs/us_plumbing.json"),
-    include_str!("../../../schemas/bath/packs/us_nkba.json"),
-    include_str!("../../../schemas/bath/packs/ada_2010.json"),
-    include_str!("../../../schemas/bath/packs/england_adm.json"),
-    include_str!("../../../schemas/bath/packs/uk_workplace.json"),
-    include_str!("../../../schemas/bath/packs/uk_bs7671.json"),
-    include_str!("../../../schemas/bath/packs/us_spa.json"),
-    include_str!("../../../schemas/bath/packs/us_nec.json"),
+const SHIPPED: &[(&str, &str)] = &[
+    ("us_plumbing", include_str!("../../../schemas/bath/packs/us_plumbing.json")),
+    ("us_nkba", include_str!("../../../schemas/bath/packs/us_nkba.json")),
+    ("ada_2010", include_str!("../../../schemas/bath/packs/ada_2010.json")),
+    ("england_adm", include_str!("../../../schemas/bath/packs/england_adm.json")),
+    ("uk_workplace", include_str!("../../../schemas/bath/packs/uk_workplace.json")),
+    ("uk_bs7671", include_str!("../../../schemas/bath/packs/uk_bs7671.json")),
+    ("us_spa", include_str!("../../../schemas/bath/packs/us_spa.json")),
+    ("us_nec", include_str!("../../../schemas/bath/packs/us_nec.json")),
 ];
 
 /// How far either side of a fixture a side wall is looked for.
@@ -382,25 +382,30 @@ pub fn parse(v: &Value) -> Result<Pack> {
     Ok(pack)
 }
 
-/// The packs that ship with Riviera.
+/// The packs that ship with Riviera: runtime files when an installed/user `rules/bath/` tree
+/// exists (correctable without recompiling), else the embedded copies.
 pub fn shipped() -> &'static [Pack] {
     static P: OnceLock<Vec<Pack>> = OnceLock::new();
-    P.get_or_init(|| SHIPPED.iter().map(|t| parse(&serde_json::from_str(t).expect("a shipped pack is JSON")).expect("a shipped pack is valid")).collect())
+    P.get_or_init(|| crate::standards_data::shipped_packs("bath", SHIPPED, parse).expect("shipped packs are valid"))
 }
 
 fn project(store: &Store) -> Option<&crate::element::Element> {
     store.iter().find(|e| e.class == "IfcProject")
 }
 
-/// The project's own packs.
-pub fn project_packs(store: &Store) -> Vec<Pack> {
-    project(store).and_then(|e| e.param(PACKS_KEY)).and_then(|v| serde::Deserialize::deserialize(v).ok()).unwrap_or_default()
+/// The project's own packs, validated: a corrupt stored pack is a loud `bath.pack_schema`
+/// error naming it, never a silent empty (survey §2.5).
+pub fn project_packs(store: &Store) -> Result<Vec<Pack>> {
+    let Some(v) = project(store).and_then(|e| e.param(PACKS_KEY)) else { return Ok(Vec::new()) };
+    let values: Vec<Value> = serde::Deserialize::deserialize(v)
+        .map_err(|e| bad("bath.pack_schema", format!("the project's stored packs are not a list: {e}")))?;
+    values.iter().map(parse).collect()
 }
 
 /// Every pack the project can use: the shipped ones, each replaced by a project pack of its id,
 /// then the project's others.
 pub fn available(store: &Store) -> Vec<Pack> {
-    let own = project_packs(store);
+    let own = project_packs(store).expect("the project's stored packs are valid");
     let mut out: Vec<Pack> = shipped().iter().map(|s| own.iter().find(|p| p.id == s.id).unwrap_or(s).clone()).collect();
     out.extend(own.into_iter().filter(|p| !shipped().iter().any(|s| s.id == p.id)));
     out
@@ -412,24 +417,12 @@ pub fn chosen(store: &Store) -> Option<Vec<String>> {
 }
 
 /// The packs chosen for a project that names none: from its building code and its
-/// accessibility rule set.
+/// accessibility rule set, configured in `schemas/codes/codes.json` (`selection.bath`,
+/// `selection.bath_ada`), not compiled here.
 pub fn automatic(store: &Store) -> Vec<String> {
-    use crate::codes::Code;
-    let mut out = Vec::new();
-    match crate::codes::settings(store).code {
-        Code::Ibc | Code::Irc => {
-            out.push("us_plumbing".to_owned());
-            out.push("us_spa".to_owned());
-            out.push("us_nec".to_owned());
-        }
-        Code::UkAdk => {
-            out.push("england_adm".to_owned());
-            out.push("uk_bs7671".to_owned());
-        }
-        _ => {}
-    }
+    let mut out = crate::codes::domain_selection("bath", crate::codes::settings(store).code);
     if crate::clearances::rule_set(store) == crate::clearances::RuleSet::Ada2010 {
-        out.push("ada_2010".to_owned());
+        out.extend(crate::codes::flat_selection("bath_ada"));
     }
     out
 }
@@ -1218,7 +1211,7 @@ pub struct NoParams {}
 /// The packs available (`bath.rule_packs`).
 pub fn rule_packs(store: &Store) -> Vec<PackInfo> {
     let in_use: Vec<String> = active(store).into_iter().map(|p| p.id).collect();
-    let own = project_packs(store);
+    let own = project_packs(store).expect("the project's stored packs are valid");
     available(store)
         .into_iter()
         .map(|p| PackInfo { in_use: in_use.contains(&p.id), shipped: !own.iter().any(|o| o.id == p.id), pack: p })
@@ -1271,7 +1264,7 @@ pub struct AddPackParams {
 /// (`bath.add_rule_pack`).
 pub(crate) fn add_rule_pack(txn: &mut Transaction<'_>, p: AddPackParams) -> Result<String> {
     let pack = parse(&p.pack)?;
-    let mut own = project_packs(txn.store());
+    let mut own = project_packs(txn.store())?;
     own.retain(|o| o.id != pack.id);
     let id = pack.id.clone();
     own.push(pack);
@@ -1292,7 +1285,7 @@ pub struct RemovePackParams {
 /// Removes one of the project's own packs (`bath.remove_rule_pack`); a shipped pack it replaced
 /// comes back.
 pub(crate) fn remove_rule_pack(txn: &mut Transaction<'_>, p: RemovePackParams) -> Result<()> {
-    let mut own = project_packs(txn.store());
+    let mut own = project_packs(txn.store())?;
     let before = own.len();
     own.retain(|o| o.id != p.id);
     if own.len() == before {
@@ -2334,10 +2327,10 @@ mod tests {
 
     #[test]
     fn a_pack_breaking_the_schema_is_refused() {
-        let mut v: Value = serde_json::from_str(SHIPPED[0]).unwrap();
+        let mut v: Value = serde_json::from_str(SHIPPED[0].1).unwrap();
         v["zones"][0]["across"][0][0] = "middle".into();
         assert_eq!(parse(&v).unwrap_err().code, "bath.pack_schema");
-        let mut v: Value = serde_json::from_str(SHIPPED[2]).unwrap();
+        let mut v: Value = serde_json::from_str(SHIPPED[2].1).unwrap();
         v["distances"][0]["min"] = 0.6.into();
         assert_eq!(parse(&v).unwrap_err().code, "bath.pack_range");
     }
