@@ -158,6 +158,27 @@ receptacles) wherever a host path exists. Unit-array-specific behavior
 even/odd handing, MEP connection per §4) layers on the shared placement
 computation unchanged; only the path source widens.
 
+Host-following placements need additional placement parameters, beyond
+the path itself:
+
+- **Offset from the host** (m): how far out from the host face/line each
+  copy sits — e.g. a sconce proud of the wall, units clear of a corridor
+  face. Path arrays already carry a lateral offset; unit arrays carry
+  the corridor width. One offset concept, signed by side.
+- **Height up the host** (m above the host's base, or above the level
+  for floor/ceiling hosts): e.g. lights at X height up the wall,
+  diffusers at ceiling height. For host-edge paths this is the host's
+  top plus an offset (path arrays' `Height::HostTop` model); for wall
+  hosts it is a height along the wall, independent of the copy's own
+  geometry origin where the template allows.
+- **Facing host-relative:** copies face the host, face away from it, or
+  follow the path (orientation §3.2), so wall-mounted copies turn with
+  a curved or angled host.
+- **Grow/shrink with the host:** when the host moves or resizes, offsets
+  and heights are preserved (the copy re-hosts), rather than staying at
+  absolute coordinates — the same parametric following as the path
+  itself.
+
 ### 3.3 Fitting a non-multiple path (automated suggestion)
 
 When the space or path to be filled is not an even multiple of the
