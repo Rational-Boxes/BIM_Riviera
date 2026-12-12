@@ -49,8 +49,11 @@ wall.
 - Mirroring follows copy order along the array (1st, 2nd, 3rd, … per
   side, per level), independent of exclusions and variants: exclusions
   skip a bay without renumbering the parity of the rest.
-- Whether a specific bay may be forced mirrored or unmirrored by hand
-  (for example at a core or a corner) is an open question (§6).
+- **Manual override (accepted):** a specific bay may be forced mirrored
+  or unmirrored by hand (for example at a core, a corner, or an
+  accessible room), overriding its positional parity without disturbing
+  the parity of the other copies. Overrides are stored per copy in the
+  array recipe and survive array edits that do not move that bay.
 
 ### 3.2 One duplication engine, two uses
 
@@ -191,9 +194,10 @@ entire module and offers to enter module edit mode.
   modules, with what diversity), and who owns the trunk elements?
 - In isolation view, is the rest of the model hidden or translucent by
   default, and can the user switch views without leaving the edit mode?
-- Even/odd mirroring (§3.1): may a single bay be forced mirrored or
-  unmirrored by hand (at a core, a corner, an accessible room), or is
-  parity purely positional in the array?
+- Even/odd mirroring (§3.1): manual per-bay override is accepted — how
+  is it invoked in the window (per-copy command, Properties toggle,
+  click with a modifier), and does an override follow its bay when the
+  array is re-laid out (count/pitch/path changes) or reset?
 - Unification (§3.2): which mechanism owns path following — do unit
   arrays gain polyline/wall/boundary following through the shared core,
   and do path arrays gain bay templates, merging, and numbering — or
