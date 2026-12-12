@@ -182,17 +182,23 @@ leaving a remainder gap or an overhang:
 - **Re-suggest on change.** When a followed path changes length (a wall
   moves, a polyline is edited), the fit is re-evaluated and a fresh
   suggestion is offered if the stored fit no longer divides evenly.
-- **Bay exceeds space — flag it (decided).** If a bay does not fit the
-  available space — its width/pitch exceeds the usable length, a
-  stretched fit would resize it past the available space (or past a
-  tolerance), or a copy's footprint extends beyond the path end or
-  region boundary — that is a problem to flag to the user, quantified
-  (by how much it exceeds, and where), via the suggestions banner
-  (`SUGGESTIONS_UI.md`). It is never silently clipped, overflowed, or
-  dropped. The flag offers remedies: reduce the count, adjust the
-  pitch, pick a different fit, exclude the offending bay, or override
-  the tolerance explicitly for this case. Planar cells likewise (§4):
-  a cell larger than the usable extent flags rather than vanishing.
+- **Copy exceeds its space — flag it (decided).** If a duplicated
+  copy does not fit the space available to it — a bay whose
+  width/pitch exceeds the usable length, a stretched fit that would
+  resize it past the available space (or past a tolerance), or any
+  copy partially overlapping past its host, path end, or region
+  boundary (a lighting fixture hanging partly off the end of its
+  wall, a luminaire half beyond the ceiling edge, a unit footprint
+  crossing the room boundary) — that is a problem to flag to the
+  user, quantified (by how much it exceeds, and where), via the
+  suggestions banner (`SUGGESTIONS_UI.md`). It is never silently
+  clipped, overflowed, or dropped. The flag offers remedies: reduce
+  the count, adjust the pitch, pick a different fit, exclude/move the
+  offending copy, re-host it, or override the tolerance explicitly
+  for this case. Planar cells likewise (§4): a cell larger than the
+  usable extent, or only partially overlapping the region, flags
+  rather than vanishing (subject to an explicitly chosen partial-cell
+  policy, §4, whose dropped/clipped count is still reported).
 - **Precision is a model parameter (decided).** The rounding/precision
   applied to suggested pitches and fits is user-defined as a model
   parameter, not hard-coded. The suggestion is presented at that
@@ -305,7 +311,11 @@ roof, tiles over a floor. A planar array is two 1D distributions
   cells, resize cells evenly, or drop them — is an explicit array
   option (today rebar fabric clips, precast fabric resizes, seating
   drops; §3), selected case-by-case per array in the user interface
-  rather than fixed by a global default. Per-axis anchoring and
+  rather than fixed by a global default; a copy only partially
+  overlapping the region or its host edge (e.g. a fixture partly off
+  the end of a wall) is flagged per §2 unless that policy was
+  explicitly chosen, in which case the affected count is reported.
+  Per-axis anchoring and
   justification are likewise user-selectable per array in the user
   interface. Line items (bars, wires) instead fragment at holes and
   boundaries, dropping fragments below a minimum length (rebar
@@ -354,9 +364,11 @@ Examples:
   for the existing features.
 - Fitting (§2) — precision **decided:** user-defined precision as a
   model parameter, overridable case-by-case in the suggestion review
-  UI. Stretches **decided:** if a bay exceeds the available space, flag
-  it to the user as a problem, quantified, with remedies — never
-  silently clip, overflow, or drop (§2). Remaining: the default
+  UI. Stretches **decided:** if a copy (bay or other duplicate, e.g. a
+  fixture partly off the end of its wall) exceeds the available space
+  or only partially overlaps its host/region, flag it to the user as
+  a problem, quantified, with remedies — never silently clip,
+  overflow, or drop (§2). Remaining: the default
   tolerance a stretch may reach before the flag becomes blocking.
 - Planar arrays (§4) — **decided:** the far-edge policy (clip,
   resize-even, or drop partial cells) and per-axis anchoring /
