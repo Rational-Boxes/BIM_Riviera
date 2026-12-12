@@ -451,6 +451,35 @@ standards configuration, adjustable without recompiling; which trunk
 sizing rules apply by default, and who owns trunk elements, remain
 open (§6).
 
+**Automated sizing suggestions.** Each underflow or overflow-side flag
+carries a computed suggestion, not just a warning:
+
+- **Offer the size increase.** For a flagged pipe or duct segment (or
+  the run of segments upstream of the starved copies), suggest
+  increasing to the next size — or the smallest size from the sizing
+  table — that meets the flow, velocity, and pressure-drop targets at
+  the modeled (diversified) demand. The suggestion names the segments
+  affected, the current and suggested sizes, and the predicted result
+  (new velocity, pressure drop, and flow delivered at the previously
+  starved copies), so the user accepts an informed change.
+- **User confirms; nothing resizes silently.** Accepting applies the
+  size to those segments and re-runs the flow model: if the bottleneck
+  simply moves downstream, a fresh suggestion is offered for the next
+  segment(s) — iteratively, until the flag clears or the user stops.
+  Dismissing keeps the flag visible with its shortfall quantified.
+- **When size alone cannot fix it:** if a bigger size is blocked (a
+  sizing restriction such as maximum width/height or the terminal's
+  connector size, or the largest table size still underflows), the
+  suggestion says so and offers the alternatives instead — a parallel
+  run, a re-routed or additional trunk, or raised source
+  pressure/capacity — each with its predicted effect.
+- **Applies across systems:** air ducts (terminal starvation by
+  velocity/friction), water and hydronic pipe (pressure drop to the
+  index copy), fire-suppression branch lines (per-head discharge,
+  §3.4), and drainage by slope/capacity where modeled. Accepted sizes
+  are stored in the segment/system recipes and re-suggested if a later
+  array change re-creates the shortfall.
+
 ## 5. Editing a module
 
 Editing a module needs to be a specific edit mode for editing the elements
