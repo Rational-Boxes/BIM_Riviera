@@ -130,6 +130,36 @@ for unit arrays. New duplication features (following space boundaries,
 forced per-bay handedness, trunk generation in §4) are added to the
 base or the owning adapter — never as a third duplication mechanism.
 
+### 3.3 Fitting a non-multiple path (automated suggestion)
+
+When the space or path to be filled is not an even multiple of the
+duplicated component — a bay pitch, a fixed spacing, a count — the
+duplication should offer an automated fit suggestion instead of silently
+leaving a remainder gap or an overhang:
+
+- **Report the mismatch.** Placing an array (or changing its path,
+  pitch, count, or start) reports how the available length divides:
+  usable length, number of whole copies, and the leftover remainder
+  (start, end, or split, per the justification).
+- **Suggest a resize.** Offer to resize for fitting, as alternatives:
+  1. **Stretch evenly** — keep the copy count and divide the usable
+     length evenly (path arrays' maximum/minimum-spacing modes already
+     do this; unit arrays offer it as an explicit fit).
+  2. **Adjust the pitch** — keep the bay template, change the pitch to
+     an even divisor of the usable length (rounded to a sensible
+     precision the user can accept or edit).
+  3. **Adjust the count** — add or drop copies at the bay pitch and
+     report the resulting leftover.
+  4. **Absorb as margins** — keep count and pitch, distribute the
+     remainder as start/end insets (justification).
+- **User confirms.** The suggestion is offered, never applied silently:
+  the user picks an alternative (or dismisses it and keeps the
+  remainder), and the chosen fit is stored in the array recipe so it
+  re-evaluates when the path changes.
+- **Re-suggest on change.** When a followed path changes length (a wall
+  moves, a polyline is edited), the fit is re-evaluated and a fresh
+  suggestion is offered if the stored fit no longer divides evenly.
+
 ## 4. MEP interconnects and openings
 
 The model also needs to implement automation for MEP interconnects,
@@ -168,3 +198,6 @@ entire module and offers to enter module edit mode.
   arrays gain polyline/wall/boundary following through the shared core,
   and do path arrays gain bay templates, merging, and numbering — or
   does one subsume the other?
+- Fitting (§3.3): what rounding/precision applies to a suggested pitch,
+  and are stretches bounded (a bay may not resize past a tolerance
+  without an explicit override)?
