@@ -36,6 +36,48 @@ follow. These include polylines, wall elements, and space boundaries.
 The main use case is to model a modular space, like a hotel room or an
 apartment, and duplicate it to fill the specified volumes of the model.
 
+### 3.1 Even/odd mirroring (handing)
+
+A duplicate array may mirror every other copy — odd copies mirrored,
+even copies not (or the reverse) — so neighbors share walls and services
+and mirrored pairs face each other. This is the hotel's mode: rooms
+alternate handedness down the corridor, each pair sharing one demising
+wall.
+
+- Mirroring is a per-array handing option (`alternate` vs. `none`), off
+  by default unless the array opts in.
+- Mirroring follows copy order along the array (1st, 2nd, 3rd, … per
+  side, per level), independent of exclusions and variants: exclusions
+  skip a bay without renumbering the parity of the rest.
+- Whether a specific bay may be forced mirrored or unmirrored by hand
+  (for example at a core or a corner) is an open question (§6).
+
+### 3.2 One duplication engine, two uses
+
+Two duplication mechanisms exist today and overlap substantially:
+
+- **Unit arrays** (`modular_units.rs`): a bay-typed module (a group type
+  with a bay) placed bay-to-bay along a straight corridor line, one or
+  both sides, over a range of levels, with exclusions, even/odd
+  mirroring, per-level numbering, variant types, wall merging, and MEP
+  connection (§4). This is the hotel's mechanism.
+- **Path arrays** (`path_arrays.rs`): a component repeated along a path
+  — drawn polyline/arc/spline, a wall's or grid's location line, or a
+  host's edges — remaining parametric when the path element changes,
+  with number/fixed/max/min spacing, corner handling, orientation
+  (follow/fixed/outward/inward), seeded variation, and per-member
+  exclude/restore. Mirroring per se is not offered; orientation and
+  placement are.
+
+Both should converge on one duplication engine: one path-following and
+distribution core (path sources, spacing modes, corners, orientation,
+exclusions), with module behavior layered on top (bay templates,
+merging, numbering, variants, MEP connection, even/odd handing). The
+unification must not regress either surface: path arrays keep following
+picked elements and regenerating; unit arrays keep merging, numbering,
+and connecting. Until unified, new duplication work should extend the
+shared core rather than grow a third mechanism.
+
 ## 4. MEP interconnects and openings
 
 The model also needs to implement automation for MEP interconnects,
@@ -67,3 +109,10 @@ entire module and offers to enter module edit mode.
   modules, with what diversity), and who owns the trunk elements?
 - In isolation view, is the rest of the model hidden or translucent by
   default, and can the user switch views without leaving the edit mode?
+- Even/odd mirroring (§3.1): may a single bay be forced mirrored or
+  unmirrored by hand (at a core, a corner, an accessible room), or is
+  parity purely positional in the array?
+- Unification (§3.2): which mechanism owns path following — do unit
+  arrays gain polyline/wall/boundary following through the shared core,
+  and do path arrays gain bay templates, merging, and numbering — or
+  does one subsume the other?
