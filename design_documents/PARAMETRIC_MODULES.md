@@ -78,6 +78,58 @@ picked elements and regenerating; unit arrays keep merging, numbering,
 and connecting. Until unified, new duplication work should extend the
 shared core rather than grow a third mechanism.
 
+#### Proposed structure: a shared duplication base
+
+The two mechanisms overlap substantially (each is roughly 1,100 lines).
+The shared logic should be factored into one base — a `duplication`
+module in `riviera-core` — with the two features as thin adapters over
+it. What belongs where:
+
+**Shared base (extracted once, used by both):**
+
+- Path geometry: sampling drawn polylines, arcs and splines; picked
+  wall/grid location lines; host boundary loops; cumulative lengths;
+  point-and-tangent at a distance along the path, with corner bisectors.
+  (Today path arrays own this fully; unit arrays reimplement the
+  straight-line case inline.)
+- Distribution: number / fixed / maximum-spacing / minimum-spacing
+  modes, justification (start/end/centre), include-start/end, insets,
+  and corner handling (through / every corner / skip). (Today path
+  arrays own this; unit arrays walk bays with pitch/start/exclusions.)
+- Placement computation: distances along the path → copy points,
+  rotations, and mirrored flags, honoring exclusions. Seeded per-copy
+  variation (turn/scale/jitter/choice) lives here too.
+- Bookkeeping: recipe read/write, element resolution, member
+  exclude/restore bookkeeping, and transform (move/rotate/mirror) of
+  drawn paths.
+
+**Shared with parameters (one engine, options):**
+
+- Path source: drawn, element, or host edges. A unit array's straight
+  corridor segment is the degenerate drawn case, not a separate path
+  type (`modular_units.rs` `path: [[f64; 2]; 2]`).
+- Orientation: follow / fixed / outward / inward, plus offset. Unit
+  arrays' corridor offset and left/right/both sides become offset
+  variants of the same options.
+- Handing (§3.1): even/odd mirroring as a placement option in the
+  shared core. Path arrays gain it by inheriting the option; unit
+  arrays keep its current positional parity semantics within it.
+
+**Stays in each adapter (domain behavior, not base):**
+
+- Unit arrays: bay/group templates, wall merging and rehosting,
+  per-level numbering, variant types, multi-level placement, and
+  `unit.connect` MEP (§4).
+- Path arrays: component sources (with weights), mesh regeneration from
+  the path, and unarray-to-independent-copies.
+
+Each adapter consumes the base's computed placements (points,
+rotations, mirrored flags, indices) and applies its own realization:
+mesh copies for path arrays, group copies with merging and numbering
+for unit arrays. New duplication features (following space boundaries,
+forced per-bay handedness, trunk generation in §4) are added to the
+base or the owning adapter — never as a third duplication mechanism.
+
 ## 4. MEP interconnects and openings
 
 The model also needs to implement automation for MEP interconnects,
