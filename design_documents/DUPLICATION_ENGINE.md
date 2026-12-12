@@ -28,7 +28,12 @@ merging, numbering, variants, MEP connection, even/odd handing). The
 unification must not regress either surface: path arrays keep following
 picked elements and regenerating; unit arrays keep merging, numbering,
 and connecting. Until unified, new duplication work should extend the
-shared core rather than grow a third mechanism.
+shared core rather than grow a third mechanism. **Decided:** overlapping
+features become available to both systems — a capability implemented
+in the shared base (richer path following, distribution modes,
+handedness, fitting, planar arrays) serves unit arrays and path
+arrays alike; the adapters keep only their domain behavior (§1
+"Stays in each adapter" below).
 
 ### Proposed structure: a shared duplication base
 
@@ -164,8 +169,8 @@ leaving a remainder gap or an overhang:
      length evenly (path arrays' maximum/minimum-spacing modes already
      do this; unit arrays offer it as an explicit fit).
   2. **Adjust the pitch** — keep the bay template, change the pitch to
-     an even divisor of the usable length (rounded to a sensible
-     precision the user can accept or edit).
+     an even divisor of the usable length (rounded to the precision
+     below, which the user can accept or edit).
   3. **Adjust the count** — add or drop copies at the bay pitch and
      report the resulting leftover.
   4. **Absorb as margins** — keep count and pitch, distribute the
@@ -177,6 +182,12 @@ leaving a remainder gap or an overhang:
 - **Re-suggest on change.** When a followed path changes length (a wall
   moves, a polyline is edited), the fit is re-evaluated and a fresh
   suggestion is offered if the stored fit no longer divides evenly.
+- **Precision is a model parameter (decided).** The rounding/precision
+  applied to suggested pitches and fits is user-defined as a model
+  parameter, not hard-coded. The suggestion is presented at that
+  precision, and the user may override the precision case-by-case in
+  the suggestion review UI (`SUGGESTIONS_UI.md`) without changing the
+  model parameter.
 
 ## 3. Applying duplication to other subsystems (survey)
 
@@ -282,7 +293,10 @@ roof, tiles over a floor. A planar array is two 1D distributions
   footprint) lies in the region; the far-edge policy — clip partial
   cells, resize cells evenly, or drop them — is an explicit array
   option (today rebar fabric clips, precast fabric resizes, seating
-  drops; §3). Line items (bars, wires) instead fragment at holes and
+  drops; §3), selected case-by-case per array in the user interface
+  rather than fixed by a global default. Per-axis anchoring and
+  justification are likewise user-selectable per array in the user
+  interface. Line items (bars, wires) instead fragment at holes and
   boundaries, dropping fragments below a minimum length (rebar
   precedent).
 - **Exclusions:** per-cell exclude/restore by index, plus automatic
@@ -320,13 +334,18 @@ Examples:
 
 ## 5. Open questions
 
-- Unification (§1): which mechanism owns path following — do unit
-  arrays gain polyline/wall/boundary following through the shared core,
-  and do path arrays gain bay templates, merging, and numbering — or
-  does one subsume the other?
-- Fitting (§2): what rounding/precision applies to a suggested pitch,
-  and are stretches bounded (a bay may not resize past a tolerance
-  without an explicit override)?
-- Planar arrays (§4): what is the default far-edge policy (clip,
-  resize-even, or drop partial cells), and which anchoring/justification
-  is default per axis?
+- Unification (§1) — **decided:** overlapping features become available
+  to both systems. Path following (polyline/wall/boundary/host edges,
+  §1), distribution, handedness, fitting, and planar placement live in
+  the shared base for unit arrays and path arrays alike; neither
+  mechanism subsumes the other — each adapter keeps only its domain
+  behavior. Remaining, when the work is scheduled: migration sequencing
+  for the existing features.
+- Fitting (§2) — precision **decided:** user-defined precision as a
+  model parameter, overridable case-by-case in the suggestion review
+  UI. Remaining: are stretches bounded (a bay may not resize past a
+  tolerance without an explicit override)?
+- Planar arrays (§4) — **decided:** the far-edge policy (clip,
+  resize-even, or drop partial cells) and per-axis anchoring /
+  justification are user-selectable preferences, chosen case-by-case
+  per array in the user interface; there is no fixed global default.
