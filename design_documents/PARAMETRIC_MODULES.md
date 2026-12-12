@@ -292,8 +292,10 @@ plane following, distribution, fitting, exclusion, and numbering hooks.
     their ceiling/wall host recipes, and the code parameters live in
     runtime standards configuration so the authority having
     jurisdiction's values can be adjusted without recompiling.
-  - Which code basis and hazard classes apply (and whether hydraulic
-    confirmation joins spacing confirmation) is an open question (§6).
+  - Hydraulic confirmation joins placement confirmation: each head's
+    required discharge (K-factor at available pressure) is flow-modeled
+    per §4.1, and underflow at any head flags the grid. Which code basis
+    and hazard classes apply remains an open question (§6).
 - **Lighting fixtures and devices** (`mep_lighting.rs`): fixtures,
   wall devices (0.3 m up), and wall fixtures (2.1 m) are single manual
   placements with per-category heights. Wall loops at fixed height and
@@ -406,6 +408,49 @@ are summed — automatically, without manual rework per duplicate.
 Openings in the modular component need to automatically join to the walls
 the duplicates are following, to merge the openings into the wall.
 
+### 4.1 Flow modeling and automatic flagging
+
+Parametric MEP systems include flow modeling: duplicated copies carry
+their connector flows (air-terminal preset flows, fixture loads,
+sprinkler demand by K-factor and pressure, electrical loads), and the
+flows rebuild automatically whenever the array or a module changes —
+copies added or removed, a module edited, a trunk re-routed — with no
+manual re-summing per duplicate. This reuses the existing network
+machinery rather than duplicating it: per-segment design flow as the
+sum of the terminals beyond it, with fixture-unit diversity where a
+table is set (`mep_sizing.rs`), friction/velocity sizing targets, and
+hydronic/network analysis (`mep_hydronic.rs`, `mep_network.rs`).
+
+Potentially underflowing (and related) conditions are flagged
+automatically, per segment, trunk, equipment item, and copy, with the
+shortfall quantified (required vs. available) and located:
+
+- **Underflow:** flow available at a segment, trunk, source equipment,
+  or terminal is less than the summed demand beyond it — a main sized
+  before copies were added, equipment capacity below the load it now
+  serves, or a terminal that cannot receive its connector flow at the
+  pressure available there. For sprinklers: a head whose available
+  pressure/flow cannot deliver its required discharge (§3.4).
+- **Overflow-side warnings:** velocity or pressure drop beyond the
+  sizing targets or restrictions, and parallel branches starved or
+  over-fed relative to each other (flow imbalance between branches
+  serving identical copies).
+- **Open or dead ends:** copies left with unconnected connectors,
+  zero-flow terminals where demand is expected, or flow into a closed
+  end with no outlet.
+- **Electrical analogue:** circuit or panel load exceeding its
+  breaker's or panel's capacity after bulk placement (§3.4).
+
+Flags follow the §3.3 pattern: reported, never silently absorbed. A
+flag offers remedies for the user to confirm — upsize the flagged
+segment to the smallest size meeting its targets, raise or add source
+capacity, or re-route the trunk — and the chosen remedy is stored in
+the system recipe so it re-evaluates when the array changes. Diversity
+(fixture-unit curves, demand factors) and sizing targets are runtime
+standards configuration, adjustable without recompiling; which trunk
+sizing rules apply by default, and who owns trunk elements, remain
+open (§6).
+
 ## 5. Editing a module
 
 Editing a module needs to be a specific edit mode for editing the elements
@@ -439,9 +484,8 @@ entire module and offers to enter module edit mode.
   without an explicit override)?
 - Fire suppression (§3.4): which code basis, edition, and hazard /
   occupancy classes govern coverage, spacing, wall distance, and
-  obstruction rules — and is confirmation limited to placement
-  (coverage/spacing/obstructions), or must it also confirm hydraulics
-  per head (K-factor, pressure, flow)?
+  obstruction rules? (Hydraulic confirmation per head is included —
+  §4.1 flow modeling flags underflow.)
 - Planar arrays (§3.5): what is the default far-edge policy (clip,
   resize-even, or drop partial cells), and which anchoring/justification
   is default per axis?
