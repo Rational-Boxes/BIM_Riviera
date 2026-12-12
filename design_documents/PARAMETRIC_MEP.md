@@ -122,9 +122,14 @@ is **confirmed against the fire code** before it is accepted:
 
 ## 4. Open questions
 
+Both questions below **need expert review** and are logged in
+`EXPERT_REVIEW.md` for subject-matter experts to advise on: E-143
+(trunk sizing/ownership) and E-144 (fire-suppression code basis).
+
 - Which trunk-line sizing rules apply (the summed flow of how many
   modules, with what diversity), and who owns the trunk elements?
+  (Expert review: E-143.)
 - Fire suppression (§3): which code basis, edition, and hazard /
   occupancy classes govern coverage, spacing, wall distance, and
   obstruction rules? (Hydraulic confirmation per head is included —
-  §2 flow modeling flags underflow.)
+  §2 flow modeling flags underflow.) (Expert review: E-144.)
