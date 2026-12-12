@@ -133,6 +133,31 @@ for unit arrays. New duplication features (following space boundaries,
 forced per-bay handedness, trunk generation in §4) are added to the
 base or the owning adapter — never as a third duplication mechanism.
 
+#### Enhancement: unit arrays on richer host geometry
+
+Through the shared base, unit arrays should support the same host
+geometry path arrays already follow, not only a straight corridor line:
+
+- **Drawn paths:** polylines (with corners), arcs and splines — e.g.
+  bays following a curved or L-shaped corridor.
+- **Picked elements:** a wall's location line (straight or curved) or a
+  grid line, followed parametrically: place the array, then move the
+  wall and the copies follow.
+- **Host edges:** a floor's, ceiling's or deck's boundary loop (closed),
+  copies on the host's top — e.g. a ring of units or fixtures around a
+  space.
+- **Space boundaries:** a room's boundary, for duplicates that fill a
+  space (§2) rather than a corridor.
+
+The motivating example beyond rooms: an array of lighting elements
+along a wall — sconces or luminaires at a fixed pitch or fitted count
+(§3.3), hosted on the wall face, following it when it moves. The same
+applies to other repeated services and fittings (diffusers, sprinklers,
+receptacles) wherever a host path exists. Unit-array-specific behavior
+(bay templates, merging into followed walls, numbering, variants,
+even/odd handing, MEP connection per §4) layers on the shared placement
+computation unchanged; only the path source widens.
+
 ### 3.3 Fitting a non-multiple path (automated suggestion)
 
 When the space or path to be filled is not an even multiple of the
