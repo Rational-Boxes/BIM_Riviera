@@ -179,6 +179,26 @@ the path itself:
   absolute coordinates — the same parametric following as the path
   itself.
 
+Examples (host path + parameters → placement):
+
+- **Sconces along a wall:** host = the wall's location line; pitch
+  2.4 m (or fitted count, §3.3); offset 0.05 m proud of the face;
+  height 1.9 m up the wall; facing away from the wall. Move or shorten
+  the wall and the sconces re-host at the same pitch/height.
+- **Ceiling luminaires over a floor:** host = the floor's boundary loop
+  (closed); spacing by maximum-spacing mode (§3.3 fit); height = host
+  top (ceiling) less the luminaire's drop; facing down. Resize the
+  floor and the grid re-fits.
+- **Diffusers along a corridor:** host = the corridor line or the
+  ceiling edges; offset to the corridor centreline; height at ceiling
+  less drop (as the hotel's supply-air diffusers, §4); facing down,
+  then MEP-connected to the corridor main.
+- **Hotel rooms along a curved corridor wall:** host = the wall's
+  curved location line; offset = corridor width/2 (signed by side);
+  height = level (the bay's own geometry stands on the floor); facing
+  along the path, with even/odd handing (§3.1) and openings merged into
+  the followed wall (§4).
+
 ### 3.3 Fitting a non-multiple path (automated suggestion)
 
 When the space or path to be filled is not an even multiple of the
