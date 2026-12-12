@@ -192,7 +192,13 @@ leaving a remainder gap or an overhang:
   crossing the room boundary) — that is a problem to flag to the
   user, quantified (by how much it exceeds, and where), via the
   suggestions banner (`SUGGESTIONS_UI.md`). It is never silently
-  clipped, overflowed, or dropped. The flag offers remedies: reduce
+  clipped, overflowed, or dropped. Flagging is graduated by a
+  tolerance (a user-defined model parameter, like precision): within
+  tolerance the state is a **warning** (advisory, the copy stays
+  placed); beyond tolerance it becomes a **model error** (surfaced as
+  an error on the model, first in the banner queue, until remedied or
+  explicitly overridden for that case, which returns it to a warning).
+  The flag offers remedies: reduce
   the count, adjust the pitch, pick a different fit, exclude/move the
   offending copy, re-host it, or override the tolerance explicitly
   for this case. Planar cells likewise (§4): a cell larger than the
@@ -368,8 +374,10 @@ Examples:
   fixture partly off the end of its wall) exceeds the available space
   or only partially overlaps its host/region, flag it to the user as
   a problem, quantified, with remedies — never silently clip,
-  overflow, or drop (§2). Remaining: the default
-  tolerance a stretch may reach before the flag becomes blocking.
+  overflow, or drop (§2). Tolerance **decided:** flagging is graduated
+  — within tolerance a warning, beyond tolerance a model error (§2).
+  Remaining: the shipped default value of the tolerance model
+  parameter.
 - Planar arrays (§4) — **decided:** the far-edge policy (clip,
   resize-even, or drop partial cells) and per-axis anchoring /
   justification are user-selectable preferences, chosen case-by-case

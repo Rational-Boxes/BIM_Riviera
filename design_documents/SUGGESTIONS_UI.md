@@ -32,9 +32,11 @@ status bar.
   suggestion that recurs after a model edit reappears in the banner.
   Applying a suggestion clears it and surfaces the next queued one.
 - **Queue, by severity.** Simultaneous suggestions queue rather than
-  stacking dialogs: the banner shows the most important first (code
-  violations, then underflows, then fit remainders, as a working
-  order) with a "+N more" count; Review lists the whole queue.
+  stacking dialogs: the banner shows the most important first
+  (model errors — e.g. a copy exceeding its space beyond tolerance,
+  `DUPLICATION_ENGINE.md` §2 — then code violations, then underflows,
+  then fit warnings/remainders, as a working order) with a "+N more"
+  count; Review lists the whole queue.
 - **Persistent, not nagging:** suggestions are recomputed as the model
   changes; resolved ones disappear, outstanding ones stay listed in
   the status bar count until applied or fixed by editing. Hard errors
