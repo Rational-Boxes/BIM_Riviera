@@ -182,6 +182,17 @@ leaving a remainder gap or an overhang:
 - **Re-suggest on change.** When a followed path changes length (a wall
   moves, a polyline is edited), the fit is re-evaluated and a fresh
   suggestion is offered if the stored fit no longer divides evenly.
+- **Bay exceeds space — flag it (decided).** If a bay does not fit the
+  available space — its width/pitch exceeds the usable length, a
+  stretched fit would resize it past the available space (or past a
+  tolerance), or a copy's footprint extends beyond the path end or
+  region boundary — that is a problem to flag to the user, quantified
+  (by how much it exceeds, and where), via the suggestions banner
+  (`SUGGESTIONS_UI.md`). It is never silently clipped, overflowed, or
+  dropped. The flag offers remedies: reduce the count, adjust the
+  pitch, pick a different fit, exclude the offending bay, or override
+  the tolerance explicitly for this case. Planar cells likewise (§4):
+  a cell larger than the usable extent flags rather than vanishing.
 - **Precision is a model parameter (decided).** The rounding/precision
   applied to suggested pitches and fits is user-defined as a model
   parameter, not hard-coded. The suggestion is presented at that
@@ -343,8 +354,10 @@ Examples:
   for the existing features.
 - Fitting (§2) — precision **decided:** user-defined precision as a
   model parameter, overridable case-by-case in the suggestion review
-  UI. Remaining: are stretches bounded (a bay may not resize past a
-  tolerance without an explicit override)?
+  UI. Stretches **decided:** if a bay exceeds the available space, flag
+  it to the user as a problem, quantified, with remedies — never
+  silently clip, overflow, or drop (§2). Remaining: the default
+  tolerance a stretch may reach before the flag becomes blocking.
 - Planar arrays (§4) — **decided:** the far-edge policy (clip,
   resize-even, or drop partial cells) and per-axis anchoring /
   justification are user-selectable preferences, chosen case-by-case
