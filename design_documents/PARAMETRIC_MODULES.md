@@ -21,7 +21,8 @@ interconnects, openings in host walls) follow automatically.
   elements are edited together, as one unit.
 - **Duplicate array:** the arrangement that places copies of a module
   across the project. A duplicate array follows lines or elements:
-  polylines, wall elements, and space boundaries.
+  polylines, wall elements, and space boundaries — or fills a plane
+  region in two dimensions (§3.5).
 - **Host following:** when a duplicate is placed along a wall or another
   host element, its openings join to that wall so the openings merge into
   the wall (the duplicate does not carry duplicate wall segments or
@@ -229,6 +230,171 @@ leaving a remainder gap or an overhang:
   moves, a polyline is edited), the fit is re-evaluated and a fresh
   suggestion is offered if the stored fit no longer divides evenly.
 
+### 3.4 Applying duplication to other subsystems (survey)
+
+The same parametric placement applies well beyond rooms. A survey of
+the current subsystems shows several that already re-implement parts of
+the duplication logic, are manual where an array would do, or would
+gain fit suggestions and host following from the shared base (§3.2).
+Each keeps its domain behavior as an adapter; the base supplies path /
+plane following, distribution, fitting, exclusion, and numbering hooks.
+
+**Already parametric — consolidate onto the base:**
+
+- **Rebar area and fabric systems** (`rebar_systems.rs`, `rebar.rs`):
+  area reinforcement is two independent 1D distributions (major/minor,
+  faces) over a shared host plane with boundary clipping, cover insets,
+  and hole fragmentation; MaximumSpacing already redistributes evenly
+  (§3.3). Catalogue fabric nests a sheet grid over a wire grid with
+  laps and stagger, but keeps fixed pitch with tail slack — no fit
+  suggestion. Precast custom fabric (`precast_fabric.rs`) instead
+  resizes sheets evenly to cover the piece exactly — an existing
+  precedent for §3.3 stretch. Mass-concrete volume reinforcement would
+  be repeated area sets spaced through the thickness: a stack of planar
+  arrays, placed and re-fitted parametrically instead of bar by bar.
+- **Curtain walling** (`curtain.rs`): mullion/transom spacing re-solves
+  FixedDistance / FixedNumber / Max / Min with justification — the same
+  distribution as the duplication core, reimplemented. Vents are
+  per-cell selections on that grid.
+- **Steel connection bolts** (`steel_detail.rs`, `steel_fab.rs`):
+  generic rect/circle bolt patterns on a face/work plane already follow
+  a member's move, but count and spacing are both given (no fit), there
+  is no edge-distance inset, no hole exclusion (a bolt outside the plate
+  fails silently), and patterns do not follow plate resize. The four
+  hardcoded connection generators (base plate anchors, shear plate,
+  end plate, gusset row) derive positions from member size — the only
+  steel code that truly fits its host — but each loop is its own
+  distribution. §3.5 unifies both.
+
+**Manual today — an array would automate placement:**
+
+- **Fire suppression — parametric sprinkler grids**
+  (`mep_sprinklers.rs`): heads are placed one at a time today (pendent
+  following the ceiling over the point, sidewall at a fixed 2.45 m,
+  upright at 3.0 m), and the type's coverage area is stored but never
+  used to space heads. The enhancement: parameterize fire suppression
+  so a room or ceiling outline generates a sprinkler grid and the grid
+  is **confirmed against the fire code** before it is accepted:
+  - Grid spacing and count derive from the head type's coverage area
+    and the space's occupancy/hazard parameters (maximum coverage per
+    head, maximum spacing, minimum distance to walls), with the §3.3
+    fit suggestion per axis when the room does not divide evenly.
+  - Every generated head follows its ceiling (pendent/recessed/
+    concealed) or its wall (sidewall loop at fixed height), as single
+    placement already does.
+  - Confirmation is a check, reported like other fit reports (§3.4):
+    no head exceeds its coverage or spacing limits, wall distances are
+    within limits, heads clear obstructions (beams, ducts, bulkheads)
+    by the required distances, and every part of the room is within
+    coverage of some head. A grid that cannot confirm is reported with
+    its violations, not silently placed.
+  - Confirmed heads connect to branch lines (§4) as real elements with
+    their ceiling/wall host recipes, and the code parameters live in
+    runtime standards configuration so the authority having
+    jurisdiction's values can be adjusted without recompiling.
+  - Which code basis and hazard classes apply (and whether hydraulic
+    confirmation joins spacing confirmation) is an open question (§6).
+- **Lighting fixtures and devices** (`mep_lighting.rs`): fixtures,
+  wall devices (0.3 m up), and wall fixtures (2.1 m) are single manual
+  placements with per-category heights. Wall loops at fixed height and
+  ceiling grids over a room are the array forms; the lumen method
+  (`mep_illumination.rs`) can invert to suggest the count.
+- **Decorative lighting** (`decorative_lighting.rs`): sconces along a
+  wall and pendants over a table already compute centred even fits —
+  imperatively, for real hosted elements the virtual path array cannot
+  produce. These are path-array semantics (max-spacing along a wall;
+  fixed spacing along a host axis) needing the real-element adapter.
+- **Air terminals along a duct** (`mep_equipment.rs`): each terminal
+  taps the main and connects individually; an array along the main
+  would tap and connect every copy (§4), with flows summed per tap run.
+  Hydronic terminals need the supply+return pair form of the same hook.
+- **Electrical devices**: same wall loop as lighting, plus circuit
+  assignment and renumbering after bulk placement
+  (`mep_electrical.rs`, `mep_renumber.rs`).
+- **Run hangers/supports** (`mep_runs.rs`): not built; the textbook
+  maximum-spacing-along-a-segment array once they exist.
+
+**A third duplication mechanism to converge — PV arrays**
+(`pv_arrays.rs`): a rotated-frame area fill with setback, obstacle
+clearance, and corners-inside tests — the most sophisticated area
+filler in the codebase — but it bakes module centres into one aggregate
+solid and drops the inputs, so editing the roof cannot reflow the field.
+Through the shared base it would store its inputs (region, setback,
+clearance, gap, pitch) and recompute centres live, sharing the 2D
+region core (§3.5) while keeping its single aggregate element.
+
+**Area layouts — 2D precedents** (`seating.rs`, `gym.rs`): seating
+builds rows/columns per axis with aisle splits and composite cells
+(table + chairs per cell); the gym studio layout is a fixed-cell grid
+with an unplaced report. Their fit-reporting patterns (shortfall,
+unplaced, kept-clear-of) are what §3.3/§3.5 suggestions should reuse.
+Retail runs (`retail.rs`, `cabinets.rs`) already share a variable-width
+`fill` helper and stay as-is.
+
+### 3.5 Two-dimensional arrays on a plane
+
+Duplication should also work in 2D: repeated elements on a plane or
+host face — rivets or bolts on a steel joining plate, sprinklers or
+luminaires over a ceiling, rebar fabric over a slab, PV modules over a
+roof, tiles over a floor. A planar array is two 1D distributions
+(§3.2) over a bounded region, realized per cell:
+
+- **Host plane and region:** a work plane, member face, or host plane
+  (floor/wall, as rebar already builds: boundary minus openings), or a
+  drawn/derived region — a plate contour, a room/ceiling outline, a
+  roof outline — optionally minus obstacles and no-go zones with a
+  clearance (§3.4 PV precedent).
+- **Per-axis distribution:** each axis takes the §3.2 modes (fixed
+  pitch / number / max / min spacing, justification, insets)
+  independently, replacing today's simultaneous count+spacing inputs
+  (steel patterns) and fixed-pitch-with-tail-slack (fabric wires).
+- **Edge offset:** an inset from the region boundary per axis (edge
+  distance for bolts, cover for rebar, setback for PV), applied before
+  distribution so counts fit inside.
+- **Fit suggestion per axis (§3.3):** when the usable extent is not an
+  even multiple of pitch or cell size, report and suggest per axis —
+  stretch, adjust pitch/count, or absorb as margins — instead of
+  silently overhanging, dropping holes, or leaving tail slack.
+- **Cell test and partial cells:** a cell is kept when its centre (or
+  footprint) lies in the region; the far-edge policy — clip partial
+  cells, resize cells evenly, or drop them — is an explicit array
+  option (today rebar fabric clips, precast fabric resizes, seating
+  drops; §3.4). Line items (bars, wires) instead fragment at holes and
+  boundaries, dropping fragments below a minimum length (rebar
+  precedent).
+- **Exclusions:** per-cell exclude/restore by index, plus automatic
+  exclusion where a cell falls outside the region or over a hole —
+  replacing silent failures (a bolt pattern that quietly emits fewer
+  holes). Copies and their host features (holes for bolts) exclude
+  identically.
+- **Stagger:** alternate rows or columns offset by half a pitch (fabric
+  lap stagger today; needed for staggered rivet groups). Even/odd
+  handing (§3.1) applies per row likewise.
+- **Follows the host:** layout is anchored to the region (insets +
+  distribution), not absolute coordinates, so resizing the plate, wall,
+  or roof re-fits the array; copy identity is kept by slot/index across
+  count changes where the feature needs it (steel bolt slots today).
+
+Examples:
+
+- **Rivets/bolts on a joining plate:** host = plate contour on its
+  face; gauge and pitch per axis with edge-distance insets; count
+  suggested to fit (§3.3); cells over holes or outside the contour
+  excluded with a warning; optional stagger. Resize the plate and the
+  group re-fits, bolt identities kept by slot.
+- **Code-confirmed sprinkler grid (§3.4):** host = ceiling/room outline;
+  spacing and count from coverage per head and occupancy/hazard
+  limits; per-copy ceiling following; coverage, wall-distance, and
+  obstruction checks confirm the grid against the fire code; heads
+  MEP-connected per copy (§4).
+- **Luminaire ceiling grid:** host = ceiling/room outline; count
+  suggested by inverting the lumen method to target lux; per-copy
+  ceiling following; MEP-connected per copy (§4).
+- **Rebar fabric / area bars:** the existing systems (§3.4) become the
+  line-item form of the planar array, gaining per-axis fit choice.
+- **PV field:** region minus obstacles with clearance; modules kept
+  when fully inside; inputs stored and centres recomputed live.
+
 ## 4. MEP interconnects and openings
 
 The model also needs to implement automation for MEP interconnects,
@@ -271,3 +437,11 @@ entire module and offers to enter module edit mode.
 - Fitting (§3.3): what rounding/precision applies to a suggested pitch,
   and are stretches bounded (a bay may not resize past a tolerance
   without an explicit override)?
+- Fire suppression (§3.4): which code basis, edition, and hazard /
+  occupancy classes govern coverage, spacing, wall distance, and
+  obstruction rules — and is confirmation limited to placement
+  (coverage/spacing/obstructions), or must it also confirm hydraulics
+  per head (K-factor, pressure, flow)?
+- Planar arrays (§3.5): what is the default far-edge policy (clip,
+  resize-even, or drop partial cells), and which anchoring/justification
+  is default per axis?
