@@ -40,12 +40,13 @@ status bar.
   heads affected, or a larger shortfall. The dismissal is stored with
   the model, so it holds across sessions and for other users of the
   same project, and it is always visible in the status-bar list.
-- **Queue, by severity.** Simultaneous suggestions queue rather than
-  stacking dialogs: the banner shows the most important first
-  (model errors — e.g. a copy exceeding its space beyond tolerance,
-  `DUPLICATION_ENGINE.md` §2 — then code violations, then underflows,
-  then fit warnings/remainders, as a working order); Review lists the
-  whole queue.
+- **Queue, by severity — decided (owner, 2026-12-15).** Simultaneous
+  suggestions queue rather than stacking dialogs, most important
+  first, in this order: (1) model errors (e.g. a copy exceeding its
+  space beyond tolerance, `DUPLICATION_ENGINE.md` §2), (2) code
+  violations, (3) underflows, (4) fit warnings/remainders. Advisories
+  follow after these. Within a severity, the newest item comes first.
+  Review lists the whole queue in the same order.
 - **Color-coded items — decided (owner, 2026-12-15).** Every item is
   color-coded by severity (model error, code violation, underflow,
   fit warning/remainder, advisory), and the same color marks the item
@@ -75,5 +76,7 @@ status bar.
 - Suggestions banner (§1) — color coding and the multi-item row are
   **decided** (owner, 2026-12-15), as is dismissal: a dismissed alert
   returns only when there is a new issue to inform the user about.
-  Still open: what severity order queues the banner (the working
-  order above is provisional)?
+- Severity order — **decided** (owner, 2026-12-15): model errors, code
+  violations, underflows, fit warnings (§1).
+
+No questions remain open in this specification.
