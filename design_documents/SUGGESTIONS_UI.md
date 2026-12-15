@@ -28,9 +28,18 @@ status bar.
   (storing it in the recipe, `DUPLICATION_ENGINE.md` §2/`PARAMETRIC_MEP.md` §2) or [Later] leaves it pending.
 - **Dismiss hides the banner, not the flag.** Dismissing closes the
   banner for that suggestion; the underlying flag remains counted in
-  the status bar (e.g. "2 suggestions"), which reopens the list. A
-  suggestion that recurs after a model edit reappears in the banner.
+  the status bar (e.g. "2 suggestions"), which reopens the list.
   Applying a suggestion clears it and surfaces the next queued one.
+- **The alert returns only for something new — decided (owner,
+  2026-12-15).** A dismissed item stays out of the banner until there
+  is a new issue to tell the user about. Recomputing the model and
+  finding the same flag again does not bring it back. It returns when
+  the issue is new: a flag that was not present before (including one
+  that was resolved and has since recurred), or a dismissed flag whose
+  substance has changed — a higher severity, more elements, copies or
+  heads affected, or a larger shortfall. The dismissal is stored with
+  the model, so it holds across sessions and for other users of the
+  same project, and it is always visible in the status-bar list.
 - **Queue, by severity.** Simultaneous suggestions queue rather than
   stacking dialogs: the banner shows the most important first
   (model errors — e.g. a copy exceeding its space beyond tolerance,
@@ -64,7 +73,7 @@ status bar.
 ## 2. Open questions
 
 - Suggestions banner (§1) — color coding and the multi-item row are
-  **decided** (owner, 2026-12-15). Still open: what severity order
-  queues the banner (the working order above is provisional), and
-  is a dismissal remembered per session, per project, or until the
-  model next changes the suggestion?
+  **decided** (owner, 2026-12-15), as is dismissal: a dismissed alert
+  returns only when there is a new issue to inform the user about.
+  Still open: what severity order queues the banner (the working
+  order above is provisional)?
