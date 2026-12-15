@@ -35,8 +35,26 @@ status bar.
   stacking dialogs: the banner shows the most important first
   (model errors — e.g. a copy exceeding its space beyond tolerance,
   `DUPLICATION_ENGINE.md` §2 — then code violations, then underflows,
-  then fit warnings/remainders, as a working order) with a "+N more"
-  count; Review lists the whole queue.
+  then fit warnings/remainders, as a working order); Review lists the
+  whole queue.
+- **Color-coded items — decided (owner, 2026-12-15).** Every item is
+  color-coded by severity (model error, code violation, underflow,
+  fit warning/remainder, advisory), and the same color marks the item
+  in the review list, the status-bar count and the 3D highlight of
+  its affected elements. Color never carries meaning alone: each item
+  also shows its severity label and an icon/shape, so it reads for
+  color-blind users and in grayscale, and the palette follows the
+  active theme with sufficient contrast in light and dark.
+- **A row of alert items when there are several — decided (owner,
+  2026-12-15).** With one suggestion the banner shows its one-line
+  summary with [Review] [Dismiss]. With more than one, the banner
+  becomes a row of compact, color-coded alert items, one per
+  suggestion, ordered by severity (most important at the left): each
+  shows its severity label/icon and a short title, opens its own
+  review on click, and has its own dismiss. Items that do not fit the
+  window's width collapse into a trailing "+N more" item that opens
+  the full list. Identical items (the same flag on many copies) group
+  into one item with a count rather than repeating.
 - **Persistent, not nagging:** suggestions are recomputed as the model
   changes; resolved ones disappear, outstanding ones stay listed in
   the status bar count until applied or fixed by editing. Hard errors
@@ -45,6 +63,8 @@ status bar.
 
 ## 2. Open questions
 
-- Suggestions banner (§1): what severity order queues the banner, and
+- Suggestions banner (§1) — color coding and the multi-item row are
+  **decided** (owner, 2026-12-15). Still open: what severity order
+  queues the banner (the working order above is provisional), and
   is a dismissal remembered per session, per project, or until the
   model next changes the suggestion?
