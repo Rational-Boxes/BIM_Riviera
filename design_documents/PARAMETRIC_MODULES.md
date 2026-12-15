@@ -43,6 +43,44 @@ follow. These include polylines, wall elements, and space boundaries.
 The main use case is to model a modular space, like a hotel room or an
 apartment, and duplicate it to fill the specified volumes of the model.
 
+**Host changes re-evaluate the array — decided (owner, 2026-12-15).**
+When a followed host changes (a wall moves, a polyline is edited, a
+space boundary is reshaped), the array re-places its copies
+parametrically and re-evaluates the user's stored resolutions against
+the new geometry: the fit chosen per axis, exclusions, variants,
+handing overrides, accepted MEP remedies (`PARAMETRIC_MEP.md` §2) and
+per-case overrides of flags (`DUPLICATION_ENGINE.md` §2). A resolution
+that still applies is re-applied without asking; one the new geometry
+invalidates (the chosen pitch no longer divides the length, an
+excluded bay no longer exists, an override now exceeds its space) is
+re-offered as a fresh suggestion or flag through the review flow
+(`SUGGESTIONS_UI.md`), never silently dropped or silently kept.
+
+### 3.0 Copy identity (GlobalIds)
+
+**Decided (owner, 2026-12-15):** copies keep their identities wherever
+possible, for compatibility with systems that do not implement
+parametric layouts (IFC viewers, coordination and clash tools, BCF
+issues, FileEngine and BIMserver revisions, facility-management
+records). An exported duplicate is an ordinary element, and a
+downstream tool can only follow it across revisions if its GlobalId is
+stable.
+
+- Editing a module updates each copy's elements **in place**: an element
+  that still exists in the module keeps its GlobalId in every copy.
+  Only elements added to the module get new ids; elements removed
+  from it are deleted from the copies.
+- Re-placement after a host or array change matches copies to their
+  previous instances by stable bay key (array, side, level, ordinal
+  along the path, ignoring exclusions — the same key that carries
+  parity in §3.1) and keeps their ids; a bay that newly appears gets
+  new ids, and a bay that disappears is deleted, not renumbered onto
+  a neighbour.
+- Where identity cannot be preserved (a variant swap that changes an
+  element's class, a merge that combines elements), the change is
+  reported with old and new ids, so issues and links that pointed at
+  the old id can be re-pointed.
+
 ### 3.1 Even/odd mirroring (handing)
 
 A duplicate array may mirror every other copy — odd copies mirrored,
@@ -61,26 +99,39 @@ wall.
   accessible room), overriding its positional parity without disturbing
   the parity of the other copies. Overrides are stored per copy in the
   array recipe and survive array edits that do not move that bay.
+- **Decided (owner, 2026-12-15):** mirroring is enabled per array and
+  overridden on an instance. The override is set on the copy itself —
+  select the copy and toggle its handing (an instance property and an
+  equivalent command, so it is scriptable and in the MCP toolset) —
+  not through an array-wide control. The override belongs to that
+  instance: it follows the copy's preserved identity (§3.0) when the
+  array is re-laid out, and is re-offered for review if a re-layout
+  removes or invalidates its bay (§3).
 
 ## 4. Editing a module
 
 Editing a module needs to be a specific edit mode for editing the elements
 of the module. The module can be viewed in isolation, or with the context
-displayed translucently.
+displayed translucently. **Decided (owner, 2026-12-15):** the context is
+a toggle — with context (rest of the model translucent) or without
+(hidden) — switchable at any time while in module edit mode, without
+leaving it.
 
 In regular edit mode, selecting an element of a module highlights the
 entire module and offers to enter module edit mode.
 
 ## 5. Open questions
 
-- How are duplicate arrays specified when the follow-line changes (a wall
-  moves, a polyline is edited)? Copies re-place parametrically, or are
-  re-laid out on demand?
-- When a module is edited, do existing GlobalIds survive on copies, or are
-  copies remade with new identities?
-- In isolation view, is the rest of the model hidden or translucent by
-  default, and can the user switch views without leaving the edit mode?
-- Even/odd mirroring (§3.1): manual per-bay override is accepted — how
-  is it invoked in the window (per-copy command, Properties toggle,
-  click with a modifier), and does an override follow its bay when the
-  array is re-laid out (count/pitch/path changes) or reset?
+All four were answered by the owner on 2026-12-15:
+
+- Follow-line changes — **decided:** copies re-place parametrically and
+  the user's stored resolutions are re-evaluated against the new host
+  geometry; those that no longer apply are re-offered (§3).
+- Copy identity when a module is edited — **decided:** preserve
+  GlobalIds wherever possible, for compatibility with systems that do
+  not implement parametric layouts (§3.0).
+- Isolation view — **decided:** a toggle with and without context
+  (translucent vs. hidden), switchable without leaving module edit
+  mode (§4).
+- Even/odd mirroring overrides — **decided:** enabled per array,
+  overridden on an instance; the override follows the instance (§3.1).
