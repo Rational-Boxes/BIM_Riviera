@@ -1370,7 +1370,10 @@ schedules, circuit paths, cable sizing and voltage drop.
   face; heads are chosen by K-factor, temperature rating, response and connection size, kept in
   `Pset_FireSuppressionTerminalTypeSprinkler` on the type (K-factor as `DischargeCoefficient`;
   a bulb's colour follows its rating), as `IfcFireSuppressionTerminal` SPRINKLER
-  (`sprinkler.place`, `sprinkler_type.set`). Not built yet: the hydraulic calculation provider.
+  (`sprinkler.place`, `sprinkler_type.set`). Not built yet: the hydraulic calculation provider,
+  and parametric sprinkler grids generated for a room and checked against the fire code chosen
+  as a model setting (NFPA 13/13R/13D, EN 12845 with LPC or VdS layers, BS 9251, AS 2118.1,
+  IS 15105, GB 50084, Japan; specified in `PARAMETRIC_MEP.md` §3.1, survey in research note 24).
 - **Pipe fittings and accessories** (Systems › HVAC & Piping › Pipe Fitting `PF`, Pipe Accessory
   `PA`, Change Tee to Cross): elbows, tees, crosses, couplings and caps on pipe ends or along
   pipes (elbows only on ends); gate, ball, butterfly, globe, check, pressure-reducing and relief

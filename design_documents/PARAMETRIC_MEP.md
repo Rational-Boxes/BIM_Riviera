@@ -147,14 +147,67 @@ is **confirmed against the fire code** before it is accepted:
   jurisdiction's values can be adjusted without recompiling.
 - Hydraulic confirmation joins placement confirmation: each head's
   required discharge (K-factor at available pressure) is flow-modeled
-  per §2, and underflow at any head flags the grid. Which code basis
-  and hazard classes apply remains an open question (§4).
+  per §2, and underflow at any head flags the grid. The code basis and
+  hazard classes come from the model setting below (§3.1).
+
+### 3.1 Fire code basis as a model setting
+
+**Decided (owner, 2026-12-15):** survey the fire codes and make the
+code basis a model setting. The survey is research note 24
+(`research/24_fire_sprinkler_codes.md`, sources S2869–S2941). It
+found that the codes share one rule shape (maximum area per head,
+maximum spacing, maximum distance to walls, minimum head spacing,
+density over an area of operation at a minimum pressure) but differ in
+values, hazard classes, coverage model and layering, so the program
+fixes none of them:
+
+- **Fire code packs.** Each code basis is a runtime JSON pack in the
+  existing rule-pack pattern (`STANDARDS_CONFIGURATION_SURVEY.md`),
+  holding: the base standard, edition and optional layer (national
+  annex or insurer rules); its hazard classes, named in its own terms;
+  the coverage model per head kind (**area + spacing** for standard
+  heads under most codes, **radius** for Japan's Fire Service Act,
+  **listing-governed** for residential and extended-coverage heads);
+  area, spacing, wall-distance and minimum-spacing limits per hazard
+  and ceiling construction; deflector-to-ceiling bands; obstruction
+  rule tables; and hydraulic design per hazard (density, area of
+  operation, minimum head pressure, duration, hose allowance, K-factor
+  range). Every row carries its clause, source and confidence, and
+  findings quote them.
+- **First packs**, in order: NFPA 13 (2025, with 2022), NFPA 13R,
+  NFPA 13D, EN 12845, EN 12845 + LPC Rules (UK), BS 9251, AS 2118.1,
+  IS 15105, GB 50084 and Japan's Fire Service Act; then the VdS CEA
+  4001 and Hong Kong FSD layers, and FM Global when its data sheets
+  can be read. Codes that adopt another (UAE, Saudi SBC 801 and
+  much of Latin America on NFPA 13; Canada's NBC on NFPA 13/13R/13D)
+  resolve to that pack.
+- **The setting.** The model stores one selected basis (pack, edition,
+  layer) and a model-wide default hazard class; each space may set its
+  own hazard class, and a system or space may narrow the standard
+  within the family (NFPA 13 vs 13R vs 13D; EN 12845 vs BS 9251).
+  Reading and setting the basis and the classes are registered
+  commands, so they are scriptable and in the MCP toolset. A project
+  may add or edit packs for its authority having jurisdiction without
+  recompiling.
+- **No silent default.** Grid generation and confirmation do not run
+  against an unset basis: they ask the user to choose, offering the
+  packs that match the project's location.
+- **Changing the basis** re-checks every grid and hydraulic result and
+  reports what now fails through the review flow (`SUGGESTIONS_UI.md`);
+  hazard classes the new code does not share are offered for
+  re-assignment, never mapped automatically.
+- **Provisional values stay visible.** No standard's own text was
+  read (all are login-walled or paywalled); shipped values come from
+  authority restatements and secondary sources, marked [V]/[S]/[U]
+  per row. A check that relies on an unconfirmed row says so in its
+  finding. Confirming the values is E-144.
 
 ## 4. Open questions
 
-Both questions below **need expert review** and are logged in
-`EXPERT_REVIEW.md` for subject-matter experts to advise on: E-143
-(trunk sizing/ownership) and E-144 (fire-suppression code basis).
+Both questions below were answered by the owner on 2026-12-15. The
+engineering values behind each answer still **need expert review**
+and are logged in `EXPERT_REVIEW.md`: E-143 (diversity tables) and
+E-144 (fire code pack values).
 
 - Trunk-line sizing rules and ownership — **decided (owner,
   2026-12-15):** propose resolution options to the user when a problem
@@ -162,7 +215,9 @@ Both questions below **need expert review** and are logged in
   imposed silently. Remaining for experts: the diversity tables and
   demand factors per system and jurisdiction that the options offer
   (Expert review: E-143.)
-- Fire suppression (§3): which code basis, edition, and hazard /
-  occupancy classes govern coverage, spacing, wall distance, and
-  obstruction rules? (Hydraulic confirmation per head is included —
-  §2 flow modeling flags underflow.) (Expert review: E-144.)
+- Fire suppression code basis — **decided (owner, 2026-12-15):**
+  survey the fire codes (research note 24) and make the basis a model
+  setting (§3.1). Remaining for experts: confirming each pack's values
+  against the standards, and the gaps the survey could not read (FM
+  Global DS 2-0, exact NFPA tables, LPC TB229, BS 9251 Table 2, VdS,
+  NZS 4541, SS CP 52, GB 50084 tables). (Expert review: E-144.)
