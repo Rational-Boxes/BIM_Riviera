@@ -55,9 +55,39 @@ segment to the smallest size meeting its targets, raise or add source
 capacity, or re-route the trunk — and the chosen remedy is stored in
 the system recipe so it re-evaluates when the array changes. Diversity
 (fixture-unit curves, demand factors) and sizing targets are runtime
-standards configuration, adjustable without recompiling; which trunk
-sizing rules apply by default, and who owns trunk elements, remain
-open (§4).
+standards configuration, adjustable without recompiling.
+
+**Trunk rules and ownership — decided (owner, 2026-12-15): propose
+resolution options when a problem is detected.** No single trunk
+sizing rule or ownership policy is imposed silently. The flow model
+detects the problem and the user picks a resolution from proposed
+options, each shown with its predicted effect; the choice is stored
+in the system recipe and re-offered only if a later change re-creates
+the problem. Problems and the options proposed for them:
+
+- **Trunk under-sized for the summed demand** (copies added, a module
+  edited): the sizing suggestions below — upsize, parallel run,
+  re-route, raise source capacity.
+- **Trunk sized at full undiversified sum** where the system has a
+  diversity basis available: offer (a) keep the full sum (safe, the
+  starting state), (b) apply a configured diversity table or demand
+  factor, naming it, or (c) a user-entered diversity factor; each
+  with the resulting sizes.
+- **Trunk over-sized or left with dead legs** after copies are
+  removed: offer downsizing to the smallest size meeting targets,
+  trimming the dead leg, capping it, or keeping it as spare capacity.
+- **Ownership conflict** — a regeneration would change a trunk segment
+  the user has edited by hand, or a trunk is shared between arrays or
+  with hand-drawn branches: offer (a) let the array own and
+  regenerate the segment, (b) keep the user's segment and flag any
+  shortfall it causes, or (c) detach the segment from the array
+  (it becomes ordinary model content). Nothing a user edited is
+  overwritten without one of these being chosen.
+
+Problems follow the `SUGGESTIONS_UI.md` review flow (banner queue,
+accept/dismiss, per-case override). The engineering values behind the
+options — diversity tables per system and jurisdiction — still need
+expert input (E-143).
 
 **Automated sizing suggestions.** Each underflow or overflow-side flag
 carries a computed suggestion, not just a warning:
@@ -126,8 +156,11 @@ Both questions below **need expert review** and are logged in
 `EXPERT_REVIEW.md` for subject-matter experts to advise on: E-143
 (trunk sizing/ownership) and E-144 (fire-suppression code basis).
 
-- Which trunk-line sizing rules apply (the summed flow of how many
-  modules, with what diversity), and who owns the trunk elements?
+- Trunk-line sizing rules and ownership — **decided (owner,
+  2026-12-15):** propose resolution options to the user when a problem
+  is detected (§2, "Trunk rules and ownership"); no fixed rule is
+  imposed silently. Remaining for experts: the diversity tables and
+  demand factors per system and jurisdiction that the options offer
   (Expert review: E-143.)
 - Fire suppression (§3): which code basis, edition, and hazard /
   occupancy classes govern coverage, spacing, wall distance, and
