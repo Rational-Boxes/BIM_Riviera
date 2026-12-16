@@ -22621,6 +22621,49 @@ Allowed values come from Mechanical Settings › Slopes. Fabrication pipework ca
 
 *Built (2026-10-21):* `sprinkler.place(type_id, point, level, offset?, host_ceiling?, host_wall?, work_plane, rotation)` places by the type's mounting (the pset's `Type`, PEnum_SprinklerType): pendent, recessed pendent, concealed and ceiling heads hang from the given ceiling or the Riviera ceiling on the level over the point, their top at its underside (`offset` from the underside), and follow it as it moves up or down; with no ceiling, at the default ceiling height (2.6 m). Upright heads stand 3 m above the level (or on a given ceiling's top). Sidewall heads go on a wall face as plumbing fixtures do (2.45 m up, E-27). A deleted ceiling leaves its heads where they are, with the warning `mep.unhosted`. `sprinkler_type.set(type_id, mounting, k_factor, activation_temperature, response, activation, coverage_area, connection_size)` writes `Pset_FireSuppressionTerminalTypeSprinkler` on the type: IFC4 has no KFactor property, so the K-factor (L/min/bar^½) is its `DischargeCoefficient`; the activation temperature is given in °C and written in kelvin (the IFC default unit); a bulb's `BulbLiquidColor` follows its rating. Starter types Pendent, Upright and Sidewall Sprinkler (K 80, 68 °C quick-response bulbs, a Fire Protection Wet connector; E-27). Systems › HVAC & Piping › **Sprinkler** (`SK`: a type and an optional height, then the Place Component tool). The ribbon catalog's key sequences now run from the keyboard (they were only shown in menus). Not yet: the hydraulic calculation provider (P2), placing on other faces and in linked models, a type properties dialog in the window, heads following sloped ceilings.
 
+### 4.8.7a Sprinkler grids and the fire code basis
+**ID:** MEP-PIPE-012 · **Priority:** P1 · **Ref:** owner decisions (2026-12-15); `PARAMETRIC_MEP.md` §3, §3.1; research/24; MEP-PIPE-007 (heads)
+
+**Behaviour & rules.**
+- **Fire code basis.** The model's fire sprinkler code is a model setting: a pack, its edition and a model-wide default hazard class. Each room or space may set its own class. There is no silent default: grids are not laid out or checked until a basis is chosen, and the packs that match the model's location are offered first.
+- **Code packs.** These are runtime JSON (`riviera.fire-codes-1`, MIT schema) that can be corrected without recompiling. Each holds its standard, editions, optional layer over a base pack, jurisdictions, adopting codes, and its hazard classes in its own terms. For each class it gives a coverage model (area and spacing, radius, or listing) with its limits, and the hydraulic design. Every row carries its clause, source and confidence. A project may keep its own packs.
+- **Changing the basis** re-checks every grid, and heads move only when a grid is laid out again. Hazard classes the new code lacks are flagged for re-assignment, never mapped.
+- **Sprinkler grid** (proposed `SG`). It fills a ceiling, room, MEP space or drawn outline with heads spaced to the code:
+  - each axis gets the fewest heads, evenly spaced, within the class's limits;
+  - or a fixed spacing is used, with each axis's fit reported;
+  - heads are real elements, hanging from their ceiling, kept by cell, and re-laid when the outline changes.
+- **Confirmation.** A grid that does not confirm is reported with its violations, not silently accepted. The check covers:
+  - coverage and wall distance;
+  - maximum spacing and area per head;
+  - minimum spacing.
+
+  Each finding quotes its clause, source and confidence.
+
+**Data (IFC mapping).** Heads are `IfcFireSuppressionTerminal` (`SPRINKLER`) as in MEP-PIPE-007. The grid, the basis, project packs and space hazard classes are Riviera parameters (`rxd:`) and round-trip through IFC.
+
+**Commands.** `fire_code.packs() -> packs`, `fire_code.pack(id) -> pack`, `fire_code.basis() -> basis`, `fire_code.set_basis(pack, edition?, default_hazard) -> basis`, `fire_code.set_hazard(space_ids, hazard?)`, `fire_code.import_pack(path) -> id`, `fire_code.remove_pack(id)`, `sprinkler.grid(head_type, region, level, angle?, hazard?, pitch?, offset?, name?) -> report`, `sprinkler.set_grid(grid_id, …) -> report`, `sprinkler.grid_check(grid_id) -> check`, `sprinkler.grids() -> grids`, `sprinkler.release_grid(grid_id) -> count`
+
+**Acceptance criteria.**
+- [x] With no basis, a grid is refused and the packs for the model's location are named.
+- [x] An 18 × 12 m ceiling under EN 12845 OH gets 5 × 4 heads at 3.6 × 3.0 m, confirmed.
+- [x] A fixed spacing over the code's limits is flagged with its clause, and the remedy lays the grid out to the code again, keeping heads by cell.
+- [x] Changing the basis flags a space whose hazard class the new code lacks, offering its classes.
+
+*Built (2026-12-15):*
+- **Code basis.** `fire_codes.rs` holds ten shipped packs: NFPA 13, 13R, 13D, EN 12845, EN 12845 with the LPC Rules, BS 9251, AS 2118.1, IS 15105, GB 50084 and Japan's Fire Service Act. Canada's NBC, UAE FLSC and Saudi SBC 801 resolve to NFPA 13.
+- **Sprinkler grids.** `sprinkler_grids.rs` keeps identity by cell and follows outline changes. The check results go to the suggestions banner (SUGGESTIONS_UI.md).
+- **UI.** Systems › Fire Protection holds **Sprinkler Grid**, **Fire Code Basis** and **Hazard Class**. The Modify | Sprinkler Grids tab holds Edit Grid, Check Grid, Empty Cells and Release Grid.
+- **Sample.** `office_sprinkler_grid`.
+- **Review.** Values are provisional pending expert review (E-144, E-147).
+
+Not yet:
+- sidewall loops and staggered layouts;
+- obstruction, deflector and small-room rules;
+- narrowing the standard per system or space;
+- hydraulic confirmation per head;
+- branch lines to the heads;
+- in-view sketching of a drawn outline (typed corners only).
+
 ### 4.8.8 Hydronic network analysis and hydraulic separation
 **ID:** MEP-PIPE-008 · **Priority:** P2 · **Ref:** research/03 §9.4 · screenshots/structure_mep/hydronic_network_primary_loop.png
 
@@ -25084,6 +25127,11 @@ Every command below is registered once in the command registry and is exposed au
 | `fixture_unit_method.set` | method_id \| table_path | — | Yes | MEP-PIPE-005 |
 | `plumbing_fixture.place` | type_id, host_face_ref \| work_plane, point, rotation | id | Yes | MEP-PIPE-006 |
 | `sprinkler.place` | type_id, point \| host_face_ref, level | id | Yes | MEP-PIPE-007 |
+| `sprinkler.grid` | head_type, region (points \| host), level, angle?, hazard?, pitch?, offset?, name? | report | Yes | MEP-PIPE-012 |
+| `sprinkler.set_grid` | grid_id, head_type?, region?, angle?, hazard? \| clear_hazard, pitch? \| clear_pitch, offset?, exclude?, include?, include_all? | report | Yes | MEP-PIPE-012 |
+| `sprinkler.grid_check` | grid_id | check | Yes | MEP-PIPE-012 |
+| `fire_code.set_basis` | pack, edition?, default_hazard | basis | Yes | MEP-PIPE-012 |
+| `fire_code.set_hazard` | space_ids, hazard? | — | Yes | MEP-PIPE-012 |
 | `hydronic.set_enabled` | bool | — | Yes | MEP-PIPE-008 |
 | `hydraulic_separation.add` | fitting_or_pipe_id | — | Yes | MEP-PIPE-008 |
 | `hydraulic_separation.remove` | id | — | Yes | MEP-PIPE-008 |
@@ -32059,12 +32107,12 @@ Generated by `tools/build_spec.py` from the chapter command catalogs and require
 | DM | 92 | 68 | 34 | 3 | 197 |
 | ARC | 77 | 133 | 43 | 1 | 254 |
 | STR | 0 | 15 | 47 | 0 | 62 |
-| MEP | 0 | 31 | 43 | 0 | 74 |
+| MEP | 0 | 32 | 43 | 0 | 75 |
 | ANA | 0 | 1 | 32 | 0 | 33 |
 | DOC | 68 | 43 | 13 | 1 | 125 |
 | COL | 8 | 52 | 16 | 1 | 77 |
 | ADV | 0 | 0 | 4 | 1 | 5 |
-| **Total** | **321** | **382** | **240** | **7** | **950** |
+| **Total** | **321** | **383** | **240** | **7** | **951** |
 
 Where a requirement gives two priorities (for example "P0 (Local), P1 (BIMserver)"), it is counted under the first. The non-functional requirements (NFR-…) are in Chapter 0 §0.7 and are not counted here.
 
@@ -32284,7 +32332,7 @@ Where a requirement gives two priorities (for example "P0 (Local), P1 (BIMserver
 
 ## A.3 Consolidated command index
 
-**2431 unique commands** in 464 domains. Every command is exposed automatically to the UI, to Lua (`riviera.<domain>.<verb>`) and to MCP (`<domain>_<verb>`), subject to its permission class.
+**2436 unique commands** in 465 domains. Every command is exposed automatically to the UI, to Lua (`riviera.<domain>.<verb>`) and to MCP (`<domain>_<verb>`), subject to its permission class.
 
 | Domain | Commands |
 |--------|---------:|
@@ -32451,6 +32499,7 @@ Where a requirement gives two priorities (for example "P0 (Local), P1 (BIMserver
 | `fill_pattern` | 5 |
 | `fillpattern` | 4 |
 | `filter` | 7 |
+| `fire_code` | 2 |
 | `fixture_unit_method` | 1 |
 | `flex_duct` | 1 |
 | `flex_pipe` | 1 |
@@ -32672,7 +32721,7 @@ Where a requirement gives two priorities (for example "P0 (Local), P1 (BIMserver
 | `spatial` | 1 |
 | `spatial_grid` | 1 |
 | `spot` | 7 |
-| `sprinkler` | 1 |
+| `sprinkler` | 4 |
 | `stackedwall` | 1 |
 | `stair` | 15 |
 | `stairlift` | 4 |
@@ -33602,6 +33651,8 @@ Where a requirement gives two priorities (for example "P0 (Local), P1 (BIMserver
 | `filter.edit_selection` | 5 | filter_id, add_ids[], remove_ids[] | () | Yes | DOC-GFX-006 |
 | `filter.evaluate` | 5 | filter_id, view_id? | element_id[] | No | DOC-GFX-006 |
 | `filter.update_rule` | 5 | filter_id, categories?, rule_tree? | () | Yes | DOC-GFX-006 |
+| `fire_code.set_basis` | 4 | pack, edition?, default_hazard | basis | Yes | MEP-PIPE-012 |
+| `fire_code.set_hazard` | 4 | space_ids, hazard? | — | Yes | MEP-PIPE-012 |
 | `fixture_unit_method.set` | 4 | method_id \ | table_path | — | Yes |
 | `flex_duct.create` | 4 | type_id, points[], start_port?, end_port? | id | Yes | MEP-DUCT-005 |
 | `flex_pipe.create` | 4 | type_id, points[], start_port?, end_port? | id | Yes | MEP-PIPE-004 |
@@ -34563,7 +34614,10 @@ Where a requirement gives two priorities (for example "P0 (Local), P1 (BIMserver
 | `spot.put_slope` | 5 | view_id, ref, point, … (as spot.create_slope) | annotation_id | Yes | DOC-ANN-008 |
 | `spot.set` | 5 | annotation_ids, base?, display?, include_elevation?, prefix?, suffix?, leader_point? | () | Yes | DOC-ANN-006 |
 | `spot.settings` | 5 | — | () | No | DOC-ANN-006 |
+| `sprinkler.grid` | 4 | head_type, region (points \ | host), level, angle?, hazard?, pitch?, offset?, name? | report | Yes |
+| `sprinkler.grid_check` | 4 | grid_id | check | Yes | MEP-PIPE-012 |
 | `sprinkler.place` | 4 | type_id, point \ | host_face_ref, level | id | Yes |
+| `sprinkler.set_grid` | 4 | grid_id, head_type?, region?, angle?, hazard? \ | clear_hazard, pitch? \ | clear_pitch, offset?, exclude?, include?, include_all? | report |
 | `stackedwall.set_rows` | 3 | type_id, offset_reference, rows: [{wall_type_id, height \ | Variable, offset, flip, top_ext?, base_ext?}] | — | Yes |
 | `stair.add_landing` | 3 | session_id, LandingSpec | key | Within session; one step on finish | ARC-STAIR-002 |
 | `stair.add_run` | 3 | session_id, RunSpec | key | Within session; one step on finish | ARC-STAIR-002 |

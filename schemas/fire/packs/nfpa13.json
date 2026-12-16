@@ -1,0 +1,164 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "nfpa13",
+  "title": "NFPA 13: Standard for the Installation of Sprinkler Systems",
+  "standard": "NFPA 13",
+  "editions": [
+    "2025",
+    "2022"
+  ],
+  "jurisdiction": [
+    "US"
+  ],
+  "notes": "No NFPA text was read (login-gated): values come from authorities' restatements, trade articles and snippets (research note 24 Part A §1, §9). Standard-spray pendent and upright heads, unobstructed noncombustible ceilings. Extra-hazard areas are unconfirmed (sources disagree).",
+  "aliases": [
+    {
+      "id": "nbc_canada",
+      "title": "National Building Code of Canada (Division B 3.2.5.13: NFPA 13)",
+      "jurisdiction": [
+        "CA"
+      ]
+    },
+    {
+      "id": "uae_flsc_2018",
+      "title": "UAE Fire and Life Safety Code of Practice 2018 (leans on NFPA 13)",
+      "jurisdiction": [
+        "AE"
+      ]
+    },
+    {
+      "id": "sbc_801",
+      "title": "Saudi Fire Code SBC 801 (NFPA 13 for sprinklers)",
+      "jurisdiction": [
+        "SA"
+      ]
+    }
+  ],
+  "hazards": [
+    {
+      "id": "lh",
+      "name": "Light Hazard",
+      "examples": "Offices, churches, schools, hospitals, residential portions, corridors, toilets",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 20.9,
+        "max_spacing": 4.6,
+        "max_wall": 2.3,
+        "min_wall": 0.1,
+        "min_spacing": 1.8,
+        "clause": "§10.2.4.2.1(a), §10.2.5",
+        "source": "S2872, S2873, S2874, S2870",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 4.1,
+        "area": 139,
+        "min_pressure": 0.48,
+        "duration": 30,
+        "clause": "§19.2.3 (single point)",
+        "source": "S2873, S2891, S2869",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "oh1",
+      "name": "Ordinary Hazard Group 1",
+      "examples": "Parking garages, showrooms, bakeries, laundries, restaurant service areas",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.1,
+        "max_spacing": 4.6,
+        "max_wall": 2.3,
+        "min_wall": 0.1,
+        "min_spacing": 1.8,
+        "clause": "Table 10.2.4.2.1(b), §10.2.5",
+        "source": "S2869, S2870",
+        "confidence": "V"
+      },
+      "hydraulic": {
+        "density": 6.1,
+        "area": 139,
+        "min_pressure": 0.48,
+        "duration": 60,
+        "clause": "§19.2.3 (single point)",
+        "source": "S2891, S2869",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "oh2",
+      "name": "Ordinary Hazard Group 2",
+      "examples": "Mercantile, light manufacturing, machine shops, library stacks, unknown-tenant shells",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.1,
+        "max_spacing": 4.6,
+        "max_wall": 2.3,
+        "min_wall": 0.1,
+        "min_spacing": 1.8,
+        "clause": "Table 10.2.4.2.1(b), §10.2.5",
+        "source": "S2869, S2870",
+        "confidence": "V"
+      },
+      "hydraulic": {
+        "density": 8.1,
+        "area": 139,
+        "min_pressure": 0.48,
+        "duration": 60,
+        "clause": "§19.2.3 (single point)",
+        "source": "S2891, S2869",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "eh1",
+      "name": "Extra Hazard Group 1",
+      "examples": "Plywood manufacture, printing with inks, upholstering",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.3,
+        "max_spacing": 3.7,
+        "max_wall": 1.8,
+        "min_wall": 0.1,
+        "min_spacing": 1.8,
+        "clause": "Table 10.2.4.2.1(c), §10.2.5",
+        "source": "S2870, S2872, S2874",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 12.2,
+        "area": 232,
+        "min_pressure": 0.48,
+        "duration": 90,
+        "clause": "§19.2.3 (single point)",
+        "source": "S2891",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "eh2",
+      "name": "Extra Hazard Group 2",
+      "examples": "Paint spraying and dipping, solvent cleaning, plastics processing",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.3,
+        "max_spacing": 3.7,
+        "max_wall": 1.8,
+        "min_wall": 0.1,
+        "min_spacing": 1.8,
+        "clause": "Table 10.2.4.2.1(c), §10.2.5",
+        "source": "S2870, S2872, S2874",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 16.3,
+        "area": 232,
+        "min_pressure": 0.48,
+        "duration": 90,
+        "clause": "§19.2.3 (single point)",
+        "source": "S2891",
+        "confidence": "U"
+      }
+    }
+  ]
+}

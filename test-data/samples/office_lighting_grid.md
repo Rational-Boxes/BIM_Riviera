@@ -24,6 +24,10 @@ ceiling (a ceiling plan or 3D view shows them).
 5. **Fits (optional).** The 2.4 m pitch leaves 0.6 m over across the columns and 1.8 m across
    the rows: the suggestions banner under the views shows two fit warnings. Review one to adjust
    that axis's pitch or centre it; Undo puts it back.
-6. **It follows the ceiling.** Move the ceiling, or edit its boundary: the luminaires follow.
+6. **A skylight.** Select the array; in Properties type *2,1* in **Left Out** (the second
+   column of the first row, numbered from 1 from the south-west corner): that cell is left out,
+   23 luminaires. The others keep their GlobalIds, which come from their cells. Clearing the row
+   brings the cell back.
+7. **It follows the ceiling.** Move the ceiling, or edit its boundary: the luminaires follow.
    Select the array and use Modify | Planar Arrays › **Edit Planar Array** to change the spacing,
    stagger or what partial copies do.

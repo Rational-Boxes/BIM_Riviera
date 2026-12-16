@@ -534,8 +534,23 @@ Create … Boundary* tab:
   partly outside are dropped, kept or fitted as chosen, or flagged on the banner if no choice was
   made. Stagger, row handing and exclusion by cell are supported. Copies hang under ceilings and
   follow their host, and keep their IFC GlobalIds by cell (path-array copies by index). Sample:
-  `office_lighting_grid`. Not built yet: the parametric MEP and sprinkler grids
-  (`PARAMETRIC_MODULES.md`, `PARAMETRIC_MEP.md`).
+  `office_lighting_grid`.
+- **Fire code basis and sprinkler grids** (Systems › Fire Protection; `PARAMETRIC_MEP.md` §3,
+  §3.1). The model's fire sprinkler code is a setting with no silent default (`fire_code.set_basis`).
+  Ten packs ship as runtime JSON that can be corrected without recompiling: NFPA 13, 13R and 13D,
+  EN 12845 alone and with the LPC Rules, BS 9251, AS 2118.1, IS 15105, GB 50084 and Japan's Fire
+  Service Act. Each value carries its clause, source and confidence; codes that adopt another
+  resolve to it, and a project can keep its own packs. Rooms and spaces can set their own hazard
+  class. **Sprinkler Grid** (`sprinkler.grid`) fills a ceiling, room, space or typed outline with
+  heads spaced to the code (area and spacing, radius, or the head's listing). The heads hang from
+  their ceilings, keep their identity by cell and follow the outline. Each grid is confirmed
+  against the code (coverage, wall distance, spacing, area per head, minimum spacing), and
+  violations show on the suggestions banner quoting the clause. A project pack is imported from
+  the Fire Code Basis dialog. Samples: `office_sprinkler_grid`, `fire_code_basis_change` and
+  `mep_fire`.
+  The values are provisional until reviewed (E-144). Not built yet: sidewall loops, staggered
+  layouts, obstruction and deflector rules, hydraulic confirmation, branch lines to the heads, and
+  the rest of the parametric MEP (flow rebuild, trunk options).
 - **Saved selections** (Manage › Selection): Save and Load Selection (members hidden in the view
   left out unless asked for), Edit Selection mode (picks and window selections add or remove,
   Finish is one step), and the project option to export sets as `IfcGroup`s

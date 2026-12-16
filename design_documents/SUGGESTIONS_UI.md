@@ -84,12 +84,16 @@ First build 2026-12-15 (`DUPLICATION_ENGINE.md` §6 phase 4):
   and View › Suggestions for the whole list. The banner is rebuilt
   whenever the model changes. Sources: unit arrays (fits, overruns) and
   planar arrays (copies partly outside with no policy chosen; fits per
-  axis).
+  axis); the fire code basis (no basis while grids exist, and spaces
+  whose hazard class the basis lacks: model errors, the basis's classes
+  as remedies); and sprinkler grids (code violations quoting the clause,
+  source and confidence; fixed-spacing fits; grids laid out to another
+  basis, as advisories; remedies: lay out to the code, even the spacing).
 - **Not yet:** the 3D highlight drawn in the item's colour (Review
   selects the elements, so they show in the selection colour); the
   status-bar count as a clickable control (the count is shown as status
-  text); the per-case precision override in review; sources beyond the
-  duplication engine.
+  text); the per-case precision override in review; flow underflows and
+  other sources beyond the duplication engine and fire suppression.
 
 ## 2. Open questions
 

@@ -25,9 +25,11 @@ Check: `unit.list` lists the cabins along the outside of the arc, every other on
 except 104. The arc's 46.4 m does not divide into 4.5 m bays: the suggestions banner under the
 views shows a fit warning, *Cabins: 1.360 m left over*.
 
-7. **Accept a fit (optional).** Click **Review** on the banner: the cabins are selected and the
-   remedies listed (adjust the pitch to 4.650 m, limit to 9, or centre the bays). Choose one and
-   OK; the banner clears once the leftover is within the model's tolerance. Undo puts it back.
+7. **Accept the fit.** Click **Review** on the banner: the cabins are selected and the remedies
+   listed (adjust the pitch to 4.650 m, limit to 9, or centre the bays). Choose *Adjust the
+   pitch to 4.650 m* and OK; the banner clears. The cabins move along the arc but stay the same
+   cabins: each keeps its elements (and so its GlobalIds in IFC), and 104 keeps the handing you
+   gave it.
 
 ## Gaps
 

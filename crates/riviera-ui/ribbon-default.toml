@@ -3601,6 +3601,49 @@ keys = "SK"
 help = "Place sprinkler heads: pendent heads hang from the ceiling over the point and follow it, upright heads stand on the pipe, sidewall heads go on a wall face (MEP-PIPE-007)"
 
 [[action]]
+id = "sprinkler.grid"
+label = "Sprinkler Grid"
+icon = "sprinkler_grid"
+keys = "SG"
+help = "Fill the selected ceiling, room or MEP space (or typed corners) with sprinkler heads spaced to the model's fire code basis and hazard class, confirmed against the code; the heads hang from the ceiling and the grid follows the outline (PARAMETRIC_MEP.md §3)"
+
+[[action]]
+id = "ui.fire_code_basis"
+label = "Fire Code Basis"
+icon = "fire_code"
+help = "Choose the fire sprinkler code the model is designed to (NFPA 13, 13R, 13D, EN 12845, LPC, BS 9251, AS 2118.1, IS 15105, GB 50084, Japan's Fire Service Act), its edition and the default hazard class; those for the model's location are listed first (PARAMETRIC_MEP.md §3.1)"
+
+[[action]]
+id = "ui.space_hazard"
+label = "Hazard Class"
+icon = "hazard_class"
+help = "Set the selected rooms' or MEP spaces' own fire hazard class, in the basis's terms; sprinkler grids in them are re-checked"
+
+[[action]]
+id = "ui.sprinkler_grid_edit"
+label = "Edit Grid"
+icon = "sprinkler_grid"
+help = "Change the selected sprinkler grid's head type, hazard class, spacing (blank: the code's) or angle; it is laid out again to the current basis, each remaining cell keeping its head"
+
+[[action]]
+id = "ui.sprinkler_grid_exclude"
+label = "Empty Cells"
+icon = "unarray"
+help = "Leave the selected heads' cells empty; the check reports any part of the room left uncovered"
+
+[[action]]
+id = "ui.sprinkler_grid_check"
+label = "Check Grid"
+icon = "fire_code"
+help = "Confirm the selected sprinkler grid against the fire code: coverage and wall distance, maximum spacing and area per head, minimum spacing, quoting each limit's clause, source and confidence"
+
+[[action]]
+id = "sprinkler.release_grid"
+label = "Release Grid"
+icon = "unarray"
+help = "End the selected sprinkler grid: its heads stay as ordinary heads"
+
+[[action]]
 id = "mech_control_device.place"
 label = "Mechanical Control Device"
 icon = "thermostat"
@@ -4430,7 +4473,6 @@ tools = [
   { action = "mep_run.bind_riser", size = "small" },
   { action = "plumbing_fixture.place", size = "small" },
   { action = "ui.sump", size = "small" },
-  { action = "sprinkler.place", size = "small" },
   { action = "pipe_fitting.place", size = "small" },
   { action = "pipe_accessory.place", size = "small" },
   { action = "mep_fitting.tee_to_cross", size = "small" },
@@ -4442,6 +4484,15 @@ tools = [
   { action = "mech_control_device.place", size = "small" },
   { action = "mech_control_device.assign", size = "small" },
   { action = "mep.size", size = "small" },
+]
+
+[[tab.panel]]
+label = "Fire Protection"
+tools = [
+  { action = "sprinkler.grid", size = "large" },
+  { action = "sprinkler.place", size = "small" },
+  { action = "ui.fire_code_basis", size = "small" },
+  { action = "ui.space_hazard", size = "small" },
 ]
 
 [[tab.panel]]
@@ -5333,6 +5384,16 @@ label = "Planar Arrays"
 panels = [{ label = "Array", tools = [
   { action = "ui.planar_array_edit", size = "large" },
   { action = "array.unarray", size = "large" },
+] }]
+
+[[context]]
+category = "ctx.sprinkler_grids"
+label = "Sprinkler Grids"
+panels = [{ label = "Grid", tools = [
+  { action = "ui.sprinkler_grid_edit", size = "large" },
+  { action = "ui.sprinkler_grid_check", size = "large" },
+  { action = "ui.sprinkler_grid_exclude", size = "small" },
+  { action = "sprinkler.release_grid", size = "small" },
 ] }]
 
 [[context]]

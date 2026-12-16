@@ -164,7 +164,7 @@ fn seg_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     (q[0] * q[0] + q[1] * q[1]).sqrt()
 }
 
-fn ring_dist(p: [f64; 2], ring: &[[f64; 2]]) -> f64 {
+pub(crate) fn ring_dist(p: [f64; 2], ring: &[[f64; 2]]) -> f64 {
     (0..ring.len()).map(|i| seg_dist(p, ring[i], ring[(i + 1) % ring.len()])).fold(f64::INFINITY, f64::min)
 }
 
@@ -213,12 +213,12 @@ fn overhang(f: &[[f64; 2]], outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> f64 
 const EPS: f64 = 1e-7;
 
 /// Whether `p` is inside `ring`, a point on its boundary counting as inside.
-fn inside(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
+pub(crate) fn inside(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
     in_ring(p, ring) || ring_dist(p, ring) < EPS
 }
 
 /// Whether `p` is strictly inside `ring`, clear of its boundary.
-fn within(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
+pub(crate) fn within(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
     in_ring(p, ring) && ring_dist(p, ring) >= EPS
 }
 

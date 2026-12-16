@@ -862,5 +862,21 @@
     "steps": [
       { "command": "script.run", "args": { "file": "office_lighting_grid.lua" } }
     ]
+  },
+  {
+    "name": "office_sprinkler_grid",
+    "title": "Office sprinkler grids",
+    "group": "Systems",
+    "steps": [
+      { "command": "script.run", "args": { "file": "office_sprinkler_grid.lua" } }
+    ]
+  },
+  {
+    "name": "fire_code_basis_change",
+    "title": "Changing the fire code basis",
+    "group": "Systems",
+    "steps": [
+      { "command": "script.run", "args": { "file": "fire_code_basis_change.lua" } }
+    ]
   }
 ]

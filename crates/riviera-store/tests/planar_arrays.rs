@@ -6,7 +6,7 @@
 //! is chosen, a fit suggestion per axis, stagger and exclusions, following the host, and IFC
 //! members that keep their GlobalIds by cell.
 
-use riviera_core::{Caller, CommandRegistry, Document, ElementId};
+use riviera_core::{Caller, CommandRegistry, Document};
 use riviera_ifc::{AttrValue, IfcModel, Schema};
 use riviera_store::LocalProject;
 use serde_json::{Value, json};
@@ -19,10 +19,6 @@ fn registry() -> CommandRegistry {
 
 fn run(r: &CommandRegistry, doc: &mut Document, name: &str, args: Value) -> riviera_core::Result<Value> {
     r.execute(doc, name, args, &Caller::user()).map(|o| o.result)
-}
-
-fn id(v: &Value) -> ElementId {
-    ElementId(v.as_u64().expect("an element id"))
 }
 
 /// A box mesh (metres); imported, its insertion point is its base's centre.

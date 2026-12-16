@@ -120,6 +120,8 @@ fn is_new(s: &Suggestion, d: &Dismissal) -> bool {
 fn sources(store: &Store) -> Vec<Suggestion> {
     let mut out = crate::modular_units::suggestions(store);
     out.extend(crate::planar_arrays::suggestions(store));
+    out.extend(crate::fire_codes::suggestions(store));
+    out.extend(crate::sprinkler_grids::suggestions(store));
     out
 }
 
@@ -185,7 +187,15 @@ pub(crate) fn apply(txn: &mut Transaction<'_>, p: ApplyParams) -> Result<Applied
     if !s.remedies.iter().any(|r| r.id == p.remedy) {
         return Err(Error::new("suggestion.no_remedy", format!("{} offers no remedy {}", s.id, p.remedy)));
     }
-    let done = if s.id.starts_with("planar.") { crate::planar_arrays::apply_remedy(txn, &s, &p.remedy)? } else { crate::modular_units::apply_remedy(txn, &s, &p.remedy)? };
+    let done = if s.id.starts_with("planar.") {
+        crate::planar_arrays::apply_remedy(txn, &s, &p.remedy)?
+    } else if s.id.starts_with("fire.") {
+        crate::fire_codes::apply_remedy(txn, &s, &p.remedy)?
+    } else if s.id.starts_with("sprinkler.") {
+        crate::sprinkler_grids::apply_remedy(txn, &s, &p.remedy)?
+    } else {
+        crate::modular_units::apply_remedy(txn, &s, &p.remedy)?
+    };
     prune(txn)?;
     let remaining = list(txn.store(), None)?;
     Ok(Applied { done, remaining })

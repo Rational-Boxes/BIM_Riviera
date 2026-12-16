@@ -1,0 +1,38 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "nfpa13d",
+  "title": "NFPA 13D: One- and Two-Family Dwellings and Manufactured Homes",
+  "standard": "NFPA 13D",
+  "editions": [
+    "2025",
+    "2022"
+  ],
+  "jurisdiction": [
+    "US"
+  ],
+  "family": "nfpa13",
+  "notes": "Residential heads: coverage and spacing follow each head's listing. Omissions (garages, attics, small bathrooms and closets) are not modelled. Research note 24 Part A §3.",
+  "hazards": [
+    {
+      "id": "dwelling",
+      "name": "Dwelling (listed heads)",
+      "examples": "One- and two-family dwellings, townhouses",
+      "coverage": {
+        "model": "listing",
+        "min_spacing": 2.4,
+        "clause": "per listing",
+        "source": "S2883",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 2.0,
+        "design_heads": 2,
+        "min_pressure": 0.48,
+        "duration": 10,
+        "clause": "design",
+        "source": "S2879, S2889",
+        "confidence": "U"
+      }
+    }
+  ]
+}

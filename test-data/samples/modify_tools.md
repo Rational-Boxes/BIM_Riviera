@@ -35,7 +35,9 @@ Modify › Modify; select first, then start the tool, unless the step says other
     Component starts holding it. **Array along Path** (AP) takes the held column; in Properties
     choose *Arc (3 points)*, Number 5, Orientation *Same*, then click (12000, 25000), (16000,
     29000) and (20000, 25000). The script names the array *Arc colonnade*; the window has no
-    Name field for a path array **[gap]**.
+    Name field for a path array **[gap]**. Select the array and type *3* in Properties › **Left
+    Out**: the middle column is left out, a gap for a path through (numbered from 1 along the
+    path; clearing the row restores it).
 11. **Unarray.** Array along Path again with the same column, Number 4, a polyline from (24000,
     26000) to (30000, 26000), Enter. Select the array and **Unarray**: four independent objects.
     Select one of them and set Scale (type) 0.3 in Properties: every copy of the column, the arc

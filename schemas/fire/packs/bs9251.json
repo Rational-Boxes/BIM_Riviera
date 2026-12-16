@@ -1,0 +1,91 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "bs9251",
+  "title": "BS 9251: Fire sprinkler systems for domestic and residential occupancies",
+  "standard": "BS 9251",
+  "editions": [
+    "2021"
+  ],
+  "jurisdiction": [
+    "GB"
+  ],
+  "notes": "Life safety only. Coverage and spacing follow each residential head's listing. Category 1 density may be 2.1 mm/min (unconfirmed); Category 4 flow is disputed (200 or 400 L/min). Research note 24 Part B §2.2.",
+  "hazards": [
+    {
+      "id": "cat1",
+      "name": "Category 1",
+      "examples": "Houses, flats, HMOs, B&Bs",
+      "coverage": {
+        "model": "listing",
+        "clause": "per listing",
+        "source": "S2920",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 2.8,
+        "design_heads": 2,
+        "duration": 10,
+        "clause": "Table 2",
+        "source": "S2920, S2922",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "cat2",
+      "name": "Category 2",
+      "examples": "Flats under 18 m, small care homes, sheltered housing",
+      "coverage": {
+        "model": "listing",
+        "clause": "per listing",
+        "source": "S2920",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 2.8,
+        "design_heads": 2,
+        "duration": 30,
+        "clause": "Table 2",
+        "source": "S2920, S2922",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "cat3",
+      "name": "Category 3",
+      "examples": "Dormitories, large care homes, student accommodation, hostels",
+      "coverage": {
+        "model": "listing",
+        "clause": "per listing",
+        "source": "S2920",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 2.8,
+        "design_heads": 4,
+        "duration": 30,
+        "clause": "Table 2",
+        "source": "S2920, S2922",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "cat4",
+      "name": "Category 4",
+      "examples": "Residential buildings 18 m and over",
+      "coverage": {
+        "model": "listing",
+        "clause": "per listing",
+        "source": "S2920",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 2.8,
+        "design_heads": 4,
+        "duration": 60,
+        "clause": "Table 2",
+        "source": "S2920, S2922",
+        "confidence": "S"
+      }
+    }
+  ]
+}

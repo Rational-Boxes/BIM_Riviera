@@ -514,6 +514,8 @@ impl CommandRegistry {
             // Unit arrays re-place along a wall, grid or host they follow (PARAMETRIC_MODULES.md §3).
             crate::modular_units::follow_hosts(txn)?;
             crate::walls::linings::follow_hosts(txn)?;
+            // Sprinkler grids re-lay their heads when their outline changes (PARAMETRIC_MEP.md §3).
+            crate::sprinkler_grids::follow_hosts(txn)?;
             crate::parts::prune(txn)?;
             crate::constraints::enforce(txn)?;
             // Dismissals of resolved suggestions go, so a problem that comes back shows again.

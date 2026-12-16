@@ -111,7 +111,10 @@ local arc = riviera.array.along_path{
 for _, t in ipairs(riviera.mesh_object.types()) do
   riviera.mesh_object.set_type{ type_id = t.id, scale = 0.3 }
 end
-label(12, 23.5, "Array along Path: five columns on an arc")
+-- The middle column left out (Modify | Path Arrays › Exclude Member): a gap for a path through;
+-- the array keeps its count, and array.restore_member puts it back.
+riviera.array.exclude_member{ array_id = arc, index = 2 }
+label(12, 23.5, "Array along Path: five columns on an arc, the middle one left out")
 
 -- Unarray: a straight path array of four, turned into four independent objects.
 local un = riviera.array.along_path{

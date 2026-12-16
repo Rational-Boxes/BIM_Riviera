@@ -24,6 +24,8 @@ pub mod bcf_archive;
 pub mod duplication;
 pub mod suggestions;
 pub mod planar_arrays;
+pub mod fire_codes;
+pub mod sprinkler_grids;
 pub mod issues;
 pub mod annotations;
 pub mod areas;

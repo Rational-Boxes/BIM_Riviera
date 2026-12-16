@@ -90,6 +90,7 @@ mod railings;
 mod ramps;
 mod results_explorer;
 mod suggestions_ui;
+mod sprinkler_grid_ui;
 mod loads_ui;
 mod analytical_props;
 mod adjust;
@@ -2505,6 +2506,10 @@ impl Gui {
                         if riviera_core::groups::instance_of(e).is_some() {
                             return Some("ctx.groups");
                         }
+                        // A sprinkler grid's heads (and the grid) have the grid's tools.
+                        if riviera_core::sprinkler_grids::grid_of(&store, e).is_some() {
+                            return Some("ctx.sprinkler_grids");
+                        }
                         // Placed components and path arrays have their own tools, whatever
                         // category their component gives them.
                         if riviera_core::mesh_objects::mesh_object_recipe(e).is_some() {
@@ -3085,6 +3090,7 @@ impl Gui {
             || self.mesh_object_edit(property, text.clone())
             || self.part_edit(property, text.clone())
             || self.path_array_edit(property, text.clone())
+            || self.planar_array_edit(property, text.clone())
             || self.datum_edit(property, text.clone())
             || self.datum_view_edit(property, text.clone())
             || self.dimension_constraint_edit(property, text.clone())
@@ -5252,6 +5258,15 @@ fn perform(gui: &Rc<RefCell<Gui>>, f: &Frame, action: &str) {
         "mech_control_device.place" => with(gui, Gui::place_control_device),
         "plumbing_fixture.place" => with(gui, Gui::place_plumbing_fixture),
         "sprinkler.place" => with(gui, Gui::place_sprinkler),
+        "sprinkler.grid" => with(gui, Gui::sprinkler_grid),
+        "ui.fire_code_basis" => with(gui, |g| {
+            g.fire_code_basis();
+        }),
+        "ui.space_hazard" => with(gui, Gui::space_hazard),
+        "ui.sprinkler_grid_edit" => with(gui, Gui::edit_sprinkler_grid),
+        "ui.sprinkler_grid_exclude" => with(gui, Gui::exclude_sprinkler_cells),
+        "ui.sprinkler_grid_check" => with(gui, Gui::check_sprinkler_grid),
+        "sprinkler.release_grid" => with(gui, Gui::release_sprinkler_grid),
         "hydronic.analyze" => with(gui, Gui::hydronic_analysis),
         "analytical_pipe_connection.create_auto" => with(gui, Gui::analytical_connections),
         "hydraulic_separation.add" => with(gui, |g| g.hydraulic_separation(true)),

@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 Riviera contributors
 
 -- title: Office lighting grid
--- description: An open-plan office's suspended ceiling with a stair void, lit by a planar array of ceiling luminaires: columns and rows every 2.4 m, 1.2 m in from the walls, centred; the luminaires over the void left out, those reaching into it dropped. The array follows the ceiling.
+-- description: An open-plan office's suspended ceiling with a stair void, lit by a planar array of ceiling luminaires: columns and rows every 2.4 m, 1.2 m in from the walls, centred; the luminaires over the void left out, those reaching into it dropped. A cell under a skylight is left out by hand, the other luminaires kept. The array follows the ceiling.
 --
 -- Riviera sample model (test-data/samples): a planar array (DUPLICATION_ENGINE.md §4,
 -- `array.planar`) of ceiling luminaires hung under a ceiling with a hole. Each axis has its own
@@ -46,3 +46,8 @@ print(string.format("%d luminaires: %d columns × %d rows; %d over the void left
 for _, s in ipairs(riviera.suggestions.list{}) do
   print("  " .. s.severity .. ": " .. s.title)
 end
+
+-- A skylight over the second column of the first row: that cell left out (Empty Cells). Each
+-- copy's GlobalId comes from its cell, so the other luminaires keep theirs.
+local l2 = riviera.array.set_planar{ array_id = grid.array_id, excluded = { { 1, 0 } } }.layout
+print(string.format("Skylight: %d luminaires, %d left out by hand", l2.placed, l2.excluded))

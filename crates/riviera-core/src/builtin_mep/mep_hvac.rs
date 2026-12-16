@@ -22,6 +22,18 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add(PlumbingFixturePlace),
         registry.add(SprinklerPlace),
         registry.add(SprinklerTypeSet),
+        registry.add(SprinklerGrid),
+        registry.add(SprinklerSetGrid),
+        registry.add(SprinklerGridCheck),
+        registry.add(SprinklerGrids),
+        registry.add(SprinklerReleaseGrid),
+        registry.add(FireCodePacks),
+        registry.add(FireCodePack),
+        registry.add(FireCodeBasis),
+        registry.add(FireCodeSetBasis),
+        registry.add(FireCodeSetHazard),
+        registry.add(FireCodeImportPack),
+        registry.add(FireCodeRemovePack),
         registry.add(HydronicSetEnabled),
         registry.add(HydronicAnalyze),
         registry.add(HydraulicSeparationAdd),
@@ -186,6 +198,135 @@ edit_command!(
     crate::mep_sprinklers::SetTypeParams,
     crate::ElementId,
     crate::mep_sprinklers::set_type
+);
+
+edit_command!(
+    SprinklerGrid,
+    "sprinkler.grid",
+    "Fill a room or ceiling with sprinklers",
+    "Lays out a sprinkler grid (PARAMETRIC_MEP.md §3): a room, MEP space or ceiling (`region.host`), or drawn `region.points`, filled with heads of `head_type` (pendent, recessed, concealed or upright; not sidewall) spaced to the model's fire code basis (fire_code.set_basis; with none set it fails, offering the packs for the model's location). The hazard class is `hazard`, else the space's (fire_code.set_hazard), else the model's default. Each axis (`angle` turns the grid) gets the fewest heads, evenly spaced with half a space at each wall, within the class's maximum spacing, wall distance and area per head (radius classes: every point within the radius; listing classes: the head type's coverage area). `pitch` [along, across] fixes the spacing instead, centred, with each axis's fit reported. Heads are real elements hanging from their ceiling, kept by cell when the grid is laid out again, and re-laid when the outline changes. Returns the layout and the grid's confirmation against the code: a grid that does not confirm is placed, reported and flagged on the suggestions banner.",
+    "Sprinkler Grid",
+    crate::sprinkler_grids::CreateParams,
+    crate::sprinkler_grids::Report,
+    crate::sprinkler_grids::create
+);
+
+edit_command!(
+    SprinklerSetGrid,
+    "sprinkler.set_grid",
+    "Change a sprinkler grid",
+    "Changes a sprinkler grid's head type, outline, angle, hazard class (`clear_hazard`: the space's or model's again), fixed spacing (`clear_pitch`: the code's again), offset or empty cells (`exclude`, `include`, `include_all`; cells are [column, row]), and lays it out again to the current basis, keeping each remaining cell's head. Returns the layout, what happened to the heads and the confirmation.",
+    "Edit Sprinkler Grid",
+    crate::sprinkler_grids::SetParams,
+    crate::sprinkler_grids::Report,
+    crate::sprinkler_grids::set
+);
+
+read_command!(
+    SprinklerGridCheck,
+    "sprinkler.grid_check",
+    "Confirm a sprinkler grid against the fire code",
+    "Checks a sprinkler grid's heads as they are against the model's fire code basis: every part of the outline within a head's coverage (wall distances included), no spacing or area per head over the maximum, no two heads closer than the minimum. Returns each violation, the limits with their clause, source and confidence (unconfirmed values say so), the layout the grid would make now, and whether it was laid out to another basis or class. Obstructions, deflector distances and hydraulics are not checked yet.",
+    crate::sprinkler_grids::GridParams,
+    crate::sprinkler_grids::Check,
+    crate::sprinkler_grids::check_command
+);
+
+read_command!(
+    SprinklerGrids,
+    "sprinkler.grids",
+    "List sprinkler grids",
+    "Every sprinkler grid: its recipe, its heads (id and cell) and its confirmation against the fire code basis, or why it cannot be checked.",
+    Option<serde_json::Value>,
+    Vec<crate::sprinkler_grids::GridInfo>,
+    crate::sprinkler_grids::list
+);
+
+edit_command!(
+    SprinklerReleaseGrid,
+    "sprinkler.release_grid",
+    "Release a sprinkler grid's heads",
+    "Ends a sprinkler grid: its heads stay where they are as ordinary heads, and the grid goes. Returns how many heads were released.",
+    "Release Sprinkler Grid",
+    crate::sprinkler_grids::GridParams,
+    usize,
+    crate::sprinkler_grids::release
+);
+
+read_command!(
+    FireCodePacks,
+    "fire_code.packs",
+    "List fire code packs",
+    "The fire sprinkler code packs the model can use (PARAMETRIC_MEP.md §3.1): shipped ones (NFPA 13, 13R, 13D, EN 12845, EN 12845 with the LPC Rules, BS 9251, AS 2118.1, IS 15105, GB 50084, Japan's Fire Service Act), each replaced by a project pack of the same id, then the project's own. Each with its standard, editions, layer, the countries it applies in, codes that adopt it, its hazard classes, whether it applies where the model is (`suggested`) and whether it is kept with the model.",
+    Option<serde_json::Value>,
+    Vec<crate::fire_codes::PackInfo>,
+    crate::fire_codes::list
+);
+
+read_command!(
+    FireCodePack,
+    "fire_code.pack",
+    "Read a fire code pack",
+    "A fire code pack in full (by its id, or a code that adopts it): each hazard class's coverage model and limits (maximum area per head, spacing and wall distance, minimum spacing, radius) and hydraulic design (density, area of operation, minimum pressure, duration, design heads, flow a head), each with its clause, source and confidence (V verified in an authority's restatement, S secondary sources agree, U unconfirmed or disputed).",
+    crate::fire_codes::PackParams,
+    crate::fire_codes::Pack,
+    crate::fire_codes::pack
+);
+
+read_command!(
+    FireCodeBasis,
+    "fire_code.basis",
+    "Read the fire code basis",
+    "The model's fire code basis (pack, edition and default hazard class), or none when not chosen, with the packs that apply where the model is.",
+    Option<serde_json::Value>,
+    crate::fire_codes::BasisReport,
+    crate::fire_codes::get_basis
+);
+
+edit_command!(
+    FireCodeSetBasis,
+    "fire_code.set_basis",
+    "Set the fire code basis",
+    "Sets the model's fire code basis (Model Properties › Fire Code): `pack` (an id from fire_code.packs, or a code that adopts one), its `edition` (the newest when omitted) and the `default_hazard` class of spaces that set none, in the pack's terms. Sprinkler grids are then checked against it; a change re-checks every grid (heads are not moved: the suggestions banner offers the new layout), and spaces whose class the new code lacks are flagged for a new class, never mapped.",
+    "Fire Code Basis",
+    [Effect::Edit, Effect::Settings],
+    crate::fire_codes::SetBasisParams,
+    crate::fire_codes::BasisReport,
+    crate::fire_codes::set_basis
+);
+
+edit_command!(
+    FireCodeSetHazard,
+    "fire_code.set_hazard",
+    "Set a space's fire hazard class",
+    "Sets the fire hazard class of rooms or MEP spaces (`space_ids`), in the basis's terms; null `hazard` returns them to the model's default. Sprinkler grids in them are re-checked against the class.",
+    "Space Hazard Class",
+    crate::fire_codes::SetHazardParams,
+    (),
+    crate::fire_codes::set_hazard
+);
+
+edit_command!(
+    FireCodeImportPack,
+    "fire_code.import_pack",
+    "Keep a fire code pack with the model",
+    "Reads a riviera.fire-codes-1 pack (JSON, schema schemas/fire/riviera.fire-codes-1.schema.json) from `path` and keeps it with the model, replacing a pack of the same id: an authority having jurisdiction's own values, without recompiling. Returns its id.",
+    "Import Fire Code Pack",
+    [Effect::Edit, Effect::FileRead],
+    crate::fire_codes::ImportParams,
+    String,
+    crate::fire_codes::import_pack
+);
+
+edit_command!(
+    FireCodeRemovePack,
+    "fire_code.remove_pack",
+    "Drop a fire code pack kept with the model",
+    "Drops a pack kept with the model (`id`); a shipped pack of the same id applies again.",
+    "Remove Fire Code Pack",
+    crate::fire_codes::PackParams,
+    (),
+    crate::fire_codes::remove_pack
 );
 
 edit_command!(

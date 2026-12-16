@@ -88,6 +88,11 @@ fn choices<T>(table: &[(T, &'static str)]) -> Vec<(String, i32)> {
         .collect()
 }
 
+/// Indices from 0 shown as numbers from 1, comma-separated.
+fn numbers(indices: &[usize]) -> String {
+    indices.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(", ")
+}
+
 fn parse_counts(text: &str) -> Vec<u32> {
     text.split([',', ' ', ';'])
         .filter_map(|t| t.trim().parse().ok())
@@ -459,13 +464,13 @@ impl Gui {
         grid.append(Property::boolean("Reseed", "pa_reseed", false));
         grid.set_help_string("pa_reseed", "Tick for a new random arrangement");
         grid.append(Property::string(
-            "Excluded",
+            "Left Out",
             "pa_excluded",
-            r.excluded.len().to_string(),
+            numbers(&r.excluded),
         ));
         grid.set_help_string(
             "pa_excluded",
-            "Members left out; type 0 to restore them all",
+            "Members left out, numbered from 1 along the path (for example 3, 5); empty restores them all",
         );
         true
     }
@@ -561,11 +566,17 @@ impl Gui {
             }
             "reseed" => a["reseed"] = json!(true),
             "excluded" => {
-                if text.trim() == "0" {
-                    let _ = self.run(
-                        "array.restore_member",
-                        json!({ "array_id": id, "index": "all" }),
-                    );
+                // Numbered from 1 for people; indices from 0 in the commands.
+                let want: Vec<usize> = parse_counts(&text).into_iter().filter(|n| *n > 0).map(|n| n as usize - 1).collect();
+                let mut failed = None;
+                for i in r.excluded.iter().filter(|i| !want.contains(i)) {
+                    failed = failed.or(self.run("array.restore_member", json!({ "array_id": id, "index": i })).err());
+                }
+                for i in want.iter().filter(|i| !r.excluded.contains(i)) {
+                    failed = failed.or(self.run("array.exclude_member", json!({ "array_id": id, "index": i })).err());
+                }
+                if let Some(e) = failed {
+                    error(&frame, &format!("The change was not made:\n{e}"));
                 }
                 self.properties_stale = true;
                 self.refresh_scene(&frame);
@@ -899,6 +910,37 @@ impl Gui {
             grid.set_property_read_only(key, true);
         }
         grid.set_help_string("pl_u", "Change it with Edit Planar Array");
+        // Cells left out by hand, numbered from 1 (column, row) from the region's first corner.
+        let cells: Vec<String> = r.excluded.iter().map(|c| format!("{},{}", c[0] + 1, c[1] + 1)).collect();
+        grid.append(Property::string("Left Out", "pl_excluded", cells.join("; ")));
+        grid.set_help_string("pl_excluded", "Cells left out, each column,row numbered from 1 (for example 2,1; 4,3); empty restores them all");
+        true
+    }
+
+    /// An edit of a selected planar array's row; `false` if `property` is not one.
+    pub(crate) fn planar_array_edit(&mut self, property: &str, text: Option<String>) -> bool {
+        if property != "pl_excluded" {
+            return false;
+        }
+        let frame = self.frame;
+        let Some(id) = self.selection().first().copied() else { return true };
+        let mut cells = Vec::new();
+        for part in text.unwrap_or_default().split(';').map(str::trim).filter(|p| !p.is_empty()) {
+            let n: Vec<u32> = part.split([',', ' ']).filter_map(|x| x.trim().parse().ok()).collect();
+            match n.as_slice() {
+                [c, r] if *c > 0 && *r > 0 => cells.push([c - 1, r - 1]),
+                _ => {
+                    error(&frame, &format!("\"{part}\" is not a cell: give column,row, numbered from 1"));
+                    self.properties_stale = true;
+                    return true;
+                }
+            }
+        }
+        if let Err(e) = self.run("array.set_planar", json!({ "array_id": id, "excluded": cells })) {
+            error(&frame, &format!("The change was not made:\n{e}"));
+        }
+        self.properties_stale = true;
+        self.refresh_scene(&frame);
         true
     }
 }

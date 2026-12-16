@@ -15,6 +15,9 @@ Start with **File › New**, and open a Level 1 plan (View › Floor Plan).
    **Duplicate Type…** *Fire Door 900 x 2100 FD30S* for both, **Fire Rating** *FD30S*.
 4. **Ceilings.** Architecture › Build › **Ceiling**, **Automatic Ceiling**: click in the office,
    Height Offset From Level 2700; click in the corridor, 2600. The store has none.
+4a. **Fire code basis.** Systems › Fire Protection › **Fire Code Basis**: *NFPA 13* (offered
+   first for this location), Next, its newest edition and default hazard class *Light Hazard*
+   (offices). There is no default: grids are refused until a basis is chosen.
 5. **Types.** Systems › Components › **Load MEP Types**: *Pendent Sprinkler*, *Upright
    Sprinkler*, *Sidewall Sprinkler*, *Smoke Detector*, *Manual Call Point*, *Distribution
    Board*.
@@ -22,20 +25,24 @@ Start with **File › New**, and open a Level 1 plan (View › Floor Plan).
    12 m²; sidewall K 80, 57 °C, quick, bulb, 9 m²; upright K 115, 93 °C, standard, bulb, 9 m².
    The bulb colours follow (red, orange, green). **[gap]** The upright's inlet connector to
    *Fire Protection Dry*.
-7. **The wet riser and main.** Systems › HVAC & Piping › **Pipe**, *Fire Protection Wet*: 40 mm
-   at offset 3000 from (500, 1500) to (9500, 1500); 65 mm from (10600, 7300) at offset 300, **E**
-   to 3000 (the riser), to (600, 7300); 50 mm from (9200, 7300) on the main to (9200, 1500) on the
-   first line; 40 mm from (500, 4500) to (9200, 4500). Runs starting or ending on a pipe's side
-   are teed in.
+7. **Pendent heads.** Select the office ceiling, Systems › Fire Protection › **Sprinkler
+   Grid**, *Pendent Sprinkler*, hazard and spacing left to the code. The office's 9.8 × 5.8 m
+   ceiling takes 3 × 2 heads at 3.27 × 2.9 m, half a space from each wall, confirmed against NFPA 13 Light Hazard (at most 4.6
+   m apart, 2.3 m from a wall, 20.9 m² a head); they hang from the ceiling. Select a head:
+   Modify | Sprinkler Grids › **Check Grid** quotes the limits it was checked to.
+7a. **The wet riser and main.** Systems › HVAC & Piping › **Pipe**, *Fire Protection Wet*: 65
+   mm from (10600, 7300) at offset 300, **E** to 3000 (the riser), to (600, 7300); a 40 mm
+   branch line at offset 3000 along each row of heads, from x = 500 to (9500 for the south row,
+   9200 for the other); 50 mm from (9200, 7300) on the main to the south line. Runs starting or
+   ending on a pipe's side are teed in.
 8. **Riser valves.** Systems › HVAC & Piping › **Pipe Accessory**: *Butterfly valve* and *Check
    valve* on the wet riser, low down.
-9. **Pendent heads.** Systems › HVAC & Piping › **Sprinkler**, *Pendent Sprinkler*, no height:
-   at x = 1250, 3750, 6250, 8750 on y = 1500 and 4500; each hangs from the office ceiling.
-   Systems › Components › **Connect Into** each into the line above it.
+9. **Connect the heads.** **[gap]** Systems › Components › **Connect Into** each grid head
+   into the branch line above it (the grid does not draw its branch lines yet).
 10. **Sidewall heads.** **Sprinkler**, *Sidewall Sprinkler*, clicked just north of the corridor
     wall at x = 2500 and 7000: they go on its face, 2450 up. **Connect Into** the y = 4500 line:
     the run goes through the wall and up through the office ceiling.
-11. **Wet system.** Select the ten heads, Systems › Systems › **Create System**, *Fire Protection
+11. **Wet system.** Select the grid's heads and the two sidewall heads, Systems › Systems › **Create System**, *Fire Protection
     Wet* (*Wet System*).
 12. **The dry riser.** **Pipe**, *Fire Protection Dry*, at offset 2700: 40 mm lines (11600, 800)
     to (11600, 7200) and (14400, 800) to (14400, 7200); 50 mm (11600, 3500) to (14400, 3500); 65

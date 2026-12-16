@@ -202,6 +202,28 @@ fixes none of them:
   per row. A check that relies on an unconfirmed row says so in its
   finding. Confirming the values is E-144.
 
+### 3.2 Build status
+
+First build 2026-12-15 (`DUPLICATION_ENGINE.md` §6 phase 6; spec MEP-PIPE-012):
+
+- **Built.**
+  - The fire code packs and basis of §3.1: ten shipped packs from research note 24, codes that adopt another resolving to it, project packs, per-space hazard classes, and no silent default.
+  - Sprinkler grids on ceilings, rooms, spaces or typed outlines, with spacing derived from the class's limits (area and spacing, radius or listing) or fixed with a fit report. Heads are real elements kept by cell and re-laid when the outline changes.
+  - The confirmation check (coverage and wall distance, maximum spacing and area per head, minimum spacing). Its findings go to the suggestions banner quoting the clause, source and confidence.
+  - A change of basis re-checks the grids and flags classes the new code lacks.
+  - Sample: `office_sprinkler_grid`.
+- **Not yet.**
+  - Sidewall loops at fixed height.
+  - Staggered layouts.
+  - Obstruction rules (beams, ducts, bulkheads).
+  - Deflector bands.
+  - The small-room rule.
+  - Ceiling construction variants of the area limits.
+  - Narrowing the standard per system or space.
+  - Hydraulic confirmation per head (§2 flow modelling) and branch lines to the heads (§1).
+  - In-view sketching of a drawn outline (typed corners only).
+  - Values to confirm with a fire protection engineer (E-144, E-147).
+
 ## 4. Open questions
 
 Both questions below were answered by the owner on 2026-12-15. The

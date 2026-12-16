@@ -451,7 +451,8 @@ Each phase is recorded here as it lands.
    tolerance, with the policies as remedies. A fixed pitch that leaves
    more than the tolerance over offers a fit per axis (adjust the pitch,
    centre). Stagger by rows or columns, alternate handing by row, and
-   exclusion by cell are supported. The array follows its host and moves,
+   exclusion by cell are supported (in the window, Properties › Left Out
+   for planar and path arrays alike). The array follows its host and moves,
    turns and mirrors with a drawn region. Unarray works on it. It is built
    on the path-array pipeline, so drawing, overlap checks and IFC export
    are shared. In IFC each copy's GlobalId is derived from the array's and
@@ -460,10 +461,36 @@ Each phase is recorded here as it lands.
    per-copy ceiling following on sloped hosts, line items (bars, wires),
    copies' host features (bolt holes), the region drawn with arcs, and
    picking a copy in a plan where a ceiling's area is picked first.
-6. **Parametric MEP** (`PARAMETRIC_MEP.md`): flow rebuild on array
-   change, trunk problems offered with resolution options, fire code
-   packs and the code-basis model setting, and code-confirmed sprinkler
-   grids on the planar core.
+6. **Parametric MEP** (`PARAMETRIC_MEP.md`) — fire suppression first
+   built 2026-12-15. Fire code packs and the code basis
+   (`fire_codes.rs`; §3.1): ten shipped packs (NFPA 13, 13R, 13D,
+   EN 12845, EN 12845 with the LPC Rules, BS 9251, AS 2118.1, IS 15105,
+   GB 50084, Japan's Fire Service Act) as runtime JSON
+   (`schemas/fire/packs`, MIT schema `riviera.fire-codes-1`), each row
+   with its clause, source and confidence. Codes that adopt another
+   resolve to it; project packs are kept with the model. The basis
+   (pack, edition, default hazard class) and per-space hazard classes are
+   model settings with no silent default (`fire_code.*`; Systems › Fire
+   Protection › Fire Code Basis and Hazard Class). Sprinkler grids
+   (`sprinkler_grids.rs`; `sprinkler.grid`, `sprinkler.set_grid`,
+   `sprinkler.grid_check`, `sprinkler.grids`, `sprinkler.release_grid`;
+   §3) fill a ceiling, room, space or drawn outline with real heads
+   spaced to the code's limits, kept by cell and re-laid when the
+   outline changes. The confirmation check (coverage and wall distance,
+   maximum spacing and area per head, minimum spacing) reports code
+   violations, fixed-spacing fits and grids laid out to another basis on
+   the suggestions banner, and a space whose class the new basis lacks
+   as a model error with the new code's classes as remedies. The check
+   measures the heads as placed, so a grid laid out to another class or
+   code is flagged until laid out again. A project pack is imported from
+   the Fire Code Basis dialog. Samples: `office_sprinkler_grid`,
+   `fire_code_basis_change` (a project pack, then Japan's rules), and
+   `mep_fire`, whose office heads are now a grid. Not yet: sidewall loops, staggered layouts,
+   obstruction and deflector rules, the small-room rule, narrowing the
+   standard per system or space (13 vs 13R), hydraulic confirmation per
+   head, branch lines to the heads, and in-view sketching of a drawn
+   outline (typed corners only). Flow rebuild on array change and the
+   trunk problem options come next.
 7. **Subsystem consolidation (§3)**: lighting and device wall loops,
    decorative lighting, air terminals along ducts, PV fields, curtain
    grids, steel bolt patterns and rebar, one at a time onto the base.
