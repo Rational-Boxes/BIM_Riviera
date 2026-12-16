@@ -1,0 +1,231 @@
+{
+  "$id": "https://riviera.org/schemas/fire/riviera.fire-codes-1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Riviera fire code pack",
+  "description": "One fire-sprinkler code basis (PARAMETRIC_MEP.md \u00a73.1): its hazard classes in its own terms, each with a coverage model and limits for standard heads and its hydraulic design. Lengths are metres, areas square metres, densities mm/min (L/min\u00b7m\u00b2), pressures bar, durations minutes, flows L/min. Every row carries its clause, source and confidence. A pack with `base` is a layer over that pack, inheriting its hazards unless it gives its own. MIT licensed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "title",
+    "standard",
+    "editions",
+    "jurisdiction"
+  ],
+  "properties": {
+    "format": {
+      "const": "riviera.fire-codes-1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "standard": {
+      "type": "string"
+    },
+    "editions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Newest first; the first is used unless the model names another"
+    },
+    "layer": {
+      "type": "string",
+      "description": "A national annex or insurer rule set over `base`"
+    },
+    "base": {
+      "type": "string",
+      "description": "The pack this one layers over"
+    },
+    "family": {
+      "type": "string",
+      "description": "The standard family a narrower standard belongs to (NFPA 13R and 13D in NFPA 13's)"
+    },
+    "jurisdiction": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "ISO 3166 country codes (and EU) where it applies"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "jurisdiction"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "jurisdiction": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "description": "Codes that adopt this one and resolve to it"
+    },
+    "hazards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/hazard"
+      }
+    }
+  },
+  "$defs": {
+    "hazard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "coverage"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "examples": {
+          "type": "string"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "hydraulic": {
+          "$ref": "#/$defs/hydraulic"
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "clause",
+        "source",
+        "confidence"
+      ],
+      "properties": {
+        "model": {
+          "enum": [
+            "area_spacing",
+            "radius",
+            "listing"
+          ],
+          "description": "area_spacing: maximum area per head, spacing and wall distance; radius: every point within `radius` of a head; listing: the head's listed coverage (its type's coverage area)"
+        },
+        "max_area": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_spacing": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_wall": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min_wall": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min_spacing": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "clause": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "V",
+            "S",
+            "U"
+          ],
+          "description": "V: verified in an authority's restatement; S: secondary sources agree; U: unconfirmed or disputed"
+        }
+      }
+    },
+    "hydraulic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clause",
+        "source",
+        "confidence"
+      ],
+      "properties": {
+        "density": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "area": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min_pressure": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "design_heads": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "head_flow": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "clause": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "V",
+            "S",
+            "U"
+          ],
+          "description": "V: verified in an authority's restatement; S: secondary sources agree; U: unconfirmed or disputed"
+        }
+      }
+    }
+  }
+}

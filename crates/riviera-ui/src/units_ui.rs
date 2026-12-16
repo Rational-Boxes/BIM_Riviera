@@ -202,6 +202,43 @@ impl Gui {
         }
     }
 
+    /// Modify | Model Groups › Unit Handing: the selected copy forced mirrored or not, or back to
+    /// its array's every-other-copy handing; the other copies keep theirs (`unit.set_handing`).
+    pub(crate) fn unit_handing(&mut self) {
+        let frame = self.frame;
+        let Some(store) = self.store_now() else { return };
+        let copy = self.selection().into_iter().find_map(|id| {
+            let e = store.get(id)?;
+            if riviera_core::modular_units::copy_info(e).is_some() {
+                return Some(id);
+            }
+            let g = store.find_by_guid(&riviera_core::GlobalId::parse(&riviera_core::groups::instance_of(e)?)?)?;
+            store.get(g).and_then(riviera_core::modular_units::copy_info).map(|_| g)
+        });
+        let Some(copy) = copy else {
+            return error(&frame, "Select a unit copy (any part of it).");
+        };
+        let info = store.get(copy).and_then(riviera_core::modular_units::copy_info).expect("a copy");
+        let labels = ["Mirrored", "Not mirrored", "As the array hands it (every other copy)"];
+        let dialog = SingleChoiceDialog::builder(&frame, &format!("Handing of unit {} (now {}):", info.number, if info.mirrored { "mirrored" } else { "not mirrored" }), "Unit Handing", &labels).build();
+        if dialog.show_modal() != ID_OK {
+            return;
+        }
+        let mirrored = match dialog.get_selection() {
+            0 => json!(true),
+            1 => json!(false),
+            _ => serde_json::Value::Null,
+        };
+        match self.run("unit.set_handing", json!({ "element_id": copy, "mirrored": mirrored })) {
+            Ok(v) => {
+                self.properties_stale = true;
+                self.refresh_scene(&frame);
+                frame.set_status_text(&format!("Unit {} handing set: {} copies made again", info.number, v["copies"]), 0);
+            }
+            Err(e) => error(&frame, &format!("The handing was not changed:\n{e}")),
+        }
+    }
+
     pub(crate) fn unit_array_finish(&mut self, mut args: serde_json::Value) {
         let frame = self.frame;
         let from = args["from"].take();

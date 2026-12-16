@@ -510,7 +510,47 @@ Create … Boundary* tab:
   wall-hung fixtures moved onto them), its balcony joined to the floor. `unit.connect` runs every copy's duct and pipe connectors into the corridor mains
   of their system and sums the flow each main serves. Editing one copy edits them all: **Edit
   Unit** (`unit.edit`) opens a copy on its own, the rest of the model hidden or faded and its
-  merged walls made again, and Finish remakes every copy from it.
+  merged walls made again, and Finish remakes every copy from it. A unit array can also follow
+  a drawn polyline, arc or spline, a wall's or grid's line, or a host's edges (`follow`), keeping
+  the line's current shape whenever the array is changed. Every other copy is mirrored by its
+  bay's slot, so a skipped core does not shift the parity past it, and **Unit Handing**
+  (`unit.set_handing`) forces one copy mirrored or not. Each placement reports how the free
+  stretches divide into bays, with fit suggestions (stretch, adjust pitch or count, margins) where
+  they don't; `duplication.fit` gives the same for any length. Precision and overrun tolerance are
+  model settings (`duplication.settings`, `duplication.set_settings`). Path arrays and unit arrays
+  share one duplication engine (`DUPLICATION_ENGINE.md`). Copies keep their GlobalIds: changing
+  the array moves each bay's copy and remakes its members in place, and editing the unit remakes
+  every copy in place, so IFC viewers, clash tools and BCF issues can follow them across
+  revisions. An array following a wall, grid or host is placed again when that element moves.
+  **Suggestions** (`SUGGESTIONS_UI.md`): a banner under the views lists what the model has to
+  review, colour-coded and most severe first. For now that means unit-array stretches that leave
+  bays' worth unused (adjust the pitch, centre the bays, limit the count) and arrays whose path
+  became too short (a model error past the tolerance; detach). Review selects what an item
+  affects and applies a remedy; Dismiss hides it until something new happens, stored with the
+  model (`suggestions.list`, `.dismiss`, `.apply`; View › Suggestions).
+  **Array over Region** (`array.planar`, Modify › Array over Region): a component repeated over a
+  drawn region or a floor's, ceiling's or deck's boundary, its openings left as holes. Each axis
+  has its own spacing, justification and edge inset. Copies over holes are left out; copies
+  partly outside are dropped, kept or fitted as chosen, or flagged on the banner if no choice was
+  made. Stagger, row handing and exclusion by cell are supported. Copies hang under ceilings and
+  follow their host, and keep their IFC GlobalIds by cell (path-array copies by index). Sample:
+  `office_lighting_grid`.
+- **Fire code basis and sprinkler grids** (Systems › Fire Protection; `PARAMETRIC_MEP.md` §3,
+  §3.1). The model's fire sprinkler code is a setting with no silent default (`fire_code.set_basis`).
+  Ten packs ship as runtime JSON that can be corrected without recompiling: NFPA 13, 13R and 13D,
+  EN 12845 alone and with the LPC Rules, BS 9251, AS 2118.1, IS 15105, GB 50084 and Japan's Fire
+  Service Act. Each value carries its clause, source and confidence; codes that adopt another
+  resolve to it, and a project can keep its own packs. Rooms and spaces can set their own hazard
+  class. **Sprinkler Grid** (`sprinkler.grid`) fills a ceiling, room, space or typed outline with
+  heads spaced to the code (area and spacing, radius, or the head's listing). The heads hang from
+  their ceilings, keep their identity by cell and follow the outline. Each grid is confirmed
+  against the code (coverage, wall distance, spacing, area per head, minimum spacing), and
+  violations show on the suggestions banner quoting the clause. A project pack is imported from
+  the Fire Code Basis dialog. Samples: `office_sprinkler_grid`, `fire_code_basis_change` and
+  `mep_fire`.
+  The values are provisional until reviewed (E-144). Not built yet: sidewall loops, staggered
+  layouts, obstruction and deflector rules, hydraulic confirmation, branch lines to the heads, and
+  the rest of the parametric MEP (flow rebuild, trunk options).
 - **Saved selections** (Manage › Selection): Save and Load Selection (members hidden in the view
   left out unless asked for), Edit Selection mode (picks and window selections add or remove,
   Finish is one step), and the project option to export sets as `IfcGroup`s
@@ -1370,7 +1410,10 @@ schedules, circuit paths, cable sizing and voltage drop.
   face; heads are chosen by K-factor, temperature rating, response and connection size, kept in
   `Pset_FireSuppressionTerminalTypeSprinkler` on the type (K-factor as `DischargeCoefficient`;
   a bulb's colour follows its rating), as `IfcFireSuppressionTerminal` SPRINKLER
-  (`sprinkler.place`, `sprinkler_type.set`). Not built yet: the hydraulic calculation provider.
+  (`sprinkler.place`, `sprinkler_type.set`). Not built yet: the hydraulic calculation provider,
+  and parametric sprinkler grids generated for a room and checked against the fire code chosen
+  as a model setting (NFPA 13/13R/13D, EN 12845 with LPC or VdS layers, BS 9251, AS 2118.1,
+  IS 15105, GB 50084, Japan; specified in `PARAMETRIC_MEP.md` §3.1, survey in research note 24).
 - **Pipe fittings and accessories** (Systems › HVAC & Piping › Pipe Fitting `PF`, Pipe Accessory
   `PA`, Change Tee to Cross): elbows, tees, crosses, couplings and caps on pipe ends or along
   pipes (elbows only on ends); gate, ball, butterfly, globe, check, pressure-reducing and relief

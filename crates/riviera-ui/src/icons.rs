@@ -391,6 +391,15 @@ fn body(name: &str, dark: bool) -> Option<String> {
         "sprinkler" => format!(
             r#"<path d="M16 2v8" stroke-width="4" {s}/><path d="M12 10h8l-2 8h-4z" fill="{f}" {s}/><path d="M8 22h16" {s}/><path d="M9 26l-3 4M16 26v4M23 26l3 4" {sa}/>"#
         ),
+        "sprinkler_grid" => format!(
+            r#"<path d="M3 5h26v22H3z" {sa}/><path d="M3 5h26" stroke-width="3" {s}/><path d="M10 5v4M22 5v4M10 17v4M22 17v4" {s}/><path d="M7 9h6l-1.5 4h-3zM19 9h6l-1.5 4h-3zM7 21h6l-1.5 4h-3zM19 21h6l-1.5 4h-3z" fill="{f}" {s}/>"#
+        ),
+        "fire_code" => format!(
+            r#"<path d="M5 4h16l6 6v18H5z" fill="none" stroke-width="2.5" {s}/><path d="M21 4v6h6" {s}/><path d="M16 26c-4 0-6-3-5-6 1-2 3-3 2-6 3 1 5 4 4 6 1-1 1-2 1-3 2 2 3 4 2 6-1 2-2 3-4 3z" fill="{f}" {s}/>"#
+        ),
+        "hazard_class" => format!(
+            r#"<path d="M16 3l13 24H3z" fill="none" stroke-width="2.5" {s}/><path d="M16 23c-3 0-4-2-3.5-4 .5-1.5 2-2 1.5-4 2 1 3.5 3 3 4.5.6-.6.8-1.4.8-2 1.3 1.4 1.8 2.8 1.2 4-.6 1-1.5 1.5-3 1.5z" fill="{f}" {s}/>"#
+        ),
         "pipe_fitting" => format!(
             r#"<path d="M3 20h10a6 6 0 0 0 6-6V3" fill="none" stroke-width="6" {s}/><path d="M3 20h10a6 6 0 0 0 6-6V3" fill="none" stroke-width="4" stroke="{f}"/><path d="M11 16v8M15 10h8" {sa}/>"#
         ),
@@ -1014,6 +1023,9 @@ fn body(name: &str, dark: bool) -> Option<String> {
         ),
         "path_array" => format!(
             r#"<path d="M3 26C10 26 10 8 29 8" {s}/><circle cx="5" cy="26" r="2.6" fill="{f}" {sa}/><circle cx="12" cy="20" r="2.6" fill="{f}" {sa}/><circle cx="16" cy="12" r="2.6" fill="{f}" {sa}/><circle cx="25" cy="8" r="2.6" fill="{f}" {sa}/>"#
+        ),
+        "planar_array" => format!(
+            r#"<path d="M3 5h26v22H3z" {sa}/><circle cx="9" cy="11" r="2.4" fill="{f}" {s}/><circle cx="16" cy="11" r="2.4" fill="{f}" {s}/><circle cx="23" cy="11" r="2.4" fill="{f}" {s}/><circle cx="9" cy="21" r="2.4" fill="{f}" {s}/><circle cx="16" cy="21" r="2.4" fill="{f}" {s}/><circle cx="23" cy="21" r="2.4" fill="{f}" {s}/>"#
         ),
         "unarray" => format!(
             r#"<circle cx="7" cy="16" r="3" fill="{f}" {s}/><circle cx="16" cy="16" r="3" fill="{f}" {s}/><circle cx="25" cy="16" r="3" fill="{f}" {s}/><path d="M4 8l24 16M4 24L28 8" {sa}/>"#

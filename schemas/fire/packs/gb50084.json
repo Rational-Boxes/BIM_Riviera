@@ -1,0 +1,135 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "gb50084",
+  "title": "GB 50084: Code for design of sprinkler systems (自动喷水灭火系统设计规范)",
+  "standard": "GB 50084",
+  "editions": [
+    "2017"
+  ],
+  "jurisdiction": [
+    "CN"
+  ],
+  "notes": "Tables 5.0.1 and 7.1.2 are images in the government PDF: their values are unconfirmed. Square-layout spacing is used. Research note 24 Part B §7.",
+  "hazards": [
+    {
+      "id": "light",
+      "name": "Light (轻危险级)",
+      "examples": "Offices, hotels, residential",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 20.0,
+        "max_spacing": 4.4,
+        "max_wall": 2.2,
+        "min_spacing": 1.8,
+        "clause": "Table 7.1.2, 7.1.2",
+        "source": "S2934",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 4,
+        "area": 160,
+        "min_pressure": 0.5,
+        "duration": 60,
+        "clause": "Table 5.0.1, GB 55036 4.0.5",
+        "source": "S2934",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "ord1",
+      "name": "Ordinary I (中危险级 Ⅰ)",
+      "examples": "High-rise civil buildings, public buildings",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.5,
+        "max_spacing": 3.6,
+        "max_wall": 1.8,
+        "min_spacing": 1.8,
+        "clause": "Table 7.1.2, 7.1.2",
+        "source": "S2934",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 6,
+        "area": 160,
+        "min_pressure": 0.5,
+        "duration": 60,
+        "clause": "Table 5.0.1, GB 55036 4.0.5",
+        "source": "S2934",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "ord2",
+      "name": "Ordinary II (中危险级 Ⅱ)",
+      "examples": "Shopping malls, car parks, light industry",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 11.5,
+        "max_spacing": 3.4,
+        "max_wall": 1.7,
+        "min_spacing": 1.8,
+        "clause": "Table 7.1.2, 7.1.2",
+        "source": "S2934",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 8,
+        "area": 160,
+        "min_pressure": 0.5,
+        "duration": 60,
+        "clause": "Table 5.0.1, GB 55036 4.0.5",
+        "source": "S2934",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "extra1",
+      "name": "Extra I (严重危险级 Ⅰ)",
+      "examples": "Process hazards",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.0,
+        "max_spacing": 3.0,
+        "max_wall": 1.5,
+        "min_spacing": 1.8,
+        "clause": "Table 7.1.2, 7.1.2",
+        "source": "S2934",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 12,
+        "area": 260,
+        "min_pressure": 0.5,
+        "duration": 60,
+        "clause": "Table 5.0.1, GB 55036 4.0.5",
+        "source": "S2934",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "extra2",
+      "name": "Extra II (严重危险级 Ⅱ)",
+      "examples": "Flammable-liquid processes",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.0,
+        "max_spacing": 3.0,
+        "max_wall": 1.5,
+        "min_spacing": 1.8,
+        "clause": "Table 7.1.2, 7.1.2",
+        "source": "S2934",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 16,
+        "area": 260,
+        "min_pressure": 0.5,
+        "duration": 60,
+        "clause": "Table 5.0.1, GB 55036 4.0.5",
+        "source": "S2934",
+        "confidence": "U"
+      }
+    }
+  ]
+}

@@ -33,6 +33,15 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add(ArrayRestoreMember),
         registry.add(ArrayMembers),
         registry.add(ArrayUnarray),
+        registry.add(ArrayPlanar),
+        registry.add(ArraySetPlanar),
+        registry.add(ArrayPlanarMembers),
+        registry.add(DuplicationSettings),
+        registry.add(DuplicationSetSettings),
+        registry.add(DuplicationFit),
+        registry.add(SuggestionsList),
+        registry.add(SuggestionsDismiss),
+        registry.add(SuggestionsApply),
         registry.add(RefPlaneCreate),
         registry.add(RefPlaneRename),
         registry.add(RefPlaneSet),
@@ -355,6 +364,55 @@ edit_command!(
 );
 
 edit_command!(
+    ArrayPlanar,
+    "array.planar",
+    "Array over a region",
+    "Repeats a component over a region of a plane (DUPLICATION_ENGINE.md §4): luminaires or sprinklers \
+     over a ceiling, bollards over a plaza, planters over a deck. `region`: drawn `points`, or a `host` \
+     (a floor, ceiling or deck) whose boundary it fills, its inner loops as holes (copies on its top), \
+     less `obstacles` kept `clearance` clear. `angle` turns the grid. Per axis (`u` along the angle, `v` \
+     across): `mode` number, fixed, max or min with its `value`, `justify` start, end or centre (no \
+     default: choose it), and `inset_start`/`inset_end` edge offsets, inside which the copies' \
+     footprints stay. Cells outside the region or over a hole are left out and counted. `partial` \
+     says what copies partly outside do: drop, keep (overhanging) or resize (the axes' spacing \
+     evened so the copies sit flush with the insets); leave it out to have them flagged on the \
+     suggestions banner. `stagger` rows or columns by half a pitch; `handing` alternate mirrors every \
+     other row. The array stays parametric and follows its host. Returns the array and its layout: \
+     copies placed, left out, partial, and each fixed axis's fit.",
+    "Array over Region",
+    [Effect::Edit, Effect::FileRead],
+    crate::planar_arrays::CreateParams,
+    crate::planar_arrays::Report,
+    crate::planar_arrays::create
+);
+
+edit_command!(
+    ArraySetPlanar,
+    "array.set_planar",
+    "Change a planar array",
+    "Changes a planar array's component, region, obstacles, clearance, level, offset, height, angle, \
+     axes, partial-cell policy (`clear_partial` to have partial copies flagged again), stagger, \
+     handing, turn or `excluded` cells ([column, row]). Omitted values are kept. Returns the layout.",
+    "Edit Planar Array",
+    [Effect::Edit, Effect::FileRead],
+    crate::planar_arrays::SetParams,
+    crate::planar_arrays::Report,
+    crate::planar_arrays::set
+);
+
+read_command!(
+    ArrayPlanarMembers,
+    "array.planar_members",
+    "List a planar array's copies",
+    "A planar array's copies (cell, point, turn, mirrored) and its layout: copies placed, cells left \
+     out (outside the region, over a hole or in a no-go zone, or excluded), partial copies and what \
+     was done with them, the worst overhang, each axis's spacing and each fixed axis's fit.",
+    crate::planar_arrays::ArrayParams,
+    crate::planar_arrays::Listing,
+    crate::planar_arrays::list
+);
+
+edit_command!(
     ArraySet,
     "array.set",
     "Change a path array",
@@ -390,6 +448,69 @@ edit_command!(
 );
 
 read_command!(
+    DuplicationSettings,
+    "duplication.settings",
+    "The model's duplication settings",
+    "The model parameters the duplication engine uses (DUPLICATION_ENGINE.md §2): `precision`, the step fit suggestions round pitches and sizes down to, and `tolerance`, the overrun past its space up to which a copy is a warning (beyond it, a model error). Starter values 5 mm and 10 mm (provisional, E-145).",
+    Option<crate::bath_rules::NoParams>,
+    crate::duplication::Settings,
+    |store, _| Ok(crate::duplication::settings(store))
+);
+
+edit_command!(
+    DuplicationSetSettings,
+    "duplication.set_settings",
+    "Set the model's duplication settings",
+    "Sets the model's duplication `precision` (the rounding step of fit suggestions) or `tolerance` (an overrun up to it is a warning, beyond it a model error); omitted ones are kept. Returns the settings.",
+    "Duplication Settings",
+    crate::duplication::SetSettingsParams,
+    crate::duplication::Settings,
+    crate::duplication::set_settings
+);
+
+read_command!(
+    DuplicationFit,
+    "duplication.fit",
+    "How copies fit a length",
+    "How a `usable` length divides into copies of `size` at `pitch` (default the size): the whole copies, the remainder, whether it is even to the model's precision (or `precision` given), and the alternatives a fit suggestion offers (DUPLICATION_ENGINE.md §2): stretch evenly, adjust the pitch, adjust the count, or absorb the remainder as margins.",
+    crate::duplication::FitParams,
+    crate::duplication::FitReport,
+    crate::duplication::fit_command
+);
+
+read_command!(
+    SuggestionsList,
+    "suggestions.list",
+    "List suggestions to review",
+    "The suggestions and flags to review (SUGGESTIONS_UI.md), most severe first (model errors, code violations, underflows, fit warnings, advisories; newest first within each): id, severity, title, the evidence, the elements affected, the size of the problem and the remedies offered, each with its predicted effect. Dismissed items are left out unless `include_dismissed`. Sources so far: unit arrays whose stretches do not divide into whole bays, and arrays whose followed path is now shorter than a bay.",
+    Option<crate::suggestions::ListParams>,
+    Vec<crate::suggestions::Suggestion>,
+    crate::suggestions::list
+);
+
+edit_command!(
+    SuggestionsDismiss,
+    "suggestions.dismiss",
+    "Dismiss a suggestion",
+    "Hides a suggestion (`id`) until it has something new to say: a higher severity, more elements affected, a larger problem, or the problem resolved and come back. The problem itself stays counted with `include_dismissed`. The dismissal is stored with the model.",
+    "Dismiss Suggestion",
+    crate::suggestions::ItemParams,
+    (),
+    crate::suggestions::dismiss
+);
+
+edit_command!(
+    SuggestionsApply,
+    "suggestions.apply",
+    "Apply a suggestion",
+    "Applies one of a suggestion's remedies (`id`, `remedy` as listed) in one undo step, then returns what it did and the suggestions to review now (a bottleneck that moves shows up as a new one).",
+    "Apply Suggestion",
+    crate::suggestions::ApplyParams,
+    crate::suggestions::Applied,
+    crate::suggestions::apply
+);
+
+read_command!(
     ArrayMembers,
     "array.members",
     "List a path array's members",
@@ -403,8 +524,8 @@ edit_command!(
     ArrayUnarray,
     "array.unarray",
     "Unarray",
-    "Turns a path array's members into independent custom objects where they stand, and deletes the \
-     array. Returns the new objects.",
+    "Turns a path or planar array's members into independent custom objects where they stand, and \
+     deletes the array. Returns the new objects.",
     "Unarray",
     crate::path_arrays::ArrayParams,
     Vec<ElementId>,

@@ -6,7 +6,7 @@
 # target, x86_64-pc-windows-gnu), and stages a portable folder and a ZIP:
 #
 #   packaging/windows/cross/build-cross.sh            # dependencies (cached), app, stage, zip
-#   RIVIERA_VERSION=0.1.0-pre.22 packaging/windows/cross/build-cross.sh
+#   RIVIERA_VERSION=0.1.0-pre.23 packaging/windows/cross/build-cross.sh
 #
 # Needs (Fedora): mingw64-gcc-c++ mingw64-boost mingw64-eigen3 mingw64-zlib
 # mingw64-winpthreads-static, cmake, ninja-build, curl, and the Rust target
@@ -27,7 +27,7 @@ ROOT="$(cd "$HERE/../../.." && pwd)"
 BUILD="$HERE/build"
 PREFIX="$BUILD/prefix"
 DIST="$ROOT/dist"
-VERSION="${RIVIERA_VERSION:-0.1.0-pre.22}"
+VERSION="${RIVIERA_VERSION:-0.1.0-pre.23}"
 TRIPLE=x86_64-w64-mingw32
 TARGET=x86_64-pc-windows-gnu
 SYSROOT=/usr/$TRIPLE/sys-root/mingw
@@ -184,7 +184,7 @@ rm -rf "$STAGE/libraries" && cp -r "$ROOT/libraries" "$STAGE/libraries"
 # Shipped standards text, loaded at runtime (standards_data.rs): rules beside the exe.
 rm -rf "$STAGE/rules" "$STAGE/data"
 mkdir -p "$STAGE/rules" "$STAGE/data"
-cp -r "$ROOT/schemas/bath" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$ROOT/schemas/catalogues" "$ROOT/schemas/structure" "$STAGE/rules/"
+cp -r "$ROOT/schemas/bath" "$ROOT/schemas/fire" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$ROOT/schemas/catalogues" "$ROOT/schemas/structure" "$STAGE/rules/"
 cp "$ROOT/schemas/codes/codes.json" "$STAGE/rules/codes.json" 2>/dev/null || true
 mkdir -p "$STAGE/rules/codes" && cp -f "$ROOT/schemas/codes/codes.json" "$STAGE/rules/codes/codes.json"
 cp -r "$ROOT/crates/riviera-core/data/." "$STAGE/data/"

@@ -160,8 +160,8 @@ fn raw_parent(store: &Store, e: &Element, imported: &Imported) -> Option<Element
     if let Some(r) = crate::mesh_objects::mesh_object_recipe(e) {
         return by_guid(&r.level);
     }
-    if let Some(r) = crate::path_arrays::path_array_recipe(e) {
-        return by_guid(&r.level);
+    if let Some(l) = crate::path_arrays::level_of(e) {
+        return by_guid(&l);
     }
     if let Some(r) = crate::room_separators::recipe(e) {
         return by_guid(&r.level);

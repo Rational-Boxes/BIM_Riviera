@@ -38,6 +38,8 @@ fn signature(members: &[(Member, MeshObjectGeometry)], maps: &[u32], scale: f64)
             v.to_bits().hash(&mut h);
         }
         m.r#type.hash(&mut h);
+        m.cell.hash(&mut h);
+        m.mirrored.hash(&mut h);
     }
     maps.hash(&mut h);
     scale.to_bits().hash(&mut h);
@@ -99,8 +101,9 @@ pub(crate) fn write_path_arrays(
         let Some(&step) = steps.get(&id) else {
             continue;
         };
-        if let Some(storey) = path_arrays::path_array_recipe(store.get(id).expect("listed"))
-            .and_then(|rec| GlobalId::parse(&rec.level))
+        let array_guid = store.get(id).expect("listed").guid().to_string();
+        if let Some(storey) = path_arrays::level_of(store.get(id).expect("listed"))
+            .and_then(|l| GlobalId::parse(&l))
             .and_then(|l| store.find_by_guid(&l))
             .and_then(|l| steps.get(&l).copied())
         {
@@ -142,7 +145,8 @@ pub(crate) fn write_path_arrays(
                 continue;
             };
             let class = g.ty.category.class();
-            let e = ifc.create_rooted(class, &GlobalId::new())?;
+            // The same GlobalId for the same place in the array, save after save.
+            let e = ifc.create_rooted(class, &GlobalId::derived(&array_guid, &m.key()))?;
             let name = store
                 .get(g.type_id)
                 .and_then(|t| t.name.clone())

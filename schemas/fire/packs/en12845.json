@@ -1,0 +1,234 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "en12845",
+  "title": "EN 12845: Fixed firefighting systems — automatic sprinkler systems",
+  "standard": "EN 12845",
+  "editions": [
+    "2015+A2:2026",
+    "2015+A1:2019"
+  ],
+  "jurisdiction": [
+    "EU",
+    "AT",
+    "BE",
+    "CH",
+    "CZ",
+    "DE",
+    "DK",
+    "ES",
+    "FI",
+    "FR",
+    "GB",
+    "IE",
+    "IT",
+    "NL",
+    "NO",
+    "PL",
+    "PT",
+    "SE"
+  ],
+  "notes": "Standard (non-sidewall) layout; staggered layouts and sidewall heads are not modelled yet. Maximum wall distance is the least of 2.0 m and half the spacing (1.5 m at open faces and combustible or metal walls, not modelled). Annex A hazard examples are a pick-list seed only. Research note 24 Part B §1.",
+  "aliases": [
+    {
+      "id": "vds_cea_4001",
+      "title": "VdS CEA 4001:2024 (believed to match EN 12845 spacing; durations differ)",
+      "jurisdiction": [
+        "DE"
+      ]
+    }
+  ],
+  "hazards": [
+    {
+      "id": "lh",
+      "name": "Light hazard (LH)",
+      "examples": "Schools and offices with small fire loads, rooms up to 126 m² bounded by fire-resisting construction",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 21.0,
+        "max_spacing": 4.6,
+        "max_wall": 2.0,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 2.25,
+        "area": 84,
+        "min_pressure": 0.7,
+        "duration": 30,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "oh1",
+      "name": "Ordinary hazard group 1 (OH1)",
+      "examples": "Hospitals, hotels, offices, restaurants, schools, libraries",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.0,
+        "max_spacing": 4.0,
+        "max_wall": 2.0,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 5.0,
+        "area": 72,
+        "min_pressure": 0.35,
+        "duration": 60,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "oh2",
+      "name": "Ordinary hazard group 2 (OH2)",
+      "examples": "Car parks, laboratories, bakeries, museums",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.0,
+        "max_spacing": 4.0,
+        "max_wall": 2.0,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 5.0,
+        "area": 144,
+        "min_pressure": 0.35,
+        "duration": 60,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "oh3",
+      "name": "Ordinary hazard group 3 (OH3)",
+      "examples": "Department stores, shopping centres, printing works",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.0,
+        "max_spacing": 4.0,
+        "max_wall": 2.0,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 5.0,
+        "area": 216,
+        "min_pressure": 0.35,
+        "duration": 60,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "oh4",
+      "name": "Ordinary hazard group 4 (OH4)",
+      "examples": "Cinemas, theatres, concert halls, exhibition halls",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.0,
+        "max_spacing": 4.0,
+        "max_wall": 2.0,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 5.0,
+        "area": 360,
+        "min_pressure": 0.35,
+        "duration": 60,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "hhp1",
+      "name": "High hazard process 1 (HHP1)",
+      "examples": "Process hazards (Annex A)",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.0,
+        "max_spacing": 3.7,
+        "max_wall": 1.85,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 7.5,
+        "area": 260,
+        "min_pressure": 0.5,
+        "duration": 90,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "hhp2",
+      "name": "High hazard process 2 (HHP2)",
+      "examples": "Process hazards (Annex A)",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.0,
+        "max_spacing": 3.7,
+        "max_wall": 1.85,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 10.0,
+        "area": 260,
+        "min_pressure": 0.5,
+        "duration": 90,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "hhp3",
+      "name": "High hazard process 3 (HHP3)",
+      "examples": "Process hazards (Annex A)",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.0,
+        "max_spacing": 3.7,
+        "max_wall": 1.85,
+        "min_spacing": 2.0,
+        "clause": "Table 19, Cl 12.2–12.4.1, Cl 12.3",
+        "source": "S2906, S2912",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 12.5,
+        "area": 260,
+        "min_pressure": 0.5,
+        "duration": 90,
+        "clause": "Table 3, Cl 7.1",
+        "source": "S2905",
+        "confidence": "S"
+      }
+    }
+  ]
+}

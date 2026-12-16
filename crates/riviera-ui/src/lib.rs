@@ -89,6 +89,8 @@ mod plans;
 mod railings;
 mod ramps;
 mod results_explorer;
+mod suggestions_ui;
+mod sprinkler_grid_ui;
 mod loads_ui;
 mod analytical_props;
 mod adjust;
@@ -409,6 +411,8 @@ struct Gui {
     profiler: Option<profiler_ui::ProfilerWindow>,
     checks_pane: Option<analytical_checks::ChecksPane>,
     results_pane: Option<results_explorer::ResultsPane>,
+    /// The suggestions banner under the views (SUGGESTIONS_UI.md).
+    suggestions: Option<suggestions_ui::Bar>,
     /// Issue keys the automatic analytical checks last saw (STR-AM-007).
     auto_check_keys: Option<std::collections::HashSet<String>>,
     /// Renders component thumbnails offscreen (made when first needed).
@@ -2502,6 +2506,10 @@ impl Gui {
                         if riviera_core::groups::instance_of(e).is_some() {
                             return Some("ctx.groups");
                         }
+                        // A sprinkler grid's heads (and the grid) have the grid's tools.
+                        if riviera_core::sprinkler_grids::grid_of(&store, e).is_some() {
+                            return Some("ctx.sprinkler_grids");
+                        }
                         // Placed components and path arrays have their own tools, whatever
                         // category their component gives them.
                         if riviera_core::mesh_objects::mesh_object_recipe(e).is_some() {
@@ -2509,6 +2517,9 @@ impl Gui {
                         }
                         if riviera_core::path_arrays::path_array_recipe(e).is_some() {
                             return Some("ctx.path_arrays");
+                        }
+                        if riviera_core::planar_arrays::recipe(e).is_some() {
+                            return Some("ctx.planar_arrays");
                         }
                         riviera_core::categories::category_of(e).map(|c| c.key)
                     })
@@ -2763,6 +2774,7 @@ impl Gui {
                 || self.detail_rows(grid, id)
                 || self.part_rows(grid, id)
                 || self.path_array_rows(grid, id)
+                || self.planar_array_rows(grid, id)
                 || self.datum_rows(grid, id)
             {
                 return;
@@ -3078,6 +3090,7 @@ impl Gui {
             || self.mesh_object_edit(property, text.clone())
             || self.part_edit(property, text.clone())
             || self.path_array_edit(property, text.clone())
+            || self.planar_array_edit(property, text.clone())
             || self.datum_edit(property, text.clone())
             || self.datum_view_edit(property, text.clone())
             || self.dimension_constraint_edit(property, text.clone())
@@ -4034,6 +4047,7 @@ pub fn run(file: Option<PathBuf>) -> Result<(), String> {
                 profiler: None,
                 checks_pane: None,
                 results_pane: None,
+                suggestions: None,
                 auto_check_keys: None,
                 thumb_renderer: None,
                 array_count: 4,
@@ -4289,6 +4303,7 @@ pub fn run(file: Option<PathBuf>) -> Result<(), String> {
                     gui.system_browser_idle();
                     gui.jobs_idle();
                     gui.inspector_idle();
+                    gui.suggestions_idle();
                     gui.calculator_sync(false);
                     if gui.browser_stale {
                         gui.rebuild_browser();
@@ -4401,6 +4416,7 @@ pub fn run(file: Option<PathBuf>) -> Result<(), String> {
         // The help opens at start (its home page lists the samples); a model opened from the
         // command line comes in front of it.
         Gui::build_library_pane(&gui);
+        Gui::build_suggestions_bar(&gui);
         gui.borrow_mut().show_help();
         // Reports of failures: one left by a session that closed unexpectedly, now; this
         // session's, when the window is next idle after them.
@@ -4763,6 +4779,11 @@ fn perform(gui: &Rc<RefCell<Gui>>, f: &Frame, action: &str) {
             g.start_array_tool();
             focus(g);
         }),
+        "array.planar" => with(gui, |g| {
+            g.start_planar_array_tool();
+            focus(g);
+        }),
+        "ui.planar_array_edit" => with(gui, Gui::edit_planar_array),
         "array.unarray" => with(gui, Gui::unarray_selection),
         "component.create" => with(gui, Gui::create_component),
         "skylight.create" => with(gui, |g| {
@@ -4982,6 +5003,8 @@ fn perform(gui: &Rc<RefCell<Gui>>, f: &Frame, action: &str) {
         "ui.edit_unit" => with(gui, Gui::edit_unit),
         "ui.unit_context" => with(gui, Gui::unit_context),
         "ui.change_unit_array" => with(gui, Gui::change_unit_array),
+        "ui.unit_handing" => with(gui, Gui::unit_handing),
+        "ui.suggestions" => with(gui, Gui::suggestions_list_all),
         "ui.edit_layout" => with(gui, Gui::edit_layout),
         "ui.atrium" => with(gui, Gui::atrium),
         "ui.baffles" => with(gui, Gui::baffles),
@@ -5235,6 +5258,15 @@ fn perform(gui: &Rc<RefCell<Gui>>, f: &Frame, action: &str) {
         "mech_control_device.place" => with(gui, Gui::place_control_device),
         "plumbing_fixture.place" => with(gui, Gui::place_plumbing_fixture),
         "sprinkler.place" => with(gui, Gui::place_sprinkler),
+        "sprinkler.grid" => with(gui, Gui::sprinkler_grid),
+        "ui.fire_code_basis" => with(gui, |g| {
+            g.fire_code_basis();
+        }),
+        "ui.space_hazard" => with(gui, Gui::space_hazard),
+        "ui.sprinkler_grid_edit" => with(gui, Gui::edit_sprinkler_grid),
+        "ui.sprinkler_grid_exclude" => with(gui, Gui::exclude_sprinkler_cells),
+        "ui.sprinkler_grid_check" => with(gui, Gui::check_sprinkler_grid),
+        "sprinkler.release_grid" => with(gui, Gui::release_sprinkler_grid),
         "hydronic.analyze" => with(gui, Gui::hydronic_analysis),
         "analytical_pipe_connection.create_auto" => with(gui, Gui::analytical_connections),
         "hydraulic_separation.add" => with(gui, |g| g.hydraulic_separation(true)),

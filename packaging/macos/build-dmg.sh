@@ -5,7 +5,7 @@
 # Builds "BIM Riviera.app" and a .dmg on macOS (run it on a Mac; it cannot cross-build).
 #
 #   packaging/macos/build-dmg.sh
-#   RIVIERA_VERSION=0.1.0-pre.22 packaging/macos/build-dmg.sh
+#   RIVIERA_VERSION=0.1.0-pre.23 packaging/macos/build-dmg.sh
 #   SKIP_BREW=1 SKIP_IFCOS=1 packaging/macos/build-dmg.sh      # reuse deps and IfcOpenShell
 #
 # Prerequisites: Xcode command-line tools (clang, libclang for bindgen, codesign, hdiutil,
@@ -27,7 +27,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-VERSION="${RIVIERA_VERSION:-0.1.0-pre.22}"
+VERSION="${RIVIERA_VERSION:-0.1.0-pre.23}"
 # CFBundleVersion must be numbers and dots.
 BUNDLE_VERSION="${VERSION%%-*}"
 BUNDLE_ID="io.github.rational_boxes.Riviera"
@@ -125,7 +125,7 @@ rm -rf "$APP/Contents/Resources/libraries" && cp -R "$ROOT/libraries" "$APP/Cont
 # Shipped standards text, loaded at runtime (standards_data.rs).
 rm -rf "$APP/Contents/Resources/rules" "$APP/Contents/Resources/data"
 mkdir -p "$APP/Contents/Resources/rules" "$APP/Contents/Resources/data"
-cp -R "$ROOT/schemas/bath" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$ROOT/schemas/catalogues" "$ROOT/schemas/structure" "$APP/Contents/Resources/rules/"
+cp -R "$ROOT/schemas/bath" "$ROOT/schemas/fire" "$ROOT/schemas/vt" "$ROOT/schemas/rules" "$ROOT/schemas/station" "$ROOT/schemas/egress" "$ROOT/schemas/interiors" "$ROOT/schemas/retail" "$ROOT/schemas/catalogues" "$ROOT/schemas/structure" "$APP/Contents/Resources/rules/"
 mkdir -p "$APP/Contents/Resources/rules/codes" && cp "$ROOT/schemas/codes/codes.json" "$APP/Contents/Resources/rules/codes/codes.json"
 cp -R "$ROOT/crates/riviera-core/data/." "$APP/Contents/Resources/data/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/COPYING"

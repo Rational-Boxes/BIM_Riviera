@@ -102,6 +102,8 @@ impl Form {
         self.sizer.add_sizer(&self.grid, 1, SizerFlag::All | SizerFlag::Expand, 12);
         if !note.is_empty() {
             let n = StaticText::builder(&self.dialog).with_label(note).build();
+            // Long notes wrap rather than stretch the dialog across the screen.
+            n.wrap(560);
             self.sizer.add(&n, 0, SizerFlag::Left | SizerFlag::Right, 12);
         }
         let buttons = BoxSizer::builder(Orientation::Horizontal).build();

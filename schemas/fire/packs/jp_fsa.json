@@ -1,0 +1,101 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "jp_fsa",
+  "title": "Japan Fire Service Act: Enforcement Order Art. 12, Regulation Art. 13-2 to 13-6",
+  "standard": "Fire Service Act",
+  "editions": [
+    "current"
+  ],
+  "jurisdiction": [
+    "JP"
+  ],
+  "notes": "Radius model: every point of the ceiling within the radius of a head. Values from Chiba City Fire Department's published technical standard (research note 24 Part B §10). Per-head performance 80 L/min at 0.1 MPa (standard), design heads by building.",
+  "hazards": [
+    {
+      "id": "fire_resistive",
+      "name": "Fire-resistive building (耐火)",
+      "examples": "Fire-resistive construction",
+      "coverage": {
+        "model": "radius",
+        "radius": 2.3,
+        "clause": "Reg. 13-2",
+        "source": "S2937",
+        "confidence": "V"
+      },
+      "hydraulic": {
+        "head_flow": 80,
+        "min_pressure": 1.0,
+        "design_heads": 10,
+        "duration": 20,
+        "clause": "Order Art. 12",
+        "source": "S2937",
+        "confidence": "V"
+      }
+    },
+    {
+      "id": "other",
+      "name": "Other building",
+      "examples": "Not fire-resistive",
+      "coverage": {
+        "model": "radius",
+        "radius": 2.1,
+        "clause": "Reg. 13-2",
+        "source": "S2937",
+        "confidence": "V"
+      },
+      "hydraulic": {
+        "head_flow": 80,
+        "min_pressure": 1.0,
+        "design_heads": 10,
+        "duration": 20,
+        "clause": "Order Art. 12",
+        "source": "S2937",
+        "confidence": "V"
+      }
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchens and designated combustibles",
+      "examples": "Kitchens, designated-combustibles storage",
+      "coverage": {
+        "model": "radius",
+        "radius": 1.7,
+        "clause": "Reg. 13-2",
+        "source": "S2937",
+        "confidence": "V"
+      },
+      "hydraulic": {
+        "head_flow": 80,
+        "min_pressure": 1.0,
+        "design_heads": 20,
+        "duration": 20,
+        "clause": "Order Art. 12",
+        "source": "S2937",
+        "confidence": "V"
+      }
+    },
+    {
+      "id": "small_compartment",
+      "name": "Small-compartment heads (小区画型)",
+      "examples": "Hotel and hospital sleeping rooms",
+      "coverage": {
+        "model": "radius",
+        "radius": 2.6,
+        "max_area": 13.0,
+        "min_spacing": 3.0,
+        "clause": "Reg. 13-3",
+        "source": "S2937",
+        "confidence": "V"
+      },
+      "hydraulic": {
+        "head_flow": 50,
+        "min_pressure": 1.0,
+        "design_heads": 4,
+        "duration": 20,
+        "clause": "Reg. 13-6",
+        "source": "S2937",
+        "confidence": "V"
+      }
+    }
+  ]
+}

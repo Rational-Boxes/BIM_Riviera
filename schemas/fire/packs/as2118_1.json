@@ -1,0 +1,112 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "as2118_1",
+  "title": "AS 2118.1: Automatic fire sprinkler systems — General systems",
+  "standard": "AS 2118.1",
+  "editions": [
+    "2017 Amd 2 2020"
+  ],
+  "jurisdiction": [
+    "AU"
+  ],
+  "notes": "OH maximum spacing is disputed (4.2 or 4.0 m, 4.2 used); the LH design area is disputed (72, 84 or 126 m²); no minimum head pressure was found. Research note 24 Part B §4.",
+  "hazards": [
+    {
+      "id": "lh",
+      "name": "Light hazard",
+      "examples": "Offices",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 21.0,
+        "max_spacing": 4.8,
+        "max_wall": 2.4,
+        "min_spacing": 2.0,
+        "clause": "Cl 9.4",
+        "source": "S2927",
+        "confidence": "S"
+      },
+      "hydraulic": {
+        "density": 2.25,
+        "area": 72,
+        "duration": 30,
+        "clause": "design",
+        "source": "S2926, S2928",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "oh1",
+      "name": "Ordinary hazard 1",
+      "examples": "Car parks",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.0,
+        "max_spacing": 4.2,
+        "max_wall": 2.1,
+        "min_spacing": 2.0,
+        "clause": "Cl 10.4",
+        "source": "S2926, S2927",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 5.0,
+        "area": 72,
+        "duration": 60,
+        "clause": "design",
+        "source": "S2926, S2928",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "oh2",
+      "name": "Ordinary hazard 2",
+      "examples": "Retail",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.0,
+        "max_spacing": 4.2,
+        "max_wall": 2.1,
+        "min_spacing": 2.0,
+        "clause": "Cl 10.4",
+        "source": "S2926, S2927",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 5.0,
+        "area": 144,
+        "duration": 60,
+        "clause": "design",
+        "source": "S2926, S2928",
+        "confidence": "S"
+      }
+    },
+    {
+      "id": "oh3",
+      "name": "Ordinary hazard 3",
+      "examples": "Museums, theatres",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 12.0,
+        "max_spacing": 4.2,
+        "max_wall": 2.1,
+        "min_spacing": 2.0,
+        "clause": "Cl 10.4",
+        "source": "S2926, S2927",
+        "confidence": "U"
+      }
+    },
+    {
+      "id": "hh",
+      "name": "High hazard",
+      "examples": "Process and storage hazards",
+      "coverage": {
+        "model": "area_spacing",
+        "max_area": 9.0,
+        "min_spacing": 2.0,
+        "clause": "Cl 11",
+        "source": "S2927",
+        "confidence": "S"
+      }
+    }
+  ]
+}

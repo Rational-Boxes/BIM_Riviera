@@ -261,15 +261,16 @@ fn the_editing_tools_sample_keeps_its_array_pin_and_parts() {
     let pinned: Vec<_> = s.iter().filter(|e| riviera_core::modify::is_pinned(e)).collect();
     assert_eq!(pinned.len(), 1, "one wall pinned");
     let arc = named(&s, "Arc colonnade", |_| true);
+    // Five columns, the middle one left out: four members, index 2 missing.
     let members = ok(&mut app, "array.members", json!({ "array_id": arc.0 }));
-    assert_eq!(members.as_array().map_or(0, Vec::len), 5, "{members:#}");
+    let idx: Vec<u64> = members.as_array().unwrap().iter().map(|m| m["index"].as_u64().unwrap()).collect();
+    assert_eq!(idx, [0, 1, 3, 4], "{members:#}");
     let grids = ok(&mut app, "grid.list", json!({}));
     assert_eq!(grids.as_array().unwrap().len(), 3);
 }
 
 #[test]
 fn the_fire_protection_sample_keeps_its_systems_and_alarm_circuit() {
-    assert_eq!(ifc_count("mep_fire", "IfcFireSuppressionTerminal"), 14);
     assert_eq!(ifc_count("mep_fire", "IfcDamper"), 1, "a fire damper in the corridor wall");
     assert_eq!(ifc_count("mep_fire", "IfcValve"), 4, "two on each riser");
     let work = tempfile::tempdir().unwrap();
@@ -282,6 +283,33 @@ fn the_fire_protection_sample_keeps_its_systems_and_alarm_circuit() {
     let alarm: Vec<&Value> = circuits.as_array().unwrap().iter().filter(|c| c["name"] == "FACP-1").collect();
     assert_eq!(alarm.len(), 1, "{circuits:#}");
     assert_eq!(alarm[0]["kind"], "fire_alarm");
+    // The office's pendent heads are a sprinkler grid on NFPA 13 Light Hazard, confirmed, and
+    // all on the wet system.
+    assert_eq!(ok(&mut app, "fire_code.basis", json!(null))["basis"]["pack"], "nfpa13");
+    let grids = ok(&mut app, "sprinkler.grids", json!(null));
+    let g = &grids.as_array().unwrap()[0];
+    assert_eq!((g["name"].as_str(), g["check"]["confirmed"].as_bool(), g["check"]["limits"]["hazard"].as_str()), (Some("Office sprinklers"), Some(true), Some("lh")), "{g:#}");
+    let n = g["heads"].as_array().unwrap().len();
+    assert_eq!(ifc_count("mep_fire", "IfcFireSuppressionTerminal"), n + 6, "grid heads, 2 sidewall, 4 upright");
+}
+
+#[test]
+fn the_fire_code_basis_change_sample_moves_codes() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = open(work.path(), "fire_code_basis_change");
+    // It ends on Japan's rules, the project pack kept with the model.
+    let b = ok(&mut app, "fire_code.basis", json!(null));
+    assert_eq!((b["basis"]["pack"].as_str(), b["basis"]["default_hazard"].as_str()), (Some("jp_fsa"), Some("other")), "{b:#}");
+    let packs = ok(&mut app, "fire_code.packs", json!(null));
+    let project = packs.as_array().unwrap().iter().find(|p| p["id"] == "en12845_combustible_walls").expect("the project pack is kept");
+    assert_eq!(project["project"], true, "{project:#}");
+    // 6 × 4 heads laid out for combustible walls (1.5 m), confirmed to the radius rule and no
+    // longer marked as laid out to another code.
+    let grids = ok(&mut app, "sprinkler.grids", json!(null));
+    let c = &grids.as_array().unwrap()[0]["check"];
+    assert_eq!((c["heads"].as_u64(), c["confirmed"].as_bool(), c["stale"].as_bool()), (Some(24), Some(true), Some(false)), "{c:#}");
+    let s = ok(&mut app, "suggestions.list", json!(null));
+    assert_eq!(s, json!([]), "nothing left to review");
 }
 
 /// The annotated plan's notes, tags and dimensions float in a 3D view (DOC-ANN-025), each class
@@ -1792,4 +1820,82 @@ fn the_hotel_sample_has_its_units_atrium_and_roof_pool() {
     let r = ok(&mut app, "layout.redo", json!({ "element_id": roof, "params": { "form": "barrel" } }));
     assert!(r["removed"].as_u64().unwrap() > 6, "{r:#}");
     assert_eq!(ok(&mut app, "atrium.check", json!({}))[0]["storeys"], 6);
+}
+
+#[test]
+fn the_cabins_sample_follows_its_arc() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = open(work.path(), "cabins_on_a_curve");
+    // Ten cabins along the 46.4 m arc from 0.5 m every 4.5 m, every other one mirrored but 104,
+    // set unmirrored by hand.
+    let units = ok(&mut app, "unit.list", json!({}));
+    let hands: Vec<(&str, bool)> = units.as_array().unwrap().iter().map(|u| (u["number"].as_str().unwrap(), u["mirrored"].as_bool().unwrap())).collect();
+    assert_eq!(hands.len(), 10, "{hands:?}");
+    for (n, m) in &hands {
+        let k: u32 = n.parse::<u32>().unwrap() - 101;
+        assert_eq!(*m, k % 2 == 1 && *n != "104", "{hands:?}");
+    }
+    // The array follows the arc: its copies sit on a circle 1.5 m outside the path's.
+    let st = store(&app);
+    let a = st.iter().find(|e| riviera_core::modular_units::array_recipe(e).is_some()).unwrap();
+    assert!(riviera_core::modular_units::array_recipe(a).unwrap().follow.is_some());
+    let r: Vec<f64> = st.iter().filter(|e| riviera_core::modular_units::copy_info(e).is_some()).filter_map(riviera_core::groups::recipe).map(|g| (g.origin[0] - 20.0).hypot(g.origin[1] + 15.0)).collect();
+    assert!(r.iter().all(|r| (r - 26.5).abs() < 0.1), "{r:?}");
+    // The fit accepted: a 4.65 m pitch, nothing left over to flag.
+    assert!((riviera_core::modular_units::array_recipe(a).unwrap().pitch.unwrap() - 4.65).abs() < 1e-6);
+    let s = ok(&mut app, "suggestions.list", json!(null));
+    assert!(s.as_array().unwrap().iter().all(|s| !s["id"].as_str().unwrap().starts_with("unit.fit:")), "{s:#}");
+}
+
+#[test]
+fn the_office_lighting_grid_fills_its_ceiling() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = open(work.path(), "office_lighting_grid");
+    let st = store(&app);
+    let a = st.iter().find(|e| riviera_core::planar_arrays::recipe(e).is_some()).unwrap().id();
+    let m = ok(&mut app, "array.planar_members", json!({ "array_id": a }));
+    let lay = &m["layout"];
+    // 7 columns × 4 rows of 0.6 m luminaires every 2.4 m, centred 1.2 m in; two over the void
+    // left out, two reaching into it dropped.
+    assert_eq!((lay["columns"].as_u64(), lay["rows"].as_u64()), (Some(7), Some(4)), "{lay:#}");
+    // The skylight's cell (column 1, row 0) left out by hand: 23.
+    assert_eq!((lay["outside"].as_u64(), lay["dropped"].as_u64(), lay["excluded"].as_u64(), lay["placed"].as_u64()), (Some(2), Some(2), Some(1), Some(23)), "{lay:#}");
+    assert!(m["members"].as_array().unwrap().iter().all(|m| m["cell"] != json!([1, 0])));
+    // They hang under the 25 mm ceiling at 2.7 m: tops at its underside.
+    let ceiling = st.iter().find(|e| riviera_core::floors::slab_recipe(e).is_some_and(|(k, _)| k == riviera_core::floors::SlabKind::Ceiling)).unwrap();
+    let g = riviera_core::floors::regenerate(&st, ceiling).unwrap();
+    let top = riviera_core::path_arrays::mesh_top(&st, m["members"][0]["type"].as_str().unwrap());
+    let z = m["members"][0]["z"].as_f64().unwrap();
+    assert!((z + top - (g.top - g.thickness)).abs() < 1e-9, "{z} {top} {}", g.top - g.thickness);
+    // The 2.4 m pitch leaves 0.6 m over across the columns and 1.8 m across the rows: two fit
+    // warnings, the columns' remedy a 2.5 m pitch.
+    let s = ok(&mut app, "suggestions.list", json!(null));
+    let s = s.as_array().unwrap();
+    assert_eq!(s.len(), 2, "{s:#?}");
+    assert!(s.iter().all(|s| s["severity"] == "fit_warning"));
+    let cols = s.iter().find(|s| s["id"].as_str().unwrap().ends_with(":0")).unwrap();
+    assert!(cols["remedies"].as_array().unwrap().iter().any(|r| r["id"] == "pitch:0:2.5"), "{cols:#}");
+}
+
+#[test]
+fn the_office_sprinkler_grids_meet_nfpa_13() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = open(work.path(), "office_sprinkler_grid");
+    assert_eq!(ok(&mut app, "fire_code.basis", json!(null))["basis"]["pack"], "nfpa13");
+    let grids = ok(&mut app, "sprinkler.grids", json!(null));
+    let grids = grids.as_array().unwrap();
+    let by = |name: &str| grids.iter().find(|g| g["name"] == name).unwrap_or_else(|| panic!("{name}: {grids:#?}"));
+    // The office, Light Hazard: 3 × 3 heads at 3.67 × 4.0 m.
+    let o = &by("Office sprinklers")["check"];
+    assert_eq!((o["limits"]["hazard"].as_str(), o["heads"].as_u64(), o["confirmed"].as_bool()), (Some("lh"), Some(9), Some(true)), "{o:#}");
+    // The store, its room's Ordinary Hazard Group 2: 2 × 4 at 3.4 × 3.0 m, laid out to the code
+    // again after the fixed spacing broke its 12.1 m² a head.
+    let s = by("Store sprinklers");
+    let c = &s["check"];
+    assert_eq!((c["limits"]["hazard"].as_str(), c["heads"].as_u64(), c["confirmed"].as_bool()), (Some("oh2"), Some(8), Some(true)), "{c:#}");
+    assert!(s["recipe"].get("pitch").is_none());
+    assert!((c["layout"]["pitch"][0].as_f64().unwrap() - 3.4).abs() < 1e-9 && (c["layout"]["pitch"][1].as_f64().unwrap() - 3.0).abs() < 1e-9);
+    // Nothing left to review.
+    let st = ok(&mut app, "suggestions.list", json!(null));
+    assert!(st.as_array().unwrap().iter().all(|s| !s["id"].as_str().unwrap().starts_with("sprinkler.")), "{st:#}");
 }

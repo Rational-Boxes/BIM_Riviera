@@ -60,6 +60,7 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add(UnitCreateType),
         registry.add(UnitArray),
         registry.add(UnitSetArray),
+        registry.add(UnitSetHanding),
         registry.add(UnitList),
         registry.add(UnitTypes),
         registry.add(UnitConnect),
@@ -848,7 +849,7 @@ edit_command!(
     UnitArray,
     "unit.array",
     "Array units along a corridor",
-    "Copies of a unit type bay to bay along `path` (the corridor's centre line) on each of `levels`, on the `left`, `right` or `both` sides `corridor` apart, from `start` at `pitch` (default the bay's width), at most `count` a side, skipping `exclusions` (stretches along the path), every other copy mirrored (`handing` alternate), with `variants` (another unit type every n-th copy) and numbered by floor (`numbering`). Each copy's walls that lie on the building's walls or a neighbour's are built once, its doors and windows cut into the wall it merges with, and balconies joined to the floor they meet. Returns the array and the copies by level and type, with any faces that found nothing to merge with.",
+    "Copies of a unit type bay to bay along `path` (the corridor's centre line), or along `follow` (drawn `points` as a polyline, arc or spline; a wall or grid `element`, followed as it changes; or a floor's `host_edges`), on each of `levels`, on the `left`, `right` or `both` sides `corridor` apart, from `start` at `pitch` (default the bay's width), at most `count` a side, skipping `exclusions` (stretches along the path), every other copy mirrored (`handing` alternate), with `variants` (another unit type every n-th copy) and numbered by floor (`numbering`). Each copy's walls that lie on the building's walls or a neighbour's are built once, its doors and windows cut into the wall it merges with, and balconies joined to the floor they meet. Returns the array and the copies by level and type, any faces that found nothing to merge with, and `fits`: how each free stretch of the path divides into bays, with fit suggestions (stretch, adjust pitch, adjust count, margins) where it does not divide evenly.",
     "Unit Array",
     crate::modular_units::ArrayParams,
     crate::modular_units::ArrayReport,
@@ -859,11 +860,22 @@ edit_command!(
     UnitSetArray,
     "unit.set_array",
     "Change a unit array",
-    "Changes a unit array's path, levels, sides, pitch, count, exclusions, handing, variants, numbering or unit type; its copies are made again.",
+    "Changes a unit array's path (or the path it follows), levels, sides, pitch, count, exclusions, handing, variants, numbering or unit type. Each bay's copy is moved and remade in place, keeping its GlobalIds and those of its members; bays that are new get new copies and those gone are deleted (`identity` counts them). An array that follows a wall, grid or host is also placed again whenever that element changes.",
     "Change Unit Array",
     crate::modular_units::SetArrayParams,
     crate::modular_units::ArrayReport,
     crate::modular_units::set_array
+);
+
+edit_command!(
+    UnitSetHanding,
+    "unit.set_handing",
+    "Set one unit's handing",
+    "Forces one unit copy (`element_id`: the copy or any of its members) mirrored (`mirrored` true) or not (false), overriding the array's every-other-copy handing for that copy alone; the others keep their parity. Omit `mirrored` (or null) to put it back to its place's handing. The override stays with the copy's bay when the array changes. Returns the array's copies.",
+    "Set Unit Handing",
+    crate::modular_units::SetHandingParams,
+    crate::modular_units::ArrayReport,
+    crate::modular_units::set_handing
 );
 
 read_command!(

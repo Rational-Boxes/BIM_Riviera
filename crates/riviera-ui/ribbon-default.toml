@@ -1100,6 +1100,18 @@ icon = "unit_array"
 help = "Change the selected unit copy's array: its levels, sides, corridor, pitch, count, start, skipped stretches and handing; every copy is made again and merged with the building (ARC-GRP-004)"
 
 [[action]]
+id = "ui.suggestions"
+label = "Suggestions"
+icon = "unit_array"
+help = "Every suggestion and flag to review, most severe first (model errors, code violations, underflows, fit warnings), dismissed ones too: review one to see its evidence, select what it affects and apply a remedy (SUGGESTIONS_UI.md)"
+
+[[action]]
+id = "ui.unit_handing"
+label = "Unit Handing"
+icon = "unit_array"
+help = "Force the selected unit copy mirrored or not, or put it back to its array's every-other-copy handing; the other copies keep theirs, and the choice stays with the copy's bay when the array changes (ARC-GRP-004)"
+
+[[action]]
 id = "ui.unit_context"
 label = "Show Context"
 icon = "unit_context"
@@ -2108,6 +2120,19 @@ id = "component.create"
 label = "Create Component"
 icon = "component_create"
 help = "Save the selection (with what it hosts and needs: doors, hosts, types, levels) as a component: an IFC file in the Component Library folder shown"
+
+[[action]]
+id = "array.planar"
+label = "Array over Region"
+icon = "planar_array"
+keys = "AG"
+help = "Repeat the selected component over a region: click a floor, ceiling or deck to fill it (its openings are holes), or click the region's corners. Each axis gets its own spacing, justification and edge inset; copies partly outside are flagged, dropped, kept or fitted as you choose"
+
+[[action]]
+id = "ui.planar_array_edit"
+label = "Edit Planar Array"
+icon = "planar_array"
+help = "Change the selected planar array's spacing, justification, insets, angle, partial-copy policy, stagger or handing; a drawn region's corners can be typed"
 
 [[action]]
 id = "array.along_path"
@@ -3576,6 +3601,49 @@ keys = "SK"
 help = "Place sprinkler heads: pendent heads hang from the ceiling over the point and follow it, upright heads stand on the pipe, sidewall heads go on a wall face (MEP-PIPE-007)"
 
 [[action]]
+id = "sprinkler.grid"
+label = "Sprinkler Grid"
+icon = "sprinkler_grid"
+keys = "SG"
+help = "Fill the selected ceiling, room or MEP space (or typed corners) with sprinkler heads spaced to the model's fire code basis and hazard class, confirmed against the code; the heads hang from the ceiling and the grid follows the outline (PARAMETRIC_MEP.md §3)"
+
+[[action]]
+id = "ui.fire_code_basis"
+label = "Fire Code Basis"
+icon = "fire_code"
+help = "Choose the fire sprinkler code the model is designed to (NFPA 13, 13R, 13D, EN 12845, LPC, BS 9251, AS 2118.1, IS 15105, GB 50084, Japan's Fire Service Act), its edition and the default hazard class; those for the model's location are listed first (PARAMETRIC_MEP.md §3.1)"
+
+[[action]]
+id = "ui.space_hazard"
+label = "Hazard Class"
+icon = "hazard_class"
+help = "Set the selected rooms' or MEP spaces' own fire hazard class, in the basis's terms; sprinkler grids in them are re-checked"
+
+[[action]]
+id = "ui.sprinkler_grid_edit"
+label = "Edit Grid"
+icon = "sprinkler_grid"
+help = "Change the selected sprinkler grid's head type, hazard class, spacing (blank: the code's) or angle; it is laid out again to the current basis, each remaining cell keeping its head"
+
+[[action]]
+id = "ui.sprinkler_grid_exclude"
+label = "Empty Cells"
+icon = "unarray"
+help = "Leave the selected heads' cells empty; the check reports any part of the room left uncovered"
+
+[[action]]
+id = "ui.sprinkler_grid_check"
+label = "Check Grid"
+icon = "fire_code"
+help = "Confirm the selected sprinkler grid against the fire code: coverage and wall distance, maximum spacing and area per head, minimum spacing, quoting each limit's clause, source and confidence"
+
+[[action]]
+id = "sprinkler.release_grid"
+label = "Release Grid"
+icon = "unarray"
+help = "End the selected sprinkler grid: its heads stay as ordinary heads"
+
+[[action]]
 id = "mech_control_device.place"
 label = "Mechanical Control Device"
 icon = "thermostat"
@@ -4405,7 +4473,6 @@ tools = [
   { action = "mep_run.bind_riser", size = "small" },
   { action = "plumbing_fixture.place", size = "small" },
   { action = "ui.sump", size = "small" },
-  { action = "sprinkler.place", size = "small" },
   { action = "pipe_fitting.place", size = "small" },
   { action = "pipe_accessory.place", size = "small" },
   { action = "mep_fitting.tee_to_cross", size = "small" },
@@ -4417,6 +4484,15 @@ tools = [
   { action = "mech_control_device.place", size = "small" },
   { action = "mech_control_device.assign", size = "small" },
   { action = "mep.size", size = "small" },
+]
+
+[[tab.panel]]
+label = "Fire Protection"
+tools = [
+  { action = "sprinkler.grid", size = "large" },
+  { action = "sprinkler.place", size = "small" },
+  { action = "ui.fire_code_basis", size = "small" },
+  { action = "ui.space_hazard", size = "small" },
 ]
 
 [[tab.panel]]
@@ -5000,6 +5076,7 @@ tools = [
   { action = "element.array_linear", size = "small" },
   { action = "element.array_radial", size = "small" },
   { action = "array.along_path", size = "small" },
+  { action = "array.planar", size = "small" },
   { action = "array.unarray", size = "small" },
   { action = "component.create", size = "small" },
   { action = "element.trim_corner", size = "small" },
@@ -5171,6 +5248,7 @@ label = "Components"
 panels = [{ label = "Component", tools = [
   { action = "ui.edit_layout", size = "large" },
   { action = "array.along_path", size = "large" },
+  { action = "array.planar", size = "large" },
   { action = "component.place", size = "large" },
   { action = "component.create", size = "large" },
 ] }]
@@ -5298,6 +5376,24 @@ panels = [{ label = "Check", tools = [
   { action = "ui.elevator_traffic", size = "small" },
   { action = "escalator.check", size = "small" },
   { action = "stairlift.check", size = "small" },
+] }]
+
+[[context]]
+category = "ctx.planar_arrays"
+label = "Planar Arrays"
+panels = [{ label = "Array", tools = [
+  { action = "ui.planar_array_edit", size = "large" },
+  { action = "array.unarray", size = "large" },
+] }]
+
+[[context]]
+category = "ctx.sprinkler_grids"
+label = "Sprinkler Grids"
+panels = [{ label = "Grid", tools = [
+  { action = "ui.sprinkler_grid_edit", size = "large" },
+  { action = "ui.sprinkler_grid_check", size = "large" },
+  { action = "ui.sprinkler_grid_exclude", size = "small" },
+  { action = "sprinkler.release_grid", size = "small" },
 ] }]
 
 [[context]]
@@ -5488,6 +5584,7 @@ panels = [{ label = "Group", tools = [
   { action = "group.rename_type", size = "small" },
   { action = "ui.edit_unit", size = "small" },
   { action = "ui.change_unit_array", size = "small" },
+  { action = "ui.unit_handing", size = "small" },
   { action = "group.exclude_member", size = "large" },
   { action = "group.restore_member", size = "large" },
 ] }]
@@ -5548,7 +5645,7 @@ items = [
   "inspect.ghost_others", "inspect.translucent", "inspect.translucent_subtree", "inspect.reset", "inspect.apply_to_view", "-",
   "inspect.hide_in_view", "inspect.hide_category_in_view", "inspect.unhide_all_in_view",
   "inspect.override_in_view", "-",
-  "ui.pane.clash", "overlap.find", "bath.check", "rules.check", "bath.place_grab_bars", "view.set_virtual_volumes", "clearance.set_rule_set",
+  "ui.suggestions", "ui.pane.clash", "overlap.find", "bath.check", "rules.check", "bath.place_grab_bars", "view.set_virtual_volumes", "clearance.set_rule_set",
 ]
 
 [[menu]]
@@ -5562,7 +5659,7 @@ items = [
   "opening.create_wall", "opening.create_vertical", "opening.create_by_face", "opening.create_shaft", "-",
   "grid.create", "level.create", "refplane.create", "modelline.create", "-",
   "workplane.set", "workplane.show", "-",
-  "ui.unit_type", "ui.unit_array", "ui.unit_connect", "ui.edit_unit", "ui.change_unit_array", "-",
+  "ui.unit_type", "ui.unit_array", "ui.unit_connect", "ui.edit_unit", "ui.change_unit_array", "ui.unit_handing", "-",
   "ui.make_product", "ui.swap_for_product", "ui.product_documents",
 ]
 

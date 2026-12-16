@@ -2,11 +2,11 @@
 -- Copyright (C) 2026 Riviera contributors
 
 -- title: Fire protection
--- description: An office floor with a corridor and a store room behind EI 60 walls and FD30S doors: a wet system of pendent heads under the ceilings and sidewall heads in the corridor, a dry system of upright heads in the unceiled store, valves on both risers, a fire damper where a duct crosses the corridor wall, and a fire alarm circuit of smoke detectors and call points.
+-- description: An office floor with a corridor and a store room behind EI 60 walls and FD30S doors: a wet system of pendent heads laid out by a sprinkler grid to NFPA 13 under the office ceiling and sidewall heads in the corridor, a dry system of upright heads in the unceiled store, valves on both risers, a fire damper where a duct crosses the corridor wall, and a fire alarm circuit of smoke detectors and call points.
 --
 -- Riviera sample model (test-data/samples): fire-rated wall and door types (Fire Rating, written
 -- as Pset_WallCommon / Pset_DoorCommon FireRating); sprinkler heads by mounting (MEP-PIPE-007):
--- pendent heads hung from the office ceiling, sidewall heads on the corridor wall's face, upright
+-- pendent heads hung from the office ceiling by a sprinkler grid on the NFPA 13 basis (MEP-PIPE-012), sidewall heads on the corridor wall's face, upright
 -- heads 3 m up in the store, which has no ceiling; each head type's K-factor, rating, response
 -- and coverage set with sprinkler_type.set (the bulb colours follow the ratings: red 68 °C,
 -- orange 57 °C, green 93 °C); a wet riser and main with branch lines teed in as they are drawn,
@@ -55,8 +55,12 @@ riviera.door.place{ host_wall_id = store_wall, point_along = 7.0, type_id = fire
 riviera.param.set{ element_ids = { d1 }, param_ref = "type.fire_rating", value = "FD30S" }
 
 -- Ceilings in the office (2.7 m) and corridor (2.6 m); the store is open to the deck.
-riviera.ceiling.create_auto{ level_id = l1, point = { 5, 3 }, offset = 2.7 }
+local office_ceiling = riviera.ceiling.create_auto{ level_id = l1, point = { 5, 3 }, offset = 2.7 }
 riviera.ceiling.create_auto{ level_id = l1, point = { 5, 7 }, offset = 2.6 }
+
+-- The fire code the heads are laid out and checked to (there is no default): NFPA 13, Light
+-- Hazard (offices), as a US model's basis.
+riviera.fire_code.set_basis{ pack = "nfpa13", default_hazard = "lh" }
 
 -- Head types: office pendents K 80, 68 °C quick response, 12 m²; corridor sidewalls K 80, 57 °C,
 -- 9 m²; store uprights K 115, 93 °C standard response, 9 m², on the dry system.
@@ -108,20 +112,38 @@ local function join(head)
   error("could not connect " .. tostring(head) .. ": " .. table.concat(why, "; "))
 end
 
+-- The office's pendent heads: a sprinkler grid on its ceiling, spaced to NFPA 13 Light Hazard
+-- (at most 4.6 m apart, 2.3 m from a wall, 20.9 m² a head) and confirmed against it. The grid
+-- follows the ceiling, which follows the walls.
+local grid = riviera.sprinkler.grid{ head_type = t["Pendent Sprinkler"], region = { host = office_ceiling }, level = l1, name = "Office sprinklers" }
+assert(grid.check.confirmed, "the office grid confirms against NFPA 13")
+-- Its heads by row (south first), each with its plan position.
+local rows = {}
+for _, h in ipairs(riviera.sprinkler.grids{}[1].heads) do
+  local id, cell = h[1], h[2]
+  local p = riviera.connector.list{ element_id = id }[1].position
+  local row = rows[cell[2] + 1] or { y = p[2], heads = {} }
+  row.heads[#row.heads + 1] = id
+  rows[cell[2] + 1] = row
+end
+
 -- The wet riser in the store, its main west along the corridor at 3.0 m, a cross main into the
--- office and two branch lines there; each run starting or ending on another's side is teed in.
+-- office and a branch line along each row of heads; each run starting or ending on another's
+-- side is teed in (the first row's line runs past the cross main, which ends on it; the other
+-- rows' lines end on the cross main).
 local WET = "fire_protection_wet"
-pipe({ { 0.5, 1.5, 3.0 }, { 9.5, 1.5, 3.0 } }, 0.04, WET)
+pipe({ { 0.5, rows[1].y, 3.0 }, { 9.5, rows[1].y, 3.0 } }, 0.04, WET)
 local riser = pipe({ { 10.6, 7.3, 0.3 }, { 10.6, 7.3, 3.0 }, { 0.6, 7.3, 3.0 } }, 0.065, WET)
-pipe({ { 9.2, 7.3, 3.0 }, { 9.2, 1.5, 3.0 } }, 0.05, WET)
-pipe({ { 0.5, 4.5, 3.0 }, { 9.2, 4.5, 3.0 } }, 0.04, WET)
+pipe({ { 9.2, 7.3, 3.0 }, { 9.2, rows[1].y, 3.0 } }, 0.05, WET)
+for k = 2, #rows do
+  pipe({ { 0.5, rows[k].y, 3.0 }, { 9.2, rows[k].y, 3.0 } }, 0.04, WET)
+end
 local wet_valve = riviera.pipe_accessory.place{ kind = "butterfly_valve", point = { 10.6, 7.3, 0.9 } }.accessory
 riviera.pipe_accessory.place{ kind = "check_valve", point = { 10.6, 7.3, 1.6 } }
 
 local wet = {}
-for _, y in ipairs({ 1.5, 4.5 }) do
-  for _, x in ipairs({ 1.25, 3.75, 6.25, 8.75 }) do
-    local h = riviera.sprinkler.place{ type_id = t["Pendent Sprinkler"], point = { x, y }, level = l1 }
+for _, row in ipairs(rows) do
+  for _, h in ipairs(row.heads) do
     join(h)
     wet[#wet + 1] = h
   end
@@ -175,7 +197,7 @@ end
 local circuit = riviera.circuit.create{ kind = "fire_alarm", element_ids = alarm }.circuit
 riviera.circuit.select_panel{ circuit_id = circuit, panel_id = facp }
 
-label(0.3, -1.0, "Office: 8 pendent heads (K 80, 68 °C red bulbs) under the 2.7 m ceiling, wet")
+label(0.3, -1.0, "Office: a sprinkler grid of " .. #wet - 2 .. " pendent heads (K 80, 68 °C red bulbs) under the 2.7 m ceiling, NFPA 13 Light Hazard, wet")
 label(0.3, -1.6, "Smoke detectors and call points on fire alarm circuit FACP-1")
 label(10.3, -1.0, "Store: no ceiling, 4 upright heads (K 115, 93 °C green), dry system")
 label(10.3, -1.6, "Risers: isolating and check valves")

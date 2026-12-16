@@ -1,0 +1,38 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "nfpa13r",
+  "title": "NFPA 13R: Sprinkler Systems in Low-Rise Residential Occupancies",
+  "standard": "NFPA 13R",
+  "editions": [
+    "2025",
+    "2022"
+  ],
+  "jurisdiction": [
+    "US"
+  ],
+  "family": "nfpa13",
+  "notes": "Residential heads: coverage and spacing follow each head's listing (the head type's coverage area). Life-safety system; IBC §903.3.1.2 scope. Values from snippets and authority restatements (research note 24 Part A §2).",
+  "hazards": [
+    {
+      "id": "residential",
+      "name": "Residential (listed heads)",
+      "examples": "Group R up to four stories",
+      "coverage": {
+        "model": "listing",
+        "min_spacing": 2.4,
+        "clause": "§10 (per listing)",
+        "source": "S2883, S2889",
+        "confidence": "U"
+      },
+      "hydraulic": {
+        "density": 2.0,
+        "design_heads": 4,
+        "min_pressure": 0.48,
+        "duration": 30,
+        "clause": "§10 design",
+        "source": "S2879, S2889",
+        "confidence": "U"
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "format": "riviera.fire-codes-1",
+  "id": "en12845_lpc",
+  "title": "EN 12845 with the LPC Rules (UK)",
+  "standard": "EN 12845",
+  "layer": "LPC Rules 2015 and Technical Bulletins",
+  "base": "en12845",
+  "editions": [
+    "2015+A1:2019"
+  ],
+  "jurisdiction": [
+    "GB",
+    "HK"
+  ],
+  "notes": "The insurer layer over EN 12845. TB229.3.2 (UK density table) and TB234 (storage) were not read (FPA paywall): the base standard's values apply until they are confirmed. Hong Kong applies the LPC Rules through FSD Technical Guidance 2020 (1.5 m wall distance at open faces, not modelled). Research note 24 Part B §2.1, §9."
+}

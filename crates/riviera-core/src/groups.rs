@@ -212,7 +212,9 @@ pub(crate) fn internally<T>(
     out
 }
 
-/// Makes members from a template at an origin and rotation; their GlobalIds by key.
+/// Makes members from a template at an origin and rotation; their GlobalIds by key. A member
+/// of `existing` that is still in the model is remade in place, keeping its element and its
+/// GlobalId (`PARAMETRIC_MODULES.md` §3.0); the rest are created with new GlobalIds.
 pub(crate) fn make_members(
     txn: &mut Transaction<'_>,
     t: &GroupType,
@@ -239,7 +241,12 @@ pub(crate) fn make_members(
         })
         .collect();
     for m in &chosen {
-        fresh.insert(m.guid.clone(), GlobalId::new().to_string());
+        let kept = existing
+            .iter()
+            .find(|x| x.key == m.key)
+            .filter(|x| GlobalId::parse(&x.guid).and_then(|g| txn.store().find_by_guid(&g)).is_some())
+            .map(|x| x.guid.clone());
+        fresh.insert(m.guid.clone(), kept.unwrap_or_else(|| GlobalId::new().to_string()));
     }
     // References to the template's levels go to the instance's.
     for (from, to) in levels {
@@ -258,7 +265,13 @@ pub(crate) fn make_members(
         }
         n.params
             .insert(MEMBER_KEY.into(), Value::from(instance_guid));
-        let id = txn.create(n)?;
+        let id = match txn.store().find_by_guid(&guid) {
+            Some(id) => {
+                txn.put_element(Element::new(id, guid.clone(), n))?;
+                id
+            }
+            None => txn.create(n)?,
+        };
         made.push((m.key, id, guid.to_string()));
     }
     // Into place: turn by the difference of rotations about the template's origin, then move.
@@ -520,6 +533,46 @@ pub(crate) fn place_with(txn: &mut Transaction<'_>, t: &GroupType, origin: [f64;
     txn.create(NewElement::new("IfcGroup").guid(guid).name(t.name.as_str()).param("@ObjectType", t.name.as_str()).param(RECIPE_KEY, serde_json::to_value(&g).expect("serialises")))
 }
 
+/// Deletes an instance's members whose keys are not in `keys` (and their openings); the members
+/// kept, to be remade in place.
+fn drop_members_not_in(txn: &mut Transaction<'_>, g: &GroupRecipe, keys: &[u32]) -> Result<Vec<Member>> {
+    let (keep, drop): (Vec<Member>, Vec<Member>) = g.members.iter().cloned().partition(|m| keys.contains(&m.key));
+    delete_members(txn, &GroupRecipe { members: drop, ..g.clone() })?;
+    Ok(keep)
+}
+
+/// Moves an instance to a new origin, rotation, handing and levels, perhaps of another type, its
+/// members remade in place where their keys are the same type's (keeping their GlobalIds), so
+/// it keeps its identity (modular units, `PARAMETRIC_MODULES.md` §3.0). Returns how many members
+/// kept their identity.
+pub(crate) fn replace_instance(txn: &mut Transaction<'_>, id: ElementId, t: &GroupType, origin: [f64; 3], rotation: f64, mirrored: bool, levels: BTreeMap<String, String>) -> Result<usize> {
+    let store = txn.store().clone();
+    let e = store.get(id).expect("exists");
+    let mut g = recipe(e).expect("a group");
+    let same = g.group_type == t.id;
+    if !same {
+        g.excluded.clear();
+    }
+    let keys: Vec<u32> = t.template.iter().map(|m| m.key).filter(|k| !g.excluded.contains(k)).collect();
+    let old = if same { drop_members_not_in(txn, &g, &keys)? } else { drop_members_not_in(txn, &g, &[])? };
+    let guid = e.guid().to_string();
+    let members = make_members(txn, t, &keys, origin, rotation, &guid, &old, mirrored, &levels)?;
+    let kept = members.iter().filter(|m| old.iter().any(|o| o.guid == m.guid)).count();
+    g.members = members;
+    g.group_type = t.id.clone();
+    g.origin = origin;
+    g.rotation = rotation;
+    g.mirrored = mirrored;
+    g.levels = levels;
+    g.removed.clear();
+    write_instance(txn, id, &g)?;
+    txn.modify(id, |e| {
+        e.name = Some(t.name.clone());
+        e.params.insert("@ObjectType".into(), Value::from(t.name.as_str()));
+    })?;
+    Ok(kept)
+}
+
 /// Deletes an instance's members.
 pub(crate) fn delete_members(txn: &mut Transaction<'_>, g: &GroupRecipe) -> Result<()> {
     let store = txn.store().clone();
@@ -540,19 +593,20 @@ pub(crate) fn delete_members(txn: &mut Transaction<'_>, g: &GroupRecipe) -> Resu
     Ok(())
 }
 
-/// Remakes an instance from its type's template (keeping its exclusions).
+/// Remakes an instance from its type's template (keeping its exclusions). Members still in the
+/// template are remade in place, keeping their GlobalIds; the others are deleted.
 fn remake(txn: &mut Transaction<'_>, id: ElementId, t: &GroupType) -> Result<()> {
     let store = txn.store().clone();
     let mut g = recipe(store.get(id).expect("exists")).expect("a group");
-    delete_members(txn, &g)?;
     let keys: Vec<u32> = t
         .template
         .iter()
         .map(|m| m.key)
         .filter(|k| !g.excluded.contains(k))
         .collect();
+    let old = drop_members_not_in(txn, &g, &keys)?;
     let guid = store.get(id).expect("exists").guid().to_string();
-    g.members = make_members(txn, t, &keys, g.origin, g.rotation, &guid, &[], g.mirrored, &g.levels)?;
+    g.members = make_members(txn, t, &keys, g.origin, g.rotation, &guid, &old, g.mirrored, &g.levels)?;
     g.group_type = t.id.clone();
     write_instance(txn, id, &g)?;
     // A modular unit's copy merges with the building again (ARC-GRP-004).
