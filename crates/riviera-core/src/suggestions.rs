@@ -16,7 +16,8 @@
 //!
 //! Sources so far: unit arrays (`modular_units.rs`) — free stretches that do not divide into
 //! whole bays (fit warnings) and arrays whose followed path has become shorter than a bay
-//! (overruns, graduated by the model's tolerance).
+//! (overruns, graduated by the model's tolerance); planar arrays (`planar_arrays.rs`) — copies
+//! partly outside their region with no policy chosen, and axes whose pitch leaves space over.
 
 use std::collections::BTreeMap;
 
@@ -115,9 +116,16 @@ fn is_new(s: &Suggestion, d: &Dismissal) -> bool {
     s.severity < d.severity || s.element_ids.len() > d.elements || s.magnitude > d.magnitude + 1e-6
 }
 
+/// Every source's items, unordered and unmarked.
+fn sources(store: &Store) -> Vec<Suggestion> {
+    let mut out = crate::modular_units::suggestions(store);
+    out.extend(crate::planar_arrays::suggestions(store));
+    out
+}
+
 /// Every item as the model is now, in queue order, dismissed ones marked.
 pub fn all(store: &Store) -> Vec<Suggestion> {
-    let mut out = crate::modular_units::suggestions(store);
+    let mut out = sources(store);
     let d = dismissals(store);
     for s in &mut out {
         s.dismissed = d.get(&s.id).is_some_and(|x| !is_new(s, x));
@@ -177,7 +185,7 @@ pub(crate) fn apply(txn: &mut Transaction<'_>, p: ApplyParams) -> Result<Applied
     if !s.remedies.iter().any(|r| r.id == p.remedy) {
         return Err(Error::new("suggestion.no_remedy", format!("{} offers no remedy {}", s.id, p.remedy)));
     }
-    let done = crate::modular_units::apply_remedy(txn, &s, &p.remedy)?;
+    let done = if s.id.starts_with("planar.") { crate::planar_arrays::apply_remedy(txn, &s, &p.remedy)? } else { crate::modular_units::apply_remedy(txn, &s, &p.remedy)? };
     prune(txn)?;
     let remaining = list(txn.store(), None)?;
     Ok(Applied { done, remaining })
@@ -190,7 +198,7 @@ pub(crate) fn prune(txn: &mut Transaction<'_>) -> Result<()> {
     if d.is_empty() {
         return Ok(());
     }
-    let now: Vec<String> = crate::modular_units::suggestions(txn.store()).into_iter().map(|s| s.id).collect();
+    let now: Vec<String> = sources(txn.store()).into_iter().map(|s| s.id).collect();
     let kept: BTreeMap<String, Dismissal> = d.iter().filter(|(k, _)| now.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
     if kept.len() != d.len() {
         write_dismissals(txn, &kept)?;

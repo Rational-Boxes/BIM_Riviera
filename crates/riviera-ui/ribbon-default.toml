@@ -2122,6 +2122,19 @@ icon = "component_create"
 help = "Save the selection (with what it hosts and needs: doors, hosts, types, levels) as a component: an IFC file in the Component Library folder shown"
 
 [[action]]
+id = "array.planar"
+label = "Array over Region"
+icon = "planar_array"
+keys = "AG"
+help = "Repeat the selected component over a region: click a floor, ceiling or deck to fill it (its openings are holes), or click the region's corners. Each axis gets its own spacing, justification and edge inset; copies partly outside are flagged, dropped, kept or fitted as you choose"
+
+[[action]]
+id = "ui.planar_array_edit"
+label = "Edit Planar Array"
+icon = "planar_array"
+help = "Change the selected planar array's spacing, justification, insets, angle, partial-copy policy, stagger or handing; a drawn region's corners can be typed"
+
+[[action]]
 id = "array.along_path"
 label = "Array along Path"
 icon = "path_array"
@@ -5012,6 +5025,7 @@ tools = [
   { action = "element.array_linear", size = "small" },
   { action = "element.array_radial", size = "small" },
   { action = "array.along_path", size = "small" },
+  { action = "array.planar", size = "small" },
   { action = "array.unarray", size = "small" },
   { action = "component.create", size = "small" },
   { action = "element.trim_corner", size = "small" },
@@ -5183,6 +5197,7 @@ label = "Components"
 panels = [{ label = "Component", tools = [
   { action = "ui.edit_layout", size = "large" },
   { action = "array.along_path", size = "large" },
+  { action = "array.planar", size = "large" },
   { action = "component.place", size = "large" },
   { action = "component.create", size = "large" },
 ] }]
@@ -5310,6 +5325,14 @@ panels = [{ label = "Check", tools = [
   { action = "ui.elevator_traffic", size = "small" },
   { action = "escalator.check", size = "small" },
   { action = "stairlift.check", size = "small" },
+] }]
+
+[[context]]
+category = "ctx.planar_arrays"
+label = "Planar Arrays"
+panels = [{ label = "Array", tools = [
+  { action = "ui.planar_array_edit", size = "large" },
+  { action = "array.unarray", size = "large" },
 ] }]
 
 [[context]]

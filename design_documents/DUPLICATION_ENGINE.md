@@ -436,8 +436,30 @@ Each phase is recorded here as it lands.
    overruns, the per-case tolerance override and precision override in
    review, highlighting in the item's colour in 3D, and more sources
    (code checks, flow underflows) as their phases land.
-5. **Planar arrays (§4)** over regions with per-axis distribution,
-   insets, partial-cell policy, exclusions and stagger.
+5. **Planar arrays (§4) — first build 2026-12-15.** `planar_arrays.rs`
+   (`array.planar`, `array.set_planar`, `array.planar_members`; Modify ›
+   Array over Region, AG, and Edit Planar Array). A component repeats over
+   a drawn polygon or a host's boundary, with the host's inner loops as
+   holes, less drawn no-go zones kept clear by a clearance. Copies hang
+   under a ceiling and sit on other hosts. Each axis has its own
+   distribution, justification and edge insets; justification has no
+   default. The insets come off before distributing, so footprints stay
+   inside them. Cells whose point is outside or over a hole are left out
+   and counted. Copies partly outside follow the array's chosen policy
+   (drop, keep, or even the spacing flush with the insets); with none
+   chosen they are kept and flagged on the banner, graded by the
+   tolerance, with the policies as remedies. A fixed pitch that leaves
+   more than the tolerance over offers a fit per axis (adjust the pitch,
+   centre). Stagger by rows or columns, alternate handing by row, and
+   exclusion by cell are supported. The array follows its host and moves,
+   turns and mirrors with a drawn region. Unarray works on it. It is built
+   on the path-array pipeline, so drawing, overlap checks and IFC export
+   are shared. In IFC each copy's GlobalId is derived from the array's and
+   its cell (or, for path arrays, its index), so copies keep their
+   identities across saves. Not yet: several components with weights,
+   per-copy ceiling following on sloped hosts, line items (bars, wires),
+   copies' host features (bolt holes), the region drawn with arcs, and
+   picking a copy in a plan where a ceiling's area is picked first.
 6. **Parametric MEP** (`PARAMETRIC_MEP.md`): flow rebuild on array
    change, trunk problems offered with resolution options, fire code
    packs and the code-basis model setting, and code-confirmed sprinkler

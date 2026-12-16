@@ -33,6 +33,9 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add(ArrayRestoreMember),
         registry.add(ArrayMembers),
         registry.add(ArrayUnarray),
+        registry.add(ArrayPlanar),
+        registry.add(ArraySetPlanar),
+        registry.add(ArrayPlanarMembers),
         registry.add(DuplicationSettings),
         registry.add(DuplicationSetSettings),
         registry.add(DuplicationFit),
@@ -361,6 +364,55 @@ edit_command!(
 );
 
 edit_command!(
+    ArrayPlanar,
+    "array.planar",
+    "Array over a region",
+    "Repeats a component over a region of a plane (DUPLICATION_ENGINE.md §4): luminaires or sprinklers \
+     over a ceiling, bollards over a plaza, planters over a deck. `region`: drawn `points`, or a `host` \
+     (a floor, ceiling or deck) whose boundary it fills, its inner loops as holes (copies on its top), \
+     less `obstacles` kept `clearance` clear. `angle` turns the grid. Per axis (`u` along the angle, `v` \
+     across): `mode` number, fixed, max or min with its `value`, `justify` start, end or centre (no \
+     default: choose it), and `inset_start`/`inset_end` edge offsets, inside which the copies' \
+     footprints stay. Cells outside the region or over a hole are left out and counted. `partial` \
+     says what copies partly outside do: drop, keep (overhanging) or resize (the axes' spacing \
+     evened so the copies sit flush with the insets); leave it out to have them flagged on the \
+     suggestions banner. `stagger` rows or columns by half a pitch; `handing` alternate mirrors every \
+     other row. The array stays parametric and follows its host. Returns the array and its layout: \
+     copies placed, left out, partial, and each fixed axis's fit.",
+    "Array over Region",
+    [Effect::Edit, Effect::FileRead],
+    crate::planar_arrays::CreateParams,
+    crate::planar_arrays::Report,
+    crate::planar_arrays::create
+);
+
+edit_command!(
+    ArraySetPlanar,
+    "array.set_planar",
+    "Change a planar array",
+    "Changes a planar array's component, region, obstacles, clearance, level, offset, height, angle, \
+     axes, partial-cell policy (`clear_partial` to have partial copies flagged again), stagger, \
+     handing, turn or `excluded` cells ([column, row]). Omitted values are kept. Returns the layout.",
+    "Edit Planar Array",
+    [Effect::Edit, Effect::FileRead],
+    crate::planar_arrays::SetParams,
+    crate::planar_arrays::Report,
+    crate::planar_arrays::set
+);
+
+read_command!(
+    ArrayPlanarMembers,
+    "array.planar_members",
+    "List a planar array's copies",
+    "A planar array's copies (cell, point, turn, mirrored) and its layout: copies placed, cells left \
+     out (outside the region, over a hole or in a no-go zone, or excluded), partial copies and what \
+     was done with them, the worst overhang, each axis's spacing and each fixed axis's fit.",
+    crate::planar_arrays::ArrayParams,
+    crate::planar_arrays::Listing,
+    crate::planar_arrays::list
+);
+
+edit_command!(
     ArraySet,
     "array.set",
     "Change a path array",
@@ -472,8 +524,8 @@ edit_command!(
     ArrayUnarray,
     "array.unarray",
     "Unarray",
-    "Turns a path array's members into independent custom objects where they stand, and deletes the \
-     array. Returns the new objects.",
+    "Turns a path or planar array's members into independent custom objects where they stand, and \
+     deletes the array. Returns the new objects.",
     "Unarray",
     crate::path_arrays::ArrayParams,
     Vec<ElementId>,

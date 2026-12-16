@@ -614,7 +614,7 @@ impl LocalProject {
                     crate::pools::remove_parts(&mut self.ifc, step, &g)?;
                 }
             }
-            if recipe_kind == Some(riviera_core::path_arrays::RECIPE) {
+            if recipe_kind == Some(riviera_core::path_arrays::RECIPE) || recipe_kind == Some(riviera_core::planar_arrays::RECIPE) {
                 crate::path_arrays::remove_members(&mut self.ifc, step)?;
                 crate::mesh_objects::remove_copy_geometry(&mut self.ifc, step)?;
             }

@@ -2513,6 +2513,9 @@ impl Gui {
                         if riviera_core::path_arrays::path_array_recipe(e).is_some() {
                             return Some("ctx.path_arrays");
                         }
+                        if riviera_core::planar_arrays::recipe(e).is_some() {
+                            return Some("ctx.planar_arrays");
+                        }
                         riviera_core::categories::category_of(e).map(|c| c.key)
                     })
                 })
@@ -2766,6 +2769,7 @@ impl Gui {
                 || self.detail_rows(grid, id)
                 || self.part_rows(grid, id)
                 || self.path_array_rows(grid, id)
+                || self.planar_array_rows(grid, id)
                 || self.datum_rows(grid, id)
             {
                 return;
@@ -4769,6 +4773,11 @@ fn perform(gui: &Rc<RefCell<Gui>>, f: &Frame, action: &str) {
             g.start_array_tool();
             focus(g);
         }),
+        "array.planar" => with(gui, |g| {
+            g.start_planar_array_tool();
+            focus(g);
+        }),
+        "ui.planar_array_edit" => with(gui, Gui::edit_planar_array),
         "array.unarray" => with(gui, Gui::unarray_selection),
         "component.create" => with(gui, Gui::create_component),
         "skylight.create" => with(gui, |g| {

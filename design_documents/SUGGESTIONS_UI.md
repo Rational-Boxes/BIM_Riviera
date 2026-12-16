@@ -82,7 +82,9 @@ First build 2026-12-15 (`DUPLICATION_ENGINE.md` §6 phase 4):
   severity word and mark, folding into "+N more"); Review (evidence,
   elements selected, remedies with effects, applied in one undo step);
   and View › Suggestions for the whole list. The banner is rebuilt
-  whenever the model changes.
+  whenever the model changes. Sources: unit arrays (fits, overruns) and
+  planar arrays (copies partly outside with no policy chosen; fits per
+  axis).
 - **Not yet:** the 3D highlight drawn in the item's colour (Review
   selects the elements, so they show in the selection colour); the
   status-bar count as a clickable control (the count is shown as status

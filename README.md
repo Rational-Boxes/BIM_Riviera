@@ -527,9 +527,15 @@ Create … Boundary* tab:
   bays' worth unused (adjust the pitch, centre the bays, limit the count) and arrays whose path
   became too short (a model error past the tolerance; detach). Review selects what an item
   affects and applies a remedy; Dismiss hides it until something new happens, stored with the
-  model (`suggestions.list`, `.dismiss`, `.apply`; View › Suggestions). Not built yet: planar
-  arrays, and the parametric MEP and sprinkler grids (`PARAMETRIC_MODULES.md`,
-  `PARAMETRIC_MEP.md`).
+  model (`suggestions.list`, `.dismiss`, `.apply`; View › Suggestions).
+  **Array over Region** (`array.planar`, Modify › Array over Region): a component repeated over a
+  drawn region or a floor's, ceiling's or deck's boundary, its openings left as holes. Each axis
+  has its own spacing, justification and edge inset. Copies over holes are left out; copies
+  partly outside are dropped, kept or fitted as chosen, or flagged on the banner if no choice was
+  made. Stagger, row handing and exclusion by cell are supported. Copies hang under ceilings and
+  follow their host, and keep their IFC GlobalIds by cell (path-array copies by index). Sample:
+  `office_lighting_grid`. Not built yet: the parametric MEP and sprinkler grids
+  (`PARAMETRIC_MODULES.md`, `PARAMETRIC_MEP.md`).
 - **Saved selections** (Manage › Selection): Save and Load Selection (members hidden in the view
   left out unless asked for), Edit Selection mode (picks and window selections add or remove,
   Finish is one step), and the project option to export sets as `IfcGroup`s

@@ -48,6 +48,26 @@ impl GlobalId {
     }
 
     /// A new time-ordered (UUID v7) GlobalId, for the "time-ordered GUIDs" setting.
+    /// A GlobalId derived from another and a key: the same for the same pair every time (a
+    /// generated copy keeps its identity by its place in its array). A version-8 UUID from two
+    /// FNV-1a hashes, fixed here so it never changes between builds.
+    pub fn derived(base: &str, key: &str) -> Self {
+        let fnv = |seed: u64| {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ seed;
+            for b in base.bytes().chain([0u8]).chain(key.bytes()) {
+                h ^= u64::from(b);
+                h = h.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            h
+        };
+        let mut bytes = [0u8; 16];
+        bytes[..8].copy_from_slice(&fnv(0).to_be_bytes());
+        bytes[8..].copy_from_slice(&fnv(0x9e37_79b9_7f4a_7c15).to_be_bytes());
+        bytes[6] = (bytes[6] & 0x0f) | 0x80;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        Self::from_uuid(uuid::Uuid::from_bytes(bytes))
+    }
+
     pub fn new_time_ordered() -> Self {
         Self::from_uuid(uuid::Uuid::now_v7())
     }

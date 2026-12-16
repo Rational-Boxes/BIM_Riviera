@@ -1814,3 +1814,31 @@ fn the_cabins_sample_follows_its_arc() {
     let r: Vec<f64> = st.iter().filter(|e| riviera_core::modular_units::copy_info(e).is_some()).filter_map(riviera_core::groups::recipe).map(|g| (g.origin[0] - 20.0).hypot(g.origin[1] + 15.0)).collect();
     assert!(r.iter().all(|r| (r - 26.5).abs() < 0.1), "{r:?}");
 }
+
+#[test]
+fn the_office_lighting_grid_fills_its_ceiling() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = open(work.path(), "office_lighting_grid");
+    let st = store(&app);
+    let a = st.iter().find(|e| riviera_core::planar_arrays::recipe(e).is_some()).unwrap().id();
+    let m = ok(&mut app, "array.planar_members", json!({ "array_id": a }));
+    let lay = &m["layout"];
+    // 7 columns × 4 rows of 0.6 m luminaires every 2.4 m, centred 1.2 m in; two over the void
+    // left out, two reaching into it dropped.
+    assert_eq!((lay["columns"].as_u64(), lay["rows"].as_u64()), (Some(7), Some(4)), "{lay:#}");
+    assert_eq!((lay["outside"].as_u64(), lay["dropped"].as_u64(), lay["placed"].as_u64()), (Some(2), Some(2), Some(24)), "{lay:#}");
+    // They hang under the 25 mm ceiling at 2.7 m: tops at its underside.
+    let ceiling = st.iter().find(|e| riviera_core::floors::slab_recipe(e).is_some_and(|(k, _)| k == riviera_core::floors::SlabKind::Ceiling)).unwrap();
+    let g = riviera_core::floors::regenerate(&st, ceiling).unwrap();
+    let top = riviera_core::path_arrays::mesh_top(&st, m["members"][0]["type"].as_str().unwrap());
+    let z = m["members"][0]["z"].as_f64().unwrap();
+    assert!((z + top - (g.top - g.thickness)).abs() < 1e-9, "{z} {top} {}", g.top - g.thickness);
+    // The 2.4 m pitch leaves 0.6 m over across the columns and 1.8 m across the rows: two fit
+    // warnings, the columns' remedy a 2.5 m pitch.
+    let s = ok(&mut app, "suggestions.list", json!(null));
+    let s = s.as_array().unwrap();
+    assert_eq!(s.len(), 2, "{s:#?}");
+    assert!(s.iter().all(|s| s["severity"] == "fit_warning"));
+    let cols = s.iter().find(|s| s["id"].as_str().unwrap().ends_with(":0")).unwrap();
+    assert!(cols["remedies"].as_array().unwrap().iter().any(|r| r["id"] == "pitch:0:2.5"), "{cols:#}");
+}

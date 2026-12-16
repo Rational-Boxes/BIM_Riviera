@@ -38,6 +38,10 @@ pub(crate) struct Bar {
     items: Vec<Value>,
     /// The model version the items are for.
     seen: Option<(u64, riviera_core::ModelVersion)>,
+    /// The window width they were laid out for.
+    width: i32,
+    /// The count last shown in the status bar.
+    counted: usize,
 }
 
 /// The background for a severity, and whether its text should be light.
@@ -84,6 +88,8 @@ impl Gui {
         for k in 0..SLOTS {
             let p = Panel::builder(&panel).build();
             let text = StaticText::builder(&p).with_label("").build();
+            // Each item takes an equal share of the row; its title is shortened to fit.
+            text.set_min_size(Size::new(20, -1));
             let review = Button::builder(&p).with_label("Review").build();
             review.set_tooltip("See the evidence and the remedies, the elements affected selected");
             let dismiss = Button::builder(&p).with_label("Dismiss").build();
@@ -131,7 +137,7 @@ impl Gui {
         );
         aui.set_pane_shown("suggestions", false);
         aui.update();
-        gui.borrow_mut().suggestions = Some(Bar { panel, slots, more, items: Vec::new(), seen: None });
+        gui.borrow_mut().suggestions = Some(Bar { panel, slots, more, items: Vec::new(), seen: None, width: 0, counted: 0 });
     }
 
     /// Rebuilds the banner when the active model has changed (from the idle handler).
@@ -139,6 +145,11 @@ impl Gui {
         let now = self.doc.and_then(|d| self.app.document(d).map(|x| (d, x.doc.version())));
         let Some(bar) = &self.suggestions else { return };
         if bar.seen == now {
+            // Laid out again when the window is resized (titles are shortened to fit).
+            let width = bar.panel.get_client_size().width;
+            if bar.width != width && !bar.items.is_empty() {
+                self.layout_suggestions();
+            }
             return;
         }
         let items: Vec<Value> = if now.is_some() {
@@ -156,9 +167,16 @@ impl Gui {
         let aui = self.aui;
         let Some(bar) = &self.suggestions else { return };
         let n = bar.items.len();
-        let width = self.frame.get_client_size().width.max(SLOT_WIDTH);
+        // The banner spans the views, not the whole window; before it is first shown, the views'
+        // width is near the window's less the side panes.
+        let raw = bar.panel.get_client_size().width;
+        let width = if raw > 50 { raw } else { self.frame.get_client_size().width * 3 / 5 }.max(SLOT_WIDTH);
         let fits = ((width / SLOT_WIDTH) as usize).clamp(1, SLOTS);
         let shown = if n <= fits { n } else { fits.saturating_sub(1).max(1) };
+        // About 7 px a character, less the buttons (Review and Dismiss, or ×).
+        let buttons = if n == 1 { 175 } else { 120 };
+        let share = (width - if n > shown { 90 } else { 0 }) / shown.max(1) as i32;
+        let chars = ((share - buttons) / 7).max(12) as usize;
         for (k, slot) in bar.slots.iter().enumerate() {
             let Some(item) = bar.items.get(k).filter(|_| k < shown) else {
                 slot.panel.show(false);
@@ -170,24 +188,35 @@ impl Gui {
             slot.text.set_foreground_color(if light { Colour::new(255, 255, 255, 255) } else { Colour::new(20, 20, 20, 255) });
             let title = item["title"].as_str().unwrap_or("");
             let text = format!("{} {}: {}", severity_mark(severity), severity_label(severity), title);
+            let text = if text.chars().count() > chars { format!("{}…", text.chars().take(chars - 1).collect::<String>()) } else { text };
             slot.text.set_label(&text);
-            slot.text.set_tooltip(item["detail"].as_str().unwrap_or(""));
+            slot.text.set_tooltip(&format!("{}: {}\n\n{}", severity_label(severity), title, item["detail"].as_str().unwrap_or("")));
             slot.dismiss.set_label(if n == 1 { "Dismiss" } else { "×" });
+            slot.dismiss.set_min_size(Size::new(if n == 1 { 80 } else { 46 }, -1));
             slot.review.set_label("Review");
             slot.panel.show(true);
         }
         let rest = n - shown;
         bar.more.set_label(&format!("+{rest} more"));
         bar.more.show(rest > 0);
+        let bar = self.suggestions.as_mut().expect("built");
+        bar.width = raw;
+        let bar = self.suggestions.as_ref().expect("built");
         bar.panel.layout();
         let visible = n > 0;
         if aui.is_pane_shown("suggestions") != visible {
             aui.set_pane_shown("suggestions", visible);
             aui.update();
         }
-        let count = if n == 1 { "1 suggestion".to_owned() } else { format!("{n} suggestions") };
-        if visible {
+        // The count goes to the status bar when it changes, not on every layout (a tool's own
+        // message is left alone).
+        let counted = self.suggestions.as_ref().map_or(0, |b| b.counted);
+        if visible && n != counted {
+            let count = if n == 1 { "1 suggestion".to_owned() } else { format!("{n} suggestions") };
             self.frame.set_status_text(&format!("{count} to review"), 0);
+        }
+        if let Some(b) = self.suggestions.as_mut() {
+            b.counted = n;
         }
     }
 

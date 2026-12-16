@@ -56,6 +56,32 @@ pub enum Height {
     Level,
     /// On the host's top (host edges only), plus the offset.
     HostTop,
+    /// Hung under the host (a ceiling's underside, for luminaires and sprinklers): each copy's
+    /// top at the underside, plus the offset.
+    HostBottom,
+}
+
+/// The underside of a floor or ceiling `guid` (absolute).
+pub fn host_bottom(store: &Store, guid: &str) -> Option<f64> {
+    let e = GlobalId::parse(guid).and_then(|g| store.find_by_guid(&g)).and_then(|id| store.get(id))?;
+    crate::floors::regenerate(store, e).ok().map(|g| g.top - g.thickness)
+}
+
+/// How far a component type's mesh rises above its insertion point (scaled): a copy hung
+/// under a host is lowered by it, so its top meets the underside.
+pub fn mesh_top(store: &Store, ty: &str) -> f64 {
+    mesh_objects::type_geometry(store, ty)
+        .map(|(_, t, m)| m.positions.iter().map(|p| f64::from(p[2])).fold(0.0, f64::max) * t.scale)
+        .unwrap_or(0.0)
+}
+
+/// Whether `guid` is a ceiling (its copies hang under it by default).
+pub fn is_ceiling(store: &Store, guid: &str) -> bool {
+    GlobalId::parse(guid)
+        .and_then(|g| store.find_by_guid(&g))
+        .and_then(|id| store.get(id))
+        .and_then(crate::floors::slab_recipe)
+        .is_some_and(|(k, _)| k == crate::floors::SlabKind::Ceiling)
 }
 
 /// A source component and its weight in a random choice.
@@ -126,6 +152,23 @@ pub struct Member {
     pub scale: f64,
     /// Its component type (GlobalId).
     pub r#type: String,
+    /// A planar array's cell, [column, row].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell: Option<[u32; 2]>,
+    /// Mirrored (a planar array's alternate rows).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub mirrored: bool,
+}
+
+impl Member {
+    /// What identifies the copy within its array across changes: its cell, else its index. Its
+    /// IFC GlobalId is derived from the array's and this.
+    pub fn key(&self) -> String {
+        match self.cell {
+            Some([c, r]) => format!("cell {c},{r}"),
+            None => format!("index {}", self.index),
+        }
+    }
 }
 
 /// The array's copies as it is now (excluded ones left out).
@@ -152,8 +195,13 @@ pub fn members(store: &Store, r: &PathArrayRecipe) -> Result<Vec<Member>> {
     }
     // A closed path's inside is on the left when it runs counter-clockwise.
     let ccw = !g.closed || crate::sketch::signed_area(&g.points) >= 0.0;
+    let bottom = match (&r.height, &r.path) {
+        (Height::HostBottom, PathSpec::HostEdges { element, .. }) => host_bottom(store, element),
+        _ => None,
+    };
     let z = match (r.height, g.host_top) {
         (Height::HostTop, Some(top)) => top + r.offset,
+        (Height::HostBottom, _) if bottom.is_some() => bottom.expect("some") + r.offset,
         _ => crate::levels::elevation_of(store, &r.level)? + r.offset,
     };
     let total_weight: f64 = r.sources.iter().map(|s| s.weight.max(0.0)).sum();
@@ -195,6 +243,7 @@ pub fn members(store: &Store, r: &PathArrayRecipe) -> Result<Vec<Member>> {
                 })
                 .unwrap_or(&r.sources[0])
         };
+        let z = if bottom.is_some() { z - mesh_top(store, &source.r#type) } else { z };
         out.push(Member {
             index,
             point: p,
@@ -202,6 +251,8 @@ pub fn members(store: &Store, r: &PathArrayRecipe) -> Result<Vec<Member>> {
             rotation,
             scale,
             r#type: source.r#type.clone(),
+            cell: None,
+            mirrored: false,
         });
     }
     Ok(out)
@@ -215,7 +266,7 @@ pub fn member_geometry(store: &Store, m: &Member) -> Result<MeshObjectGeometry> 
         placement: Placement {
             origin: [m.point[0], m.point[1], m.z],
             rotation: m.rotation,
-            mirror: false,
+            mirror: m.mirrored,
             scale: ty.scale * m.scale,
             tilt: crate::mesh_objects::IDENTITY,
         },
@@ -224,13 +275,26 @@ pub fn member_geometry(store: &Store, m: &Member) -> Result<MeshObjectGeometry> 
     })
 }
 
-/// Every path array that regenerates, with its members' geometry.
+/// The level (GlobalId) of a path or planar array.
+pub fn level_of(e: &Element) -> Option<String> {
+    path_array_recipe(e).map(|r| r.level).or_else(|| crate::planar_arrays::recipe(e).map(|r| r.level))
+}
+
+/// Whether `e` is an array of components made from its recipe (a path or planar array).
+pub fn is_array(e: &Element) -> bool {
+    path_array_recipe(e).is_some() || crate::planar_arrays::recipe(e).is_some()
+}
+
+/// Every path and planar array that regenerates, with its members' geometry.
 pub fn all(store: &Store) -> Vec<(ElementId, Vec<(Member, MeshObjectGeometry)>)> {
     store
         .iter()
         .filter_map(|e| {
-            let r = path_array_recipe(e)?;
-            let ms = members(store, &r).ok()?;
+            let ms = match (path_array_recipe(e), crate::planar_arrays::recipe(e)) {
+                (Some(r), _) => members(store, &r).ok()?,
+                (None, Some(r)) => crate::planar_arrays::layout(store, &r).ok()?.0,
+                (None, None) => return None,
+            };
             let gs = ms
                 .into_iter()
                 .filter_map(|m| {
@@ -295,19 +359,19 @@ pub struct AlongPathParams {
     pub rotation_offset: f64,
     #[serde(default)]
     pub variation: Variation,
-    /// Default: on the host's top for host edges, else on the level.
+    /// Default: under a ceiling, on another host's top, else on the level.
     pub height: Option<Height>,
     pub name: Option<String>,
 }
 
-fn guid_of(store: &Store, r: &ElementRef, what: &str) -> Result<String> {
+pub(crate) fn guid_of(store: &Store, r: &ElementRef, what: &str) -> Result<String> {
     let id = store
         .resolve(r)
         .ok_or_else(|| Error::new("element.not_found", format!("no such {what}")))?;
     Ok(store.get(id).expect("resolved").guid().to_string())
 }
 
-fn resolve_sources(
+pub(crate) fn resolve_sources(
     txn: &mut crate::txn::Transaction<'_>,
     sources: &[SourceArg],
 ) -> Result<Vec<Source>> {
@@ -364,7 +428,8 @@ pub(crate) fn along_path(
     let store = txn.store().clone();
     let path = path_spec(&store, &p.path)?;
     let level = guid_of(&store, &p.level, "level")?;
-    let height = p.height.unwrap_or(match path {
+    let height = p.height.unwrap_or(match &path {
+        PathSpec::HostEdges { element, .. } if is_ceiling(&store, element) => Height::HostBottom,
         PathSpec::HostEdges { .. } => Height::HostTop,
         _ => Height::Level,
     });
@@ -535,21 +600,31 @@ pub(crate) fn unarray(
     p: ArrayParams,
 ) -> Result<Vec<ElementId>> {
     let store = txn.store().clone();
-    let (id, r) = resolve(&store, &p.array_id)?;
+    let id = store
+        .resolve(&p.array_id)
+        .ok_or_else(|| Error::new("element.not_found", "no such array"))?;
+    let e = store.get(id).expect("resolved");
+    let (level, list) = match (path_array_recipe(e), crate::planar_arrays::recipe(e)) {
+        (Some(r), _) => (r.level.clone(), members(&store, &r)?),
+        (None, Some(r)) => (r.level.clone(), crate::planar_arrays::layout(&store, &r)?.0),
+        (None, None) => {
+            return Err(Error::new("array.not_path_array", format!("element {id} is not a path or planar array")));
+        }
+    };
     crate::modify::check_unpinned(&store, id)?;
-    let level_z = crate::levels::elevation_of(&store, &r.level)?;
+    let level_z = crate::levels::elevation_of(&store, &level)?;
     let mut out = Vec::new();
-    for m in members(&store, &r)? {
+    for m in list {
         let (type_id, _, _) = mesh_objects::type_geometry(&store, &m.r#type)?;
         out.push(mesh_objects::place(
             txn,
             mesh_objects::PlaceParams {
                 type_id: ElementRef::Id(type_id),
                 point: m.point,
-                level: ElementRef::Guid(GlobalId::parse(&r.level).expect("a guid")),
+                level: ElementRef::Guid(GlobalId::parse(&level).expect("a guid")),
                 offset: m.z - level_z,
                 rotation: m.rotation,
-                mirror: false,
+                mirror: m.mirrored,
                 scale: m.scale,
             },
         )?);

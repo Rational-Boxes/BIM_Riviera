@@ -1015,6 +1015,9 @@ fn body(name: &str, dark: bool) -> Option<String> {
         "path_array" => format!(
             r#"<path d="M3 26C10 26 10 8 29 8" {s}/><circle cx="5" cy="26" r="2.6" fill="{f}" {sa}/><circle cx="12" cy="20" r="2.6" fill="{f}" {sa}/><circle cx="16" cy="12" r="2.6" fill="{f}" {sa}/><circle cx="25" cy="8" r="2.6" fill="{f}" {sa}/>"#
         ),
+        "planar_array" => format!(
+            r#"<path d="M3 5h26v22H3z" {sa}/><circle cx="9" cy="11" r="2.4" fill="{f}" {s}/><circle cx="16" cy="11" r="2.4" fill="{f}" {s}/><circle cx="23" cy="11" r="2.4" fill="{f}" {s}/><circle cx="9" cy="21" r="2.4" fill="{f}" {s}/><circle cx="16" cy="21" r="2.4" fill="{f}" {s}/><circle cx="23" cy="21" r="2.4" fill="{f}" {s}/>"#
+        ),
         "unarray" => format!(
             r#"<circle cx="7" cy="16" r="3" fill="{f}" {s}/><circle cx="16" cy="16" r="3" fill="{f}" {s}/><circle cx="25" cy="16" r="3" fill="{f}" {s}/><path d="M4 8l24 16M4 24L28 8" {sa}/>"#
         ),

@@ -81,6 +81,7 @@ pub const UI_ACTIONS: &[&str] = &[
     "ui.change_unit_array",
     "ui.unit_handing",
     "ui.suggestions",
+    "ui.planar_array_edit",
     "ui.edit_layout",
     "ui.ramp_edit_path",
     "ui.group_plan",

@@ -854,5 +854,13 @@
         }
       }
     ]
+  },
+  {
+    "name": "office_lighting_grid",
+    "title": "Office lighting grid",
+    "group": "Systems",
+    "steps": [
+      { "command": "script.run", "args": { "file": "office_lighting_grid.lua" } }
+    ]
   }
 ]
