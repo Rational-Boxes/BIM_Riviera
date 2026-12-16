@@ -1793,3 +1793,24 @@ fn the_hotel_sample_has_its_units_atrium_and_roof_pool() {
     assert!(r["removed"].as_u64().unwrap() > 6, "{r:#}");
     assert_eq!(ok(&mut app, "atrium.check", json!({}))[0]["storeys"], 6);
 }
+
+#[test]
+fn the_cabins_sample_follows_its_arc() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = open(work.path(), "cabins_on_a_curve");
+    // Ten cabins along the 46.4 m arc from 0.5 m every 4.5 m, every other one mirrored but 104,
+    // set unmirrored by hand.
+    let units = ok(&mut app, "unit.list", json!({}));
+    let hands: Vec<(&str, bool)> = units.as_array().unwrap().iter().map(|u| (u["number"].as_str().unwrap(), u["mirrored"].as_bool().unwrap())).collect();
+    assert_eq!(hands.len(), 10, "{hands:?}");
+    for (n, m) in &hands {
+        let k: u32 = n.parse::<u32>().unwrap() - 101;
+        assert_eq!(*m, k % 2 == 1 && *n != "104", "{hands:?}");
+    }
+    // The array follows the arc: its copies sit on a circle 1.5 m outside the path's.
+    let st = store(&app);
+    let a = st.iter().find(|e| riviera_core::modular_units::array_recipe(e).is_some()).unwrap();
+    assert!(riviera_core::modular_units::array_recipe(a).unwrap().follow.is_some());
+    let r: Vec<f64> = st.iter().filter(|e| riviera_core::modular_units::copy_info(e).is_some()).filter_map(riviera_core::groups::recipe).map(|g| (g.origin[0] - 20.0).hypot(g.origin[1] + 15.0)).collect();
+    assert!(r.iter().all(|r| (r - 26.5).abs() < 0.1), "{r:?}");
+}

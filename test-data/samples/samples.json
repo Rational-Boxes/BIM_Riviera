@@ -841,5 +841,18 @@
         }
       }
     ]
+  },
+  {
+    "name": "cabins_on_a_curve",
+    "title": "Cabins along a curved path",
+    "group": "Architecture",
+    "steps": [
+      {
+        "command": "script.run",
+        "args": {
+          "file": "cabins_on_a_curve.lua"
+        }
+      }
+    ]
   }
 ]

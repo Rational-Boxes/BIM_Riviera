@@ -404,14 +404,38 @@ Each phase is recorded here as it lands.
    (`PARAMETRIC_MODULES.md` §3.1). Per-copy handing overrides are set
    with `unit.set_handing` and the Unit Handing tool, and stay with their
    bay. Each placement reports how every free stretch fits.
-3. **Copy identity and host following.** Copies are updated in place,
-   matched by bay key, keeping their GlobalIds (`PARAMETRIC_MODULES.md`
-   §3.0). Arrays re-place when a followed wall, grid or host changes, and
-   stored resolutions are re-evaluated.
-4. **Suggestions and flags.** The suggestions banner (`SUGGESTIONS_UI.md`)
-   with its severity queue, dismissals stored with the model,
-   fit-suggestion apply, and overrun flags graduated by the tolerance
-   (§2).
+3. **Copy identity and host following — built 2026-12-15.** Re-placing an
+   array matches each copy to its bay (level, side, slot) and moves it,
+   remaking its members in place: they keep their elements and GlobalIds
+   (`PARAMETRIC_MODULES.md` §3.0). Bays that newly appear get new copies,
+   and bays that are gone are deleted. Editing a unit (or any group type)
+   remakes every instance in place the same way. The report says how many
+   identities were kept, new and removed. Merging runs after every copy is
+   in place, each copy into those before it. A unit array that follows a
+   wall, grid or host is placed again in the same edit when that element
+   changes, with handing overrides kept with their bays (a path now too
+   short for a bay leaves the copies and warns). Not yet: walls a copy
+   merged away come back with new GlobalIds when they are built again; a
+   variant swap gives its copy new members; `unit.connect` branches are
+   removed on re-placement and drawn again by connecting; stored fit
+   choices re-offered as suggestions come with phase 4.
+4. **Suggestions and flags — first build 2026-12-15.** A suggestions
+   service (`suggestions.rs`; `suggestions.list`, `suggestions.dismiss`,
+   `suggestions.apply`) collects items in the decided severity order, newest
+   first within a severity. Dismissals are stored with the model along with
+   what each item amounted to (severity, elements, magnitude), and are
+   pruned after every edit once the problem is resolved. The window shows
+   a banner under the views: one line with Review and Dismiss, or a row of
+   colour-coded items (with a severity word and mark) folding into
+   "+N more"; View › Suggestions lists them all. Review selects what an
+   item affects and applies a remedy in one undo step. Sources so far:
+   unit-array stretches that do not divide into whole bays (remedies:
+   adjust the pitch, centre the bays, limit the count) and arrays whose
+   followed path has become shorter than a bay (an overrun graduated by
+   the tolerance; remedy: detach). Not yet: path-array and planar
+   overruns, the per-case tolerance override and precision override in
+   review, highlighting in the item's colour in 3D, and more sources
+   (code checks, flow underflows) as their phases land.
 5. **Planar arrays (§4)** over regions with per-axis distribution,
    insets, partial-cell policy, exclusions and stagger.
 6. **Parametric MEP** (`PARAMETRIC_MEP.md`): flow rebuild on array

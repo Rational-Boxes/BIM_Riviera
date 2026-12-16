@@ -71,6 +71,24 @@ status bar.
   keep the existing modal error path — the banner is only for
   reviewable suggestions and flags.
 
+## 1a. Build status
+
+First build 2026-12-15 (`DUPLICATION_ENGINE.md` §6 phase 4):
+
+- **Built:** the service and its commands (`suggestions.list`, `.dismiss`,
+  `.apply`); the severity order and newest-first ordering; dismissals
+  stored with the model that return when there is something new; the
+  banner under the views (one line, or a row of colour-coded items with a
+  severity word and mark, folding into "+N more"); Review (evidence,
+  elements selected, remedies with effects, applied in one undo step);
+  and View › Suggestions for the whole list. The banner is rebuilt
+  whenever the model changes.
+- **Not yet:** the 3D highlight drawn in the item's colour (Review
+  selects the elements, so they show in the selection colour); the
+  status-bar count as a clickable control (the count is shown as status
+  text); the per-case precision override in review; sources beyond the
+  duplication engine.
+
 ## 2. Open questions
 
 - Suggestions banner (§1) — color coding and the multi-item row are

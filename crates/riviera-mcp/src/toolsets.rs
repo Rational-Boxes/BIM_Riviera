@@ -266,6 +266,7 @@ pub fn toolset_of(command: &str) -> String {
             | "mesh_object"
             | "array"
             | "duplication"
+            | "suggestions"
             | "refplane"
             | "workplane"
             | "modelline"

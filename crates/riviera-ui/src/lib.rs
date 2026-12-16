@@ -89,6 +89,7 @@ mod plans;
 mod railings;
 mod ramps;
 mod results_explorer;
+mod suggestions_ui;
 mod loads_ui;
 mod analytical_props;
 mod adjust;
@@ -409,6 +410,8 @@ struct Gui {
     profiler: Option<profiler_ui::ProfilerWindow>,
     checks_pane: Option<analytical_checks::ChecksPane>,
     results_pane: Option<results_explorer::ResultsPane>,
+    /// The suggestions banner under the views (SUGGESTIONS_UI.md).
+    suggestions: Option<suggestions_ui::Bar>,
     /// Issue keys the automatic analytical checks last saw (STR-AM-007).
     auto_check_keys: Option<std::collections::HashSet<String>>,
     /// Renders component thumbnails offscreen (made when first needed).
@@ -4034,6 +4037,7 @@ pub fn run(file: Option<PathBuf>) -> Result<(), String> {
                 profiler: None,
                 checks_pane: None,
                 results_pane: None,
+                suggestions: None,
                 auto_check_keys: None,
                 thumb_renderer: None,
                 array_count: 4,
@@ -4289,6 +4293,7 @@ pub fn run(file: Option<PathBuf>) -> Result<(), String> {
                     gui.system_browser_idle();
                     gui.jobs_idle();
                     gui.inspector_idle();
+                    gui.suggestions_idle();
                     gui.calculator_sync(false);
                     if gui.browser_stale {
                         gui.rebuild_browser();
@@ -4401,6 +4406,7 @@ pub fn run(file: Option<PathBuf>) -> Result<(), String> {
         // The help opens at start (its home page lists the samples); a model opened from the
         // command line comes in front of it.
         Gui::build_library_pane(&gui);
+        Gui::build_suggestions_bar(&gui);
         gui.borrow_mut().show_help();
         // Reports of failures: one left by a session that closed unexpectedly, now; this
         // session's, when the window is next idle after them.
@@ -4983,6 +4989,7 @@ fn perform(gui: &Rc<RefCell<Gui>>, f: &Frame, action: &str) {
         "ui.unit_context" => with(gui, Gui::unit_context),
         "ui.change_unit_array" => with(gui, Gui::change_unit_array),
         "ui.unit_handing" => with(gui, Gui::unit_handing),
+        "ui.suggestions" => with(gui, Gui::suggestions_list_all),
         "ui.edit_layout" => with(gui, Gui::edit_layout),
         "ui.atrium" => with(gui, Gui::atrium),
         "ui.baffles" => with(gui, Gui::baffles),

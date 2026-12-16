@@ -860,7 +860,7 @@ edit_command!(
     UnitSetArray,
     "unit.set_array",
     "Change a unit array",
-    "Changes a unit array's path (or the path it follows), levels, sides, pitch, count, exclusions, handing, variants, numbering or unit type; its copies are made again.",
+    "Changes a unit array's path (or the path it follows), levels, sides, pitch, count, exclusions, handing, variants, numbering or unit type. Each bay's copy is moved and remade in place, keeping its GlobalIds and those of its members; bays that are new get new copies and those gone are deleted (`identity` counts them). An array that follows a wall, grid or host is also placed again whenever that element changes.",
     "Change Unit Array",
     crate::modular_units::SetArrayParams,
     crate::modular_units::ArrayReport,

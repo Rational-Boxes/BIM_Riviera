@@ -1100,6 +1100,12 @@ icon = "unit_array"
 help = "Change the selected unit copy's array: its levels, sides, corridor, pitch, count, start, skipped stretches and handing; every copy is made again and merged with the building (ARC-GRP-004)"
 
 [[action]]
+id = "ui.suggestions"
+label = "Suggestions"
+icon = "unit_array"
+help = "Every suggestion and flag to review, most severe first (model errors, code violations, underflows, fit warnings), dismissed ones too: review one to see its evidence, select what it affects and apply a remedy (SUGGESTIONS_UI.md)"
+
+[[action]]
 id = "ui.unit_handing"
 label = "Unit Handing"
 icon = "unit_array"
@@ -5555,7 +5561,7 @@ items = [
   "inspect.ghost_others", "inspect.translucent", "inspect.translucent_subtree", "inspect.reset", "inspect.apply_to_view", "-",
   "inspect.hide_in_view", "inspect.hide_category_in_view", "inspect.unhide_all_in_view",
   "inspect.override_in_view", "-",
-  "ui.pane.clash", "overlap.find", "bath.check", "rules.check", "bath.place_grab_bars", "view.set_virtual_volumes", "clearance.set_rule_set",
+  "ui.suggestions", "ui.pane.clash", "overlap.find", "bath.check", "rules.check", "bath.place_grab_bars", "view.set_virtual_volumes", "clearance.set_rule_set",
 ]
 
 [[menu]]

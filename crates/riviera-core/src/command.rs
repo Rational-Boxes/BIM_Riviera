@@ -511,9 +511,13 @@ impl CommandRegistry {
         // not, or the edit fails.
         // Hosted walls follow their hosts (ARC-WALL-016) first.
         if let State::Edit(txn) = &mut cx.state {
+            // Unit arrays re-place along a wall, grid or host they follow (PARAMETRIC_MODULES.md §3).
+            crate::modular_units::follow_hosts(txn)?;
             crate::walls::linings::follow_hosts(txn)?;
             crate::parts::prune(txn)?;
             crate::constraints::enforce(txn)?;
+            // Dismissals of resolved suggestions go, so a problem that comes back shows again.
+            crate::suggestions::prune(txn)?;
         }
         if !commit {
             let (warnings, changed) = match &cx.state {

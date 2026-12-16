@@ -518,10 +518,18 @@ Create … Boundary* tab:
   stretches divide into bays, with fit suggestions (stretch, adjust pitch or count, margins) where
   they don't; `duplication.fit` gives the same for any length. Precision and overrun tolerance are
   model settings (`duplication.settings`, `duplication.set_settings`). Path arrays and unit arrays
-  share one duplication engine (`DUPLICATION_ENGINE.md`). Not built yet: copies remade in place
-  keeping their GlobalIds, re-placing automatically when a followed wall moves, the suggestions
-  banner, overrun flags, planar arrays, and the parametric MEP and sprinkler grids
-  (`PARAMETRIC_MODULES.md`, `PARAMETRIC_MEP.md`).
+  share one duplication engine (`DUPLICATION_ENGINE.md`). Copies keep their GlobalIds: changing
+  the array moves each bay's copy and remakes its members in place, and editing the unit remakes
+  every copy in place, so IFC viewers, clash tools and BCF issues can follow them across
+  revisions. An array following a wall, grid or host is placed again when that element moves.
+  **Suggestions** (`SUGGESTIONS_UI.md`): a banner under the views lists what the model has to
+  review, colour-coded and most severe first. For now that means unit-array stretches that leave
+  bays' worth unused (adjust the pitch, centre the bays, limit the count) and arrays whose path
+  became too short (a model error past the tolerance; detach). Review selects what an item
+  affects and applies a remedy; Dismiss hides it until something new happens, stored with the
+  model (`suggestions.list`, `.dismiss`, `.apply`; View › Suggestions). Not built yet: planar
+  arrays, and the parametric MEP and sprinkler grids (`PARAMETRIC_MODULES.md`,
+  `PARAMETRIC_MEP.md`).
 - **Saved selections** (Manage › Selection): Save and Load Selection (members hidden in the view
   left out unless asked for), Edit Selection mode (picks and window selections add or remove,
   Finish is one step), and the project option to export sets as `IfcGroup`s

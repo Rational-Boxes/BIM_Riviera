@@ -36,6 +36,9 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add(DuplicationSettings),
         registry.add(DuplicationSetSettings),
         registry.add(DuplicationFit),
+        registry.add(SuggestionsList),
+        registry.add(SuggestionsDismiss),
+        registry.add(SuggestionsApply),
         registry.add(RefPlaneCreate),
         registry.add(RefPlaneRename),
         registry.add(RefPlaneSet),
@@ -421,6 +424,38 @@ read_command!(
     crate::duplication::FitParams,
     crate::duplication::FitReport,
     crate::duplication::fit_command
+);
+
+read_command!(
+    SuggestionsList,
+    "suggestions.list",
+    "List suggestions to review",
+    "The suggestions and flags to review (SUGGESTIONS_UI.md), most severe first (model errors, code violations, underflows, fit warnings, advisories; newest first within each): id, severity, title, the evidence, the elements affected, the size of the problem and the remedies offered, each with its predicted effect. Dismissed items are left out unless `include_dismissed`. Sources so far: unit arrays whose stretches do not divide into whole bays, and arrays whose followed path is now shorter than a bay.",
+    Option<crate::suggestions::ListParams>,
+    Vec<crate::suggestions::Suggestion>,
+    crate::suggestions::list
+);
+
+edit_command!(
+    SuggestionsDismiss,
+    "suggestions.dismiss",
+    "Dismiss a suggestion",
+    "Hides a suggestion (`id`) until it has something new to say: a higher severity, more elements affected, a larger problem, or the problem resolved and come back. The problem itself stays counted with `include_dismissed`. The dismissal is stored with the model.",
+    "Dismiss Suggestion",
+    crate::suggestions::ItemParams,
+    (),
+    crate::suggestions::dismiss
+);
+
+edit_command!(
+    SuggestionsApply,
+    "suggestions.apply",
+    "Apply a suggestion",
+    "Applies one of a suggestion's remedies (`id`, `remedy` as listed) in one undo step, then returns what it did and the suggestions to review now (a bottleneck that moves shows up as a new one).",
+    "Apply Suggestion",
+    crate::suggestions::ApplyParams,
+    crate::suggestions::Applied,
+    crate::suggestions::apply
 );
 
 read_command!(
