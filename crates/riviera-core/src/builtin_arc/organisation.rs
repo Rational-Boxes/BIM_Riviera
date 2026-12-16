@@ -33,6 +33,9 @@ pub(crate) fn register(registry: &mut CommandRegistry) {
         registry.add(ArrayRestoreMember),
         registry.add(ArrayMembers),
         registry.add(ArrayUnarray),
+        registry.add(DuplicationSettings),
+        registry.add(DuplicationSetSettings),
+        registry.add(DuplicationFit),
         registry.add(RefPlaneCreate),
         registry.add(RefPlaneRename),
         registry.add(RefPlaneSet),
@@ -387,6 +390,37 @@ edit_command!(
     crate::path_arrays::MemberParams,
     (),
     crate::path_arrays::restore_member
+);
+
+read_command!(
+    DuplicationSettings,
+    "duplication.settings",
+    "The model's duplication settings",
+    "The model parameters the duplication engine uses (DUPLICATION_ENGINE.md §2): `precision`, the step fit suggestions round pitches and sizes down to, and `tolerance`, the overrun past its space up to which a copy is a warning (beyond it, a model error). Starter values 5 mm and 10 mm (provisional, E-145).",
+    Option<crate::bath_rules::NoParams>,
+    crate::duplication::Settings,
+    |store, _| Ok(crate::duplication::settings(store))
+);
+
+edit_command!(
+    DuplicationSetSettings,
+    "duplication.set_settings",
+    "Set the model's duplication settings",
+    "Sets the model's duplication `precision` (the rounding step of fit suggestions) or `tolerance` (an overrun up to it is a warning, beyond it a model error); omitted ones are kept. Returns the settings.",
+    "Duplication Settings",
+    crate::duplication::SetSettingsParams,
+    crate::duplication::Settings,
+    crate::duplication::set_settings
+);
+
+read_command!(
+    DuplicationFit,
+    "duplication.fit",
+    "How copies fit a length",
+    "How a `usable` length divides into copies of `size` at `pitch` (default the size): the whole copies, the remainder, whether it is even to the model's precision (or `precision` given), and the alternatives a fit suggestion offers (DUPLICATION_ENGINE.md §2): stretch evenly, adjust the pitch, adjust the count, or absorb the remainder as margins.",
+    crate::duplication::FitParams,
+    crate::duplication::FitReport,
+    crate::duplication::fit_command
 );
 
 read_command!(

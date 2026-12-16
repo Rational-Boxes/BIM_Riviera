@@ -1100,6 +1100,12 @@ icon = "unit_array"
 help = "Change the selected unit copy's array: its levels, sides, corridor, pitch, count, start, skipped stretches and handing; every copy is made again and merged with the building (ARC-GRP-004)"
 
 [[action]]
+id = "ui.unit_handing"
+label = "Unit Handing"
+icon = "unit_array"
+help = "Force the selected unit copy mirrored or not, or put it back to its array's every-other-copy handing; the other copies keep theirs, and the choice stays with the copy's bay when the array changes (ARC-GRP-004)"
+
+[[action]]
 id = "ui.unit_context"
 label = "Show Context"
 icon = "unit_context"
@@ -5488,6 +5494,7 @@ panels = [{ label = "Group", tools = [
   { action = "group.rename_type", size = "small" },
   { action = "ui.edit_unit", size = "small" },
   { action = "ui.change_unit_array", size = "small" },
+  { action = "ui.unit_handing", size = "small" },
   { action = "group.exclude_member", size = "large" },
   { action = "group.restore_member", size = "large" },
 ] }]
@@ -5562,7 +5569,7 @@ items = [
   "opening.create_wall", "opening.create_vertical", "opening.create_by_face", "opening.create_shaft", "-",
   "grid.create", "level.create", "refplane.create", "modelline.create", "-",
   "workplane.set", "workplane.show", "-",
-  "ui.unit_type", "ui.unit_array", "ui.unit_connect", "ui.edit_unit", "ui.change_unit_array", "-",
+  "ui.unit_type", "ui.unit_array", "ui.unit_connect", "ui.edit_unit", "ui.change_unit_array", "ui.unit_handing", "-",
   "ui.make_product", "ui.swap_for_product", "ui.product_documents",
 ]
 

@@ -4982,6 +4982,7 @@ fn perform(gui: &Rc<RefCell<Gui>>, f: &Frame, action: &str) {
         "ui.edit_unit" => with(gui, Gui::edit_unit),
         "ui.unit_context" => with(gui, Gui::unit_context),
         "ui.change_unit_array" => with(gui, Gui::change_unit_array),
+        "ui.unit_handing" => with(gui, Gui::unit_handing),
         "ui.edit_layout" => with(gui, Gui::edit_layout),
         "ui.atrium" => with(gui, Gui::atrium),
         "ui.baffles" => with(gui, Gui::baffles),

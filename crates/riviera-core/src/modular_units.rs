@@ -23,8 +23,12 @@
 //!   (`mep.connect_into`), joining the main's system, and sums the flows each main serves.
 //!
 //! Editing a copy in the group editor and finishing edits the type: every copy is remade (and
-//! merged again). Not built yet: the template's own views, grids and volume fills, kept
-//! GlobalIds, connection points placed by hand, sizing the mains from the sums, zones.
+//! merged again). The path comes from the shared duplication base (`duplication.rs`): a straight
+//! corridor line, or a drawn polyline, arc or spline, a wall's or grid's line, or a host's edges
+//! (`follow`). Handing follows each bay's slot along the path, with per-copy overrides
+//! (`unit.set_handing`), and every placement reports how the free stretches fit. Not built yet:
+//! the template's own views, grids and volume fills, kept GlobalIds, re-placing when a followed
+//! element changes, connection points placed by hand, sizing the mains from the sums, zones.
 
 use std::collections::BTreeMap;
 
@@ -38,6 +42,7 @@ use crate::groups::{self, GroupType};
 use crate::id::{ElementId, ElementRef, GlobalId};
 use crate::store::Store;
 use crate::txn::Transaction;
+use crate::duplication::{self, FitReport, PathArg, PathSpec};
 use crate::walls::RECIPE_KEY;
 
 pub const TYPES_KEY: &str = "rxd:unit_types";
@@ -229,8 +234,14 @@ impl Default for Numbering {
 pub struct ArrayRecipe {
     pub kind: String,
     pub unit_type: String,
-    /// The corridor's centre line, start to end.
+    /// The corridor's centre line, start to end (a straight corridor; with `follow`, the
+    /// followed path's ends when it was last placed).
     pub path: [[f64; 2]; 2],
+    /// A path the bays follow instead of the straight `path`: drawn (polyline, arc, spline), a
+    /// wall's or grid's location line followed as it changes, or a host's edges
+    /// (`DUPLICATION_ENGINE.md` §1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow: Option<PathSpec>,
     /// Levels (GlobalIds).
     pub levels: Vec<String>,
     #[serde(default)]
@@ -252,10 +263,24 @@ pub struct ArrayRecipe {
     pub exclusions: Vec<[f64; 2]>,
     #[serde(default)]
     pub handing: Handing,
+    /// Copies forced mirrored or not, overriding their place's parity (`unit.set_handing`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hand_overrides: Vec<HandOverride>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<Variant>,
     #[serde(default)]
     pub numbering: Numbering,
+}
+
+/// A copy's handing set by hand: the copy at `slot` on `side` of `level` (`PARAMETRIC_MODULES.md`
+/// §3.1). Slots count bays along the path at the pitch from `start`, exclusions included, so an
+/// override stays with its bay when others are skipped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct HandOverride {
+    pub level: String,
+    pub side: Sides,
+    pub slot: u32,
+    pub mirrored: bool,
 }
 
 pub fn array_recipe(e: &Element) -> Option<ArrayRecipe> {
@@ -272,6 +297,9 @@ pub struct CopyInfo {
     pub unit_type: String,
     pub side: Sides,
     pub mirrored: bool,
+    /// Its bay's slot along the path (exclusions counted).
+    #[serde(default)]
+    pub slot: u32,
     /// Its walls built into others (by member key), and the faces that found nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub merged: Vec<u32>,
@@ -291,7 +319,11 @@ pub fn copy_info(e: &Element) -> Option<CopyInfo> {
 #[serde(deny_unknown_fields)]
 pub struct ArrayParams {
     pub unit_type: String,
-    pub path: [[f64; 2]; 2],
+    /// The corridor's centre line, start to end …
+    pub path: Option<[[f64; 2]; 2]>,
+    /// … or a path to follow: drawn `points` (`shape` polyline, arc or spline), a wall or grid
+    /// `element` (followed as it changes), or a host's edges.
+    pub follow: Option<PathArg>,
     pub levels: Vec<ElementRef>,
     pub sides: Option<Sides>,
     #[schemars(extend("x-riviera-data-type" = "length"))]
@@ -320,6 +352,18 @@ pub struct ArrayReport {
     pub per_type: BTreeMap<String, usize>,
     /// Faces of copies that found nothing to merge with: "201: façade".
     pub unmerged: Vec<String>,
+    /// How each free stretch of the path (between exclusions) divides into bays, with fit
+    /// suggestions where it does not divide evenly (`DUPLICATION_ENGINE.md` §2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fits: Vec<StretchFit>,
+}
+
+/// A free stretch along the path and how it fits.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct StretchFit {
+    pub from: f64,
+    pub to: f64,
+    pub fit: FitReport,
 }
 
 fn level_guid(store: &Store, r: &ElementRef) -> Result<String> {
@@ -336,10 +380,12 @@ pub(crate) fn array(txn: &mut Transaction<'_>, p: ArrayParams) -> Result<ArrayRe
     let store = txn.store().clone();
     let t = unit_type(&store, &p.unit_type)?;
     let levels = p.levels.iter().map(|l| level_guid(&store, l)).collect::<Result<Vec<_>>>()?;
+    let (path, follow) = path_args(&store, p.path, p.follow.as_ref())?;
     let rec = ArrayRecipe {
         kind: ARRAY_RECIPE.into(),
         unit_type: t.id.clone(),
-        path: p.path,
+        path,
+        follow,
         levels,
         sides: p.sides.unwrap_or_default(),
         corridor: p.corridor.unwrap_or(0.0),
@@ -348,6 +394,7 @@ pub(crate) fn array(txn: &mut Transaction<'_>, p: ArrayParams) -> Result<ArrayRe
         start: p.start.unwrap_or(0.0),
         exclusions: p.exclusions,
         handing: p.handing.unwrap_or_default(),
+        hand_overrides: Vec::new(),
         variants: p.variants,
         numbering: p.numbering.unwrap_or_default(),
     };
@@ -357,10 +404,35 @@ pub(crate) fn array(txn: &mut Transaction<'_>, p: ArrayParams) -> Result<ArrayRe
     place_copies(txn, id, &rec)
 }
 
+/// The straight path, or the path to follow, from the command's arguments.
+fn path_args(store: &Store, path: Option<[[f64; 2]; 2]>, follow: Option<&PathArg>) -> Result<([[f64; 2]; 2], Option<PathSpec>)> {
+    match (path, follow) {
+        (Some(p), None) => Ok((p, None)),
+        (None, Some(f)) => {
+            let spec = duplication::path_spec(store, f)?;
+            let g = duplication::path_geometry(store, &spec)?;
+            let ends = [g.points[0], *g.points.last().expect("points")];
+            Ok((ends, Some(spec)))
+        }
+        _ => Err(bad("unit.path", "give the corridor as `path` (two points) or `follow` (a path to follow), one of them")),
+    }
+}
+
+/// The array's path as it is now.
+fn path_geometry(store: &Store, rec: &ArrayRecipe) -> Result<duplication::PathGeometry> {
+    match &rec.follow {
+        Some(spec) => duplication::path_geometry(store, spec),
+        None => Ok(duplication::PathGeometry { points: rec.path.to_vec(), corner: vec![true, true], closed: false, host_top: None }),
+    }
+}
+
+fn path_length(store: &Store, rec: &ArrayRecipe) -> Result<f64> {
+    Ok(duplication::Run::new(&path_geometry(store, rec)?).total)
+}
+
 fn validate(store: &Store, rec: &ArrayRecipe) -> Result<()> {
     let t = unit_type(store, &rec.unit_type)?;
-    let [a, b] = rec.path;
-    if (b[0] - a[0]).hypot(b[1] - a[1]) < t.width {
+    if path_length(store, rec)? < t.width {
         return Err(bad("unit.path", format!("the path is shorter than one {:.2} m bay", t.width)));
     }
     if rec.levels.is_empty() {
@@ -378,10 +450,9 @@ fn validate(store: &Store, rec: &ArrayRecipe) -> Result<()> {
     Ok(())
 }
 
-/// The bays along the path: their starts.
-fn bays(rec: &ArrayRecipe, width: f64) -> Vec<f64> {
-    let [a, b] = rec.path;
-    let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+/// The bays along a path of `length`: their starts and slots (their place at the pitch from
+/// `start`, exclusions counted).
+fn bays(rec: &ArrayRecipe, width: f64, length: f64) -> Vec<(f64, u32)> {
     let pitch = rec.pitch.unwrap_or(width);
     let mut out = Vec::new();
     let mut t = rec.start;
@@ -395,8 +466,26 @@ fn bays(rec: &ArrayRecipe, width: f64) -> Vec<f64> {
         if rec.count.is_some_and(|c| out.len() >= c as usize) {
             break;
         }
-        out.push(t);
+        out.push((t, ((t - rec.start) / pitch).round().max(0.0) as u32));
         t += pitch;
+    }
+    out
+}
+
+/// The free stretches of a path of `length` (from `start`, between exclusions) and how each
+/// fits whole bays.
+fn fits(rec: &ArrayRecipe, width: f64, length: f64, precision: f64) -> Vec<StretchFit> {
+    let pitch = rec.pitch.unwrap_or(width);
+    let mut cuts: Vec<[f64; 2]> = rec.exclusions.iter().map(|[a, b]| [a.min(*b), a.max(*b)]).collect();
+    cuts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let mut out = Vec::new();
+    let mut from = rec.start.max(0.0);
+    for [lo, hi] in cuts.into_iter().chain(std::iter::once([length, length])) {
+        let to = lo.min(length);
+        if to > from + 1e-9 {
+            out.push(StretchFit { from, to, fit: duplication::fit(to - from, width, pitch, precision) });
+        }
+        from = from.max(hi);
     }
     out
 }
@@ -408,18 +497,16 @@ fn place_copies(txn: &mut Transaction<'_>, array_id: ElementId, rec: &ArrayRecip
     remove_copies(txn, &guid)?;
     let t = unit_type(&store, &rec.unit_type)?;
     let all_levels = crate::levels::list(&store);
-    let [a, b] = rec.path;
-    let l = (b[0] - a[0]).hypot(b[1] - a[1]);
-    let u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-    let left = [-u[1], u[0]];
-    let angle = u[1].atan2(u[0]);
-    let starts = bays(rec, t.width);
+    let geometry = path_geometry(&store, rec)?;
+    let run = duplication::Run::new(&geometry);
+    let starts = bays(rec, t.width, run.total);
     let sides: &[Sides] = match rec.sides {
         Sides::Both => &[Sides::Left, Sides::Right],
         Sides::Left => &[Sides::Left],
         Sides::Right => &[Sides::Right],
     };
-    let mut report = ArrayReport { array_id, copies: 0, per_level: BTreeMap::new(), per_type: BTreeMap::new(), unmerged: Vec::new() };
+    let precision = duplication::settings(&store).precision;
+    let mut report = ArrayReport { array_id, copies: 0, per_level: BTreeMap::new(), per_type: BTreeMap::new(), unmerged: Vec::new(), fits: fits(rec, t.width, run.total, precision) };
     for level in &rec.levels {
         let Some(at) = all_levels.iter().position(|x| &x.guid == level) else { continue };
         let level_name = all_levels[at].name.clone();
@@ -429,22 +516,29 @@ fn place_copies(txn: &mut Transaction<'_>, array_id: ElementId, rec: &ArrayRecip
         let floor = (at as i64 - ground + 1).max(0) as u32;
         let mut seq = 0u32;
         for side in sides {
-            for (k, s) in starts.iter().enumerate() {
+            for (s, slot) in starts.iter() {
                 seq += 1;
                 // Variants by the copy's place on its level.
                 let ty = rec.variants.iter().find(|v| seq >= v.first && (seq - v.first) % v.every == 0).map(|v| unit_type(&store, &v.unit_type)).transpose()?.unwrap_or_else(|| t.clone());
                 let gt = groups::group_type(&store, &ty.group_type)?;
-                let mid = s + t.width / 2.0;
+                let (mid, u) = run.at(s + t.width / 2.0);
+                let left = [-u[1], u[0]];
+                let angle = u[1].atan2(u[0]);
                 let (origin, rotation) = match side {
-                    Sides::Left => ([a[0] + u[0] * mid + left[0] * rec.corridor / 2.0, a[1] + u[1] * mid + left[1] * rec.corridor / 2.0], angle),
-                    _ => ([a[0] + u[0] * mid - left[0] * rec.corridor / 2.0, a[1] + u[1] * mid - left[1] * rec.corridor / 2.0], angle + std::f64::consts::PI),
+                    Sides::Left => ([mid[0] + left[0] * rec.corridor / 2.0, mid[1] + left[1] * rec.corridor / 2.0], angle),
+                    _ => ([mid[0] - left[0] * rec.corridor / 2.0, mid[1] - left[1] * rec.corridor / 2.0], angle + std::f64::consts::PI),
                 };
-                let mirrored = rec.handing == Handing::Alternate && k % 2 == 1;
+                let overrides: Vec<duplication::HandOverride> = rec.hand_overrides.iter().filter(|o| &o.level == level && o.side == *side).map(|o| duplication::HandOverride { slot: o.slot, mirrored: o.mirrored }).collect();
+                let handing = match rec.handing {
+                    Handing::Alternate => duplication::Handing::Alternate,
+                    Handing::None => duplication::Handing::None,
+                };
+                let mirrored = duplication::mirrored(handing, *slot, &overrides);
                 let number = format!("{}{}", rec.numbering.prefix, floor * rec.numbering.per_level + rec.numbering.start + seq - 1);
                 // The template's levels to this one.
                 let template_levels = template_levels(&gt);
                 let levels: BTreeMap<String, String> = template_levels.into_iter().filter(|g| g != level).map(|g| (g, level.clone())).collect();
-                let info = CopyInfo { array: guid.clone(), number: number.clone(), level: level.clone(), unit_type: ty.id.clone(), side: *side, mirrored, merged: Vec::new(), rehosted: BTreeMap::new(), unmerged: Vec::new() };
+                let info = CopyInfo { array: guid.clone(), number: number.clone(), level: level.clone(), unit_type: ty.id.clone(), side: *side, mirrored, slot: *slot, merged: Vec::new(), rehosted: BTreeMap::new(), unmerged: Vec::new() };
                 let copy = groups::place_with(txn, &gt, [origin[0], origin[1], gt.origin[2]], rotation, mirrored, levels)?;
                 txn.modify(copy, |e| {
                     e.name = Some(format!("{} {number}", ty.name));
@@ -728,7 +822,10 @@ fn touches(a: &[[f64; 2]], b: &[[f64; 2]]) -> bool {
 #[serde(deny_unknown_fields)]
 pub struct SetArrayParams {
     pub array_id: ElementRef,
+    /// A new straight corridor line …
     pub path: Option<[[f64; 2]; 2]>,
+    /// … or a new path to follow.
+    pub follow: Option<PathArg>,
     pub levels: Option<Vec<ElementRef>>,
     pub sides: Option<Sides>,
     #[schemars(extend("x-riviera-data-type" = "length"))]
@@ -750,8 +847,8 @@ pub(crate) fn set_array(txn: &mut Transaction<'_>, p: SetArrayParams) -> Result<
     let store = txn.store().clone();
     let id = resolve(&store, &p.array_id)?;
     let mut rec = store.get(id).and_then(array_recipe).ok_or_else(|| bad("unit.not_array", format!("element {id} is not a unit array")))?;
-    if let Some(v) = p.path {
-        rec.path = v;
+    if p.path.is_some() || p.follow.is_some() {
+        (rec.path, rec.follow) = path_args(&store, p.path, p.follow.as_ref())?;
     }
     if let Some(v) = p.levels {
         rec.levels = v.iter().map(|l| level_guid(&store, l)).collect::<Result<_>>()?;
@@ -769,6 +866,48 @@ pub(crate) fn set_array(txn: &mut Transaction<'_>, p: SetArrayParams) -> Result<
     rec.variants = p.variants.unwrap_or(rec.variants);
     rec.numbering = p.numbering.unwrap_or(rec.numbering);
     validate(&store, &rec)?;
+    let v = serde_json::to_value(&rec).expect("serialises");
+    txn.modify(id, |e| {
+        e.params.insert(RECIPE_KEY.into(), v);
+    })?;
+    place_copies(txn, id, &rec)
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetHandingParams {
+    /// A copy, or one of its members.
+    pub element_id: ElementRef,
+    /// Force it mirrored (`true`) or not (`false`); omitted or null, its place's parity again.
+    pub mirrored: Option<bool>,
+}
+
+/// The copy a copy or one of its members belongs to.
+fn copy_of(store: &Store, r: &ElementRef) -> Result<(ElementId, CopyInfo)> {
+    let id = resolve(store, r)?;
+    let e = store.get(id).expect("resolved");
+    if let Some(c) = copy_info(e) {
+        return Ok((id, c));
+    }
+    groups::instance_of(e)
+        .and_then(|g| find(store, &g))
+        .and_then(|g| Some((g, copy_info(store.get(g)?)?)))
+        .ok_or_else(|| bad("unit.no_copy", format!("element {id} is not a unit copy or one of its members")))
+}
+
+/// `unit.set_handing`: forces one copy mirrored or not, overriding its place's parity without
+/// disturbing the others' (`PARAMETRIC_MODULES.md` §3.1); null puts it back to its parity. The
+/// override is kept with the copy's bay when the array changes.
+pub(crate) fn set_handing(txn: &mut Transaction<'_>, p: SetHandingParams) -> Result<ArrayReport> {
+    let store = txn.store().clone();
+    let (_, c) = copy_of(&store, &p.element_id)?;
+    let id = find(&store, &c.array).ok_or_else(|| bad("unit.not_array", "the copy's array no longer exists"))?;
+    crate::modify::check_unpinned(&store, id)?;
+    let mut rec = store.get(id).and_then(array_recipe).ok_or_else(|| bad("unit.not_array", "the copy's array no longer exists"))?;
+    rec.hand_overrides.retain(|o| !(o.level == c.level && o.side == c.side && o.slot == c.slot));
+    if let Some(m) = p.mirrored {
+        rec.hand_overrides.push(HandOverride { level: c.level.clone(), side: c.side, slot: c.slot, mirrored: m });
+    }
     let v = serde_json::to_value(&rec).expect("serialises");
     txn.modify(id, |e| {
         e.params.insert(RECIPE_KEY.into(), v);

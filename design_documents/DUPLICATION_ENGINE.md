@@ -366,8 +366,8 @@ Examples:
   §1), distribution, handedness, fitting, and planar placement live in
   the shared base for unit arrays and path arrays alike; neither
   mechanism subsumes the other — each adapter keeps only its domain
-  behavior. Remaining, when the work is scheduled: migration sequencing
-  for the existing features.
+  behavior. Migration sequencing: §6 (proposed with the start of the
+  build, 2026-12-15).
 - Fitting (§2) — precision **decided:** user-defined precision as a
   model parameter, overridable case-by-case in the suggestion review
   UI. Stretches **decided:** if a copy (bay or other duplicate, e.g. a
@@ -382,3 +382,42 @@ Examples:
   resize-even, or drop partial cells) and per-axis anchoring /
   justification are user-selectable preferences, chosen case-by-case
   per array in the user interface; there is no fixed global default.
+
+## 6. Implementation sequence
+
+The epic is built in phases, each leaving both array kinds working and
+tested. The sequence was proposed when the build started (2026-12-15).
+Each phase is recorded here as it lands.
+
+1. **Shared base — built 2026-12-15.** `duplication.rs` holds path
+   following (`PathSpec`, `path_geometry`, `Run`), distribution
+   (`Distribution`, `Run::distances`, corners, insets), orientation and
+   seeded variation, handing with per-slot overrides, fit reports
+   (`fit`, `duplication.fit`), overrun severity, and the precision and
+   tolerance model parameters (`duplication.settings`,
+   `duplication.set_settings`; starter values E-145). Path arrays are a
+   thin adapter over it, with no change in behaviour.
+2. **Unit arrays on the base — built 2026-12-15.** Unit arrays follow a
+   drawn polyline, arc or spline, a wall's or grid's line, or a host's
+   edges (`follow`), as well as the straight `path`. Handing parity
+   follows each bay's slot, so exclusions no longer shift it
+   (`PARAMETRIC_MODULES.md` §3.1). Per-copy handing overrides are set
+   with `unit.set_handing` and the Unit Handing tool, and stay with their
+   bay. Each placement reports how every free stretch fits.
+3. **Copy identity and host following.** Copies are updated in place,
+   matched by bay key, keeping their GlobalIds (`PARAMETRIC_MODULES.md`
+   §3.0). Arrays re-place when a followed wall, grid or host changes, and
+   stored resolutions are re-evaluated.
+4. **Suggestions and flags.** The suggestions banner (`SUGGESTIONS_UI.md`)
+   with its severity queue, dismissals stored with the model,
+   fit-suggestion apply, and overrun flags graduated by the tolerance
+   (§2).
+5. **Planar arrays (§4)** over regions with per-axis distribution,
+   insets, partial-cell policy, exclusions and stagger.
+6. **Parametric MEP** (`PARAMETRIC_MEP.md`): flow rebuild on array
+   change, trunk problems offered with resolution options, fire code
+   packs and the code-basis model setting, and code-confirmed sprinkler
+   grids on the planar core.
+7. **Subsystem consolidation (§3)**: lighting and device wall loops,
+   decorative lighting, air terminals along ducts, PV fields, curtain
+   grids, steel bolt patterns and rebar, one at a time onto the base.

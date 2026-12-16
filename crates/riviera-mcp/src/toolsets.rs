@@ -265,6 +265,7 @@ pub fn toolset_of(command: &str) -> String {
             | "skylight"
             | "mesh_object"
             | "array"
+            | "duplication"
             | "refplane"
             | "workplane"
             | "modelline"

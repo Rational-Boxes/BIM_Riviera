@@ -510,7 +510,18 @@ Create … Boundary* tab:
   wall-hung fixtures moved onto them), its balcony joined to the floor. `unit.connect` runs every copy's duct and pipe connectors into the corridor mains
   of their system and sums the flow each main serves. Editing one copy edits them all: **Edit
   Unit** (`unit.edit`) opens a copy on its own, the rest of the model hidden or faded and its
-  merged walls made again, and Finish remakes every copy from it.
+  merged walls made again, and Finish remakes every copy from it. A unit array can also follow
+  a drawn polyline, arc or spline, a wall's or grid's line, or a host's edges (`follow`), keeping
+  the line's current shape whenever the array is changed. Every other copy is mirrored by its
+  bay's slot, so a skipped core does not shift the parity past it, and **Unit Handing**
+  (`unit.set_handing`) forces one copy mirrored or not. Each placement reports how the free
+  stretches divide into bays, with fit suggestions (stretch, adjust pitch or count, margins) where
+  they don't; `duplication.fit` gives the same for any length. Precision and overrun tolerance are
+  model settings (`duplication.settings`, `duplication.set_settings`). Path arrays and unit arrays
+  share one duplication engine (`DUPLICATION_ENGINE.md`). Not built yet: copies remade in place
+  keeping their GlobalIds, re-placing automatically when a followed wall moves, the suggestions
+  banner, overrun flags, planar arrays, and the parametric MEP and sprinkler grids
+  (`PARAMETRIC_MODULES.md`, `PARAMETRIC_MEP.md`).
 - **Saved selections** (Manage › Selection): Save and Load Selection (members hidden in the view
   left out unless asked for), Edit Selection mode (picks and window selections add or remove,
   Finish is one step), and the project option to export sets as `IfcGroup`s

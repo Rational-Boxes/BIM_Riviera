@@ -103,7 +103,10 @@ fn hotel_rooms_down_a_corridor() {
     let numbers: Vec<&str> = list.as_array().unwrap().iter().map(|c| c["number"].as_str().unwrap()).collect();
     assert_eq!(numbers[..3], ["201", "202", "203"]);
     assert_eq!(numbers[12..15], ["301", "302", "303"]);
-    assert!(list.as_array().unwrap().iter().filter(|c| c["mirrored"] == true).count() == 12);
+    // Every other bay mirrored by its slot along the corridor: the core takes slot 3 (13–17 m),
+    // so the bays are slots 0, 1, 2, 4, 5 and 6 and the odd ones (1 and 5) are mirrored — the
+    // core does not shift the parity of the bays past it (PARAMETRIC_MODULES.md §3.1).
+    assert!(list.as_array().unwrap().iter().filter(|c| c["mirrored"] == true).count() == 8);
     // Each copy's corridor and façade walls merged into the building's, and the side walls
     // between neighbours built once: per side and floor, 12 side walls less 4 shared.
     let walls = riviera_app_store(&app).iter().filter(|e| riviera_core::walls::wall_recipe(e).is_some()).count();
@@ -264,4 +267,88 @@ fn a_unit_edited_in_isolation_updates_every_copy() {
     let ed = ok(&mut app, "unit.edit", json!({ "element_id": rep["array_id"] }));
     assert_eq!(ed["copies"], 24);
     ok(&mut app, "group.cancel", json!({}));
+}
+
+/// The unit type of the setup's room, for the tests below.
+fn king_room(app: &mut App, all: &[Value]) {
+    let members = all[..all.len() - 2].to_vec();
+    ok(app, "unit.create_type", json!({ "element_ids": members, "name": "King room", "origin": [100.0, 10.0], "width": 4.0, "depth": 6.0 }));
+}
+
+#[test]
+fn units_follow_a_path_and_a_grid_line() {
+    let (_dir, mut app, levels, all) = setup();
+    king_room(&mut app, &all);
+    // A drawn path along the corridor's centre line places as the straight `path` does.
+    let rep = ok(&mut app, "unit.array", json!({ "unit_type": "King room", "follow": { "points": [[0.0, 9.0], [30.0, 9.0]] }, "levels": [levels[0]], "sides": "left", "corridor": 2.0, "start": 1.0, "exclusions": [[13.0, 17.0]] }));
+    assert_eq!(rep["copies"], 6, "{rep:#}");
+    // How the free stretches divide: 1–13 m takes three 4 m bays exactly; 17–30 m three with
+    // 1 m over, so a fit is suggested there.
+    let fits = rep["fits"].as_array().unwrap();
+    assert_eq!(fits.len(), 2, "{rep:#}");
+    assert_eq!((fits[0]["fit"]["whole"].as_u64(), fits[0]["fit"]["even"].as_bool()), (Some(3), Some(true)));
+    assert_eq!((fits[1]["fit"]["whole"].as_u64(), fits[1]["fit"]["even"].as_bool()), (Some(3), Some(false)));
+    assert!((fits[1]["fit"]["remainder"].as_f64().unwrap() - 1.0).abs() < 1e-9);
+    let kinds: Vec<&str> = fits[1]["fit"]["options"].as_array().unwrap().iter().map(|o| o["fit"].as_str().unwrap()).collect();
+    assert_eq!(kinds, vec!["stretch", "adjust_pitch", "adjust_count", "adjust_count", "margins"]);
+
+    // Following a grid line at y = 9 on the other level, with no exclusions: seven bays from
+    // 1 m. Move the grid and change the array: the copies follow the grid where it is now.
+    let grid = ok(&mut app, "grid.create", json!({ "curve": { "line": { "start": [0.0, 9.0], "end": [30.0, 9.0] } }, "name": "C" }));
+    let rep = ok(&mut app, "unit.array", json!({ "unit_type": "King room", "follow": { "element": grid }, "levels": [levels[1]], "sides": "left", "corridor": 2.0, "start": 1.0 }));
+    assert_eq!(rep["copies"], 7, "{rep:#}");
+    let ys = |app: &App, array: &Value| -> Vec<i64> {
+        let st = riviera_app_store(app);
+        let guid = st.iter().find(|e| json!(e.id()) == *array).unwrap().guid().to_string();
+        let mut v: Vec<i64> = st.iter().filter(|e| riviera_core::modular_units::copy_info(e).is_some_and(|c| c.array == guid)).filter_map(|e| riviera_core::groups::recipe(e)).map(|g| (g.origin[1] * 100.0).round() as i64).collect();
+        v.dedup();
+        v
+    };
+    assert_eq!(ys(&app, &rep["array_id"]), vec![1000], "bays on the corridor face, 1 m left of the line");
+    ok(&mut app, "element.move", json!({ "element_ids": [grid], "vector": [0.0, -1.0, 0.0] }));
+    let again = ok(&mut app, "unit.set_array", json!({ "array_id": rep["array_id"] }));
+    assert_eq!(again["copies"], 7);
+    assert_eq!(ys(&app, &rep["array_id"]), vec![900], "the copies followed the grid");
+    // One path or the other, not both.
+    let e = app.execute("unit.array", json!({ "unit_type": "King room", "path": [[0.0, 9.0], [30.0, 9.0]], "follow": { "element": grid }, "levels": [levels[1]] }), &Caller::user()).unwrap_err();
+    assert_eq!(e.code, "unit.path");
+}
+
+#[test]
+fn one_copy_handed_by_hand() {
+    let (_dir, mut app, levels, all) = setup();
+    king_room(&mut app, &all);
+    let rep = ok(&mut app, "unit.array", json!({ "unit_type": "King room", "path": [[0.0, 9.0], [30.0, 9.0]], "levels": [levels[0]], "sides": "left", "corridor": 2.0, "start": 1.0 }));
+    let hands = |app: &mut App| -> Vec<bool> { ok(app, "unit.list", json!({})).as_array().unwrap().iter().map(|c| c["mirrored"].as_bool().unwrap()).collect() };
+    assert_eq!(hands(&mut app), vec![false, true, false, true, false, true, false]);
+    // Unit 203 (the third, not mirrored by parity) forced mirrored, from one of its members:
+    // the others keep their handing.
+    let list = ok(&mut app, "unit.list", json!({}));
+    let third = list.as_array().unwrap().iter().find(|c| c["number"] == "203").unwrap()["copy"].clone();
+    let st = riviera_app_store(&app);
+    let member = riviera_core::modular_units::members(&st, riviera_core::ElementId(third.as_u64().unwrap()))[0];
+    ok(&mut app, "unit.set_handing", json!({ "element_id": member, "mirrored": true }));
+    assert_eq!(hands(&mut app), vec![false, true, true, true, false, true, false]);
+    // The override stays with its bay: skipping the first bay (1–5 m) leaves slot 2 mirrored.
+    ok(&mut app, "unit.set_array", json!({ "array_id": rep["array_id"], "exclusions": [[1.0, 5.0]] }));
+    assert_eq!(hands(&mut app), vec![true, true, true, false, true, false]);
+    // Back to its parity.
+    let list = ok(&mut app, "unit.list", json!({}));
+    let any = list[1]["copy"].clone();
+    ok(&mut app, "unit.set_handing", json!({ "element_id": any, "mirrored": null }));
+    assert_eq!(hands(&mut app), vec![true, false, true, false, true, false]);
+}
+
+#[test]
+fn duplication_settings_and_fit() {
+    let (_dir, mut app, _levels, _all) = setup();
+    let s = ok(&mut app, "duplication.settings", json!(null));
+    assert_eq!((s["precision"].as_f64(), s["tolerance"].as_f64()), (Some(0.005), Some(0.01)));
+    let s = ok(&mut app, "duplication.set_settings", json!({ "precision": 0.05 }));
+    assert_eq!((s["precision"].as_f64(), s["tolerance"].as_f64()), (Some(0.05), Some(0.01)));
+    // 10.3 m of 3 m copies: stretching three rounds down to the 50 mm precision.
+    let f = ok(&mut app, "duplication.fit", json!({ "usable": 10.3, "size": 3.0 }));
+    assert_eq!(f["whole"], 3);
+    assert!((f["options"][0]["size"].as_f64().unwrap() - 3.4).abs() < 1e-9, "{f:#}");
+    assert_eq!(app.execute("duplication.set_settings", json!({ "tolerance": -1.0 }), &Caller::user()).unwrap_err().code, "duplication.tolerance");
 }

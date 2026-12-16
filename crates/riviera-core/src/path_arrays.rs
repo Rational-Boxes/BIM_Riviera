@@ -34,129 +34,19 @@ use crate::error::{Error, Result};
 use crate::id::{ElementId, ElementRef, GlobalId};
 use crate::mesh_objects::{self, MeshObjectGeometry, Placement};
 use crate::store::Store;
-use crate::walls::{Line, RECIPE_KEY};
+use crate::walls::RECIPE_KEY;
+
+use crate::duplication;
+pub use crate::duplication::{
+    path_geometry, path_spec, Corners, Distribution, Justify, Mode, Orientation, PathArg,
+    PathGeometry, PathSpec, Shape, Variation,
+};
+use crate::duplication::random;
 
 pub const RECIPE: &str = "recipe.path_array";
 pub const CLASS: &str = "IfcElementAssembly";
 /// Most members an array may have.
 pub const MAX_MEMBERS: usize = 10_000;
-
-/// A drawn path's shape.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Shape {
-    /// Straight segments between the points (closed: back to the first).
-    #[default]
-    Polyline,
-    /// An arc from the first point through the second to the third.
-    Arc,
-    /// A smooth curve through the points.
-    Spline,
-}
-
-/// Where the path comes from.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum PathSpec {
-    /// Drawn in plan.
-    Drawn {
-        points: Vec<[f64; 2]>,
-        #[serde(default)]
-        shape: Shape,
-        #[serde(default)]
-        closed: bool,
-    },
-    /// A wall's location line or a grid line (GlobalId).
-    Element { element: String },
-    /// The edges of a host with a boundary (a floor, ceiling or deck; GlobalId), one loop.
-    HostEdges {
-        element: String,
-        #[serde(default)]
-        r#loop: usize,
-    },
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Mode {
-    /// `value` copies (per side with corners, or `counts`).
-    #[default]
-    Number,
-    /// Every `value` metres.
-    Fixed,
-    /// The fewest equal spaces no larger than `value`.
-    Max,
-    /// The most equal spaces no smaller than `value`.
-    Min,
-}
-
-/// Where a fixed distance's remainder goes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Justify {
-    /// The copies start at the start; the remainder is at the end.
-    #[default]
-    Start,
-    End,
-    /// Split at both ends.
-    Centre,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Distribution {
-    #[serde(default)]
-    pub mode: Mode,
-    pub value: f64,
-    /// With corners, a count for each side in turn (Number), repeating.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub counts: Vec<u32>,
-    #[serde(default)]
-    pub justify: Justify,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Corners {
-    /// Spaced along the whole path.
-    #[default]
-    Through,
-    /// A copy on every corner, the rest spaced along each side.
-    EveryCorner,
-    /// Spaced along each side, corners left empty.
-    Skip,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Orientation {
-    /// The copy's x along the path.
-    #[default]
-    Follow,
-    /// Every copy turned the same way, corners included: the source's own rotation plus the
-    /// rotation offset ("same" in scripts too).
-    #[serde(alias = "same")]
-    Fixed,
-    /// The copy's x away from the path's inside (the right of travel on an open path).
-    Outward,
-    Inward,
-}
-
-// Written by hand so that `same`, the alias of `fixed`, is accepted too.
-impl JsonSchema for Orientation {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "Orientation".into()
-    }
-
-    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({
-            "type": "string",
-            "enum": ["follow", "fixed", "same", "outward", "inward"],
-            "description": "How each copy is turned: `follow` the path; `fixed` or `same`, every \
-                copy (corners included) the same way, by the rotation offset; or `outward` or \
-                `inward`, square to the path (a corner copy along the corner's bisector)."
-        })
-    }
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -166,22 +56,6 @@ pub enum Height {
     Level,
     /// On the host's top (host edges only), plus the offset.
     HostTop,
-}
-
-/// Random variation per copy, seeded so it stays the same.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Variation {
-    /// A random extra turn between these (radians).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rotation: Option<[f64; 2]>,
-    /// A random uniform scale between these.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scale: Option<[f64; 2]>,
-    /// A random offset across the path up to this (metres, either side).
-    #[serde(default)]
-    pub jitter: f64,
-    #[serde(default)]
-    pub seed: u64,
 }
 
 /// A source component and its weight in a random choice.
@@ -240,113 +114,6 @@ pub fn path_array_recipe(e: &Element) -> Option<PathArrayRecipe> {
     (v.get("kind")?.as_str()? == RECIPE).then(|| serde::Deserialize::deserialize(v).ok())?
 }
 
-fn find(store: &Store, guid: &str) -> Option<ElementId> {
-    store.find_by_guid(&GlobalId::parse(guid)?)
-}
-
-/// A path as points in plan, with which points are corners, and the host's top for host edges.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PathGeometry {
-    pub points: Vec<[f64; 2]>,
-    pub corner: Vec<bool>,
-    pub closed: bool,
-    pub host_top: Option<f64>,
-}
-
-fn smooth(points: Vec<[f64; 2]>) -> PathGeometry {
-    let n = points.len();
-    PathGeometry {
-        corner: (0..n).map(|i| i == 0 || i + 1 == n).collect(),
-        points,
-        closed: false,
-        host_top: None,
-    }
-}
-
-/// The path as it is now.
-pub fn path_geometry(store: &Store, spec: &PathSpec) -> Result<PathGeometry> {
-    let bad = |m: &str| Error::new("array.bad_path", m.to_owned());
-    let g = match spec {
-        PathSpec::Drawn {
-            points,
-            shape,
-            closed,
-        } => match shape {
-            Shape::Polyline => {
-                if points.len() < 2 {
-                    return Err(bad("a path needs two points or more"));
-                }
-                PathGeometry {
-                    corner: vec![true; points.len()],
-                    points: points.clone(),
-                    closed: *closed && points.len() >= 3,
-                    host_top: None,
-                }
-            }
-            Shape::Arc => {
-                let [a, m, b] = points.as_slice() else {
-                    return Err(bad("an arc is three points: start, a point on it, end"));
-                };
-                let p = crate::walls::curved::path(Line { start: *a, end: *b }, &[*m])
-                    .ok_or_else(|| bad("the arc's points are in line"))?;
-                smooth(p.points)
-            }
-            Shape::Spline => {
-                if points.len() < 2 {
-                    return Err(bad("a spline needs two points or more"));
-                }
-                let line = Line {
-                    start: points[0],
-                    end: *points.last().expect("two"),
-                };
-                let inner = &points[1..points.len() - 1];
-                match crate::walls::curved::path(line, inner) {
-                    Some(p) => smooth(p.points),
-                    None => smooth(points.clone()),
-                }
-            }
-        },
-        PathSpec::Element { element } => {
-            let e = find(store, element)
-                .and_then(|id| store.get(id))
-                .ok_or_else(|| bad("the path's element no longer exists"))?;
-            if let Some(r) = crate::walls::wall_recipe(e) {
-                match crate::walls::curved::path_of(&r) {
-                    Some(p) => smooth(p.points),
-                    None => smooth(vec![r.curve.start, r.curve.end]),
-                }
-            } else if let Some(g) = crate::grids::grid_data(e) {
-                smooth(vec![g.curve.start, g.curve.end])
-            } else {
-                return Err(bad("a path element is a wall or a grid line"));
-            }
-        }
-        PathSpec::HostEdges { element, r#loop } => {
-            let e = find(store, element)
-                .and_then(|id| store.get(id))
-                .ok_or_else(|| bad("the path's host no longer exists"))?;
-            let sketch = crate::sketch::sketch_of(e)
-                .ok_or_else(|| bad("the host has no boundary to follow"))?;
-            let rings = crate::sketch::rings(store, &sketch);
-            let (points, keys) = rings
-                .get(*r#loop)
-                .cloned()
-                .ok_or_else(|| bad("the host has no such boundary loop"))?;
-            // A corner where a curve starts; points along a curved edge are not corners.
-            let n = keys.len();
-            let corner = (0..n).map(|i| keys[i] != keys[(i + n - 1) % n]).collect();
-            let host_top = crate::floors::regenerate(store, e).ok().map(|g| g.top);
-            PathGeometry {
-                points,
-                corner,
-                closed: true,
-                host_top,
-            }
-        }
-    };
-    Ok(g)
-}
-
 /// One generated copy.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Member {
@@ -361,253 +128,19 @@ pub struct Member {
     pub r#type: String,
 }
 
-/// Distances along a run of length `len` for one distribution.
-fn spaced(
-    len: f64,
-    mode: Mode,
-    value: f64,
-    justify: Justify,
-    closed: bool,
-    ends: (bool, bool),
-) -> Result<Vec<f64>> {
-    let eps = 1e-9;
-    let bad = |m: String| Error::new("array.bad_distribution", m);
-    if len <= eps {
-        return Ok(if ends.0 || ends.1 {
-            vec![0.0]
-        } else {
-            Vec::new()
-        });
-    }
-    let even = |spaces: usize| -> Vec<f64> {
-        let d = len / spaces as f64;
-        let mut v: Vec<f64> = (0..=spaces).map(|i| i as f64 * d).collect();
-        if closed {
-            v.pop();
-        }
-        v
-    };
-    let mut out = match mode {
-        Mode::Number => {
-            let n = value.round();
-            if n.is_nan() || n < 1.0 {
-                return Err(bad("the number of copies is at least 1".into()));
-            }
-            let n = n as usize;
-            if closed {
-                return Ok((0..n).map(|i| i as f64 * len / n as f64).collect());
-            }
-            // The count includes the ends that are included.
-            let inner = n as isize - ends.0 as isize - ends.1 as isize;
-            if inner < 0 {
-                return Ok(if ends.0 { vec![0.0] } else { vec![len] });
-            }
-            let spaces = inner as usize + 1;
-            let d = len / spaces as f64;
-            let mut v = Vec::new();
-            if ends.0 {
-                v.push(0.0);
-            }
-            v.extend((1..spaces).map(|i| i as f64 * d));
-            if ends.1 {
-                v.push(len);
-            }
-            return Ok(v);
-        }
-        Mode::Fixed => {
-            if value.is_nan() || value <= eps {
-                return Err(bad("the distance must be above zero".into()));
-            }
-            let k = (len / value + eps).floor() as usize;
-            let rem = len - k as f64 * value;
-            let start = match justify {
-                Justify::Start => 0.0,
-                Justify::End => rem,
-                Justify::Centre => rem / 2.0,
-            };
-            let count = if closed { k.max(1) } else { k + 1 };
-            (0..count)
-                .map(|i| start + i as f64 * value)
-                .collect::<Vec<_>>()
-        }
-        Mode::Max => {
-            if value.is_nan() || value <= eps {
-                return Err(bad("the spacing must be above zero".into()));
-            }
-            even(((len / value) - eps).ceil().max(1.0) as usize)
-        }
-        Mode::Min => {
-            if value.is_nan() || value <= eps {
-                return Err(bad("the spacing must be above zero".into()));
-            }
-            even(((len / value) + eps).floor().max(1.0) as usize)
-        }
-    };
-    if !closed {
-        out.retain(|d| (ends.0 || *d > eps) && (ends.1 || *d < len - eps));
-    }
-    Ok(out)
-}
-
-/// Lengths along a polyline.
-fn cumulative(points: &[[f64; 2]]) -> Vec<f64> {
-    let mut along = vec![0.0];
-    for w in points.windows(2) {
-        along.push(along.last().expect("one") + (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]));
-    }
-    along
-}
-
-/// The point and unit tangent at distance `s` along a polyline (at a vertex, the bisector).
-fn at(points: &[[f64; 2]], along: &[f64], s: f64, closed: bool) -> ([f64; 2], [f64; 2]) {
-    let n = points.len() - 1;
-    let i = along[1..]
-        .iter()
-        .position(|a| *a >= s - 1e-9)
-        .unwrap_or(n - 1)
-        .min(n - 1);
-    let dir = |k: usize| {
-        let (a, b) = (points[k], points[k + 1]);
-        let l = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-12);
-        [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
-    };
-    let seg = (along[i + 1] - along[i]).max(1e-12);
-    let t = ((s - along[i]) / seg).clamp(0.0, 1.0);
-    let p = [
-        points[i][0] + (points[i + 1][0] - points[i][0]) * t,
-        points[i][1] + (points[i + 1][1] - points[i][1]) * t,
-    ];
-    let mut d = dir(i);
-    // At a vertex between two segments, the bisector of their directions; on a closed path the
-    // start (and end) is such a vertex too, between the last segment and the first.
-    if t > 1.0 - 1e-9 && (i + 1 < n || closed) {
-        let e = dir(if i + 1 < n { i + 1 } else { 0 });
-        d = [d[0] + e[0], d[1] + e[1]];
-    } else if t < 1e-9 && (i > 0 || closed) {
-        let e = dir(if i > 0 { i - 1 } else { n - 1 });
-        d = [d[0] + e[0], d[1] + e[1]];
-    }
-    let l = d[0].hypot(d[1]).max(1e-12);
-    (p, [d[0] / l, d[1] / l])
-}
-
-/// SplitMix64: a small, stable random number per (seed, index, stream).
-fn random(seed: u64, index: usize, stream: u64) -> f64 {
-    let mut z = seed
-        .wrapping_add((index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15))
-        .wrapping_add(stream.wrapping_mul(0xD1B5_4A32_D192_ED03));
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^= z >> 31;
-    (z >> 11) as f64 / (1u64 << 53) as f64
-}
-
 /// The array's copies as it is now (excluded ones left out).
 pub fn members(store: &Store, r: &PathArrayRecipe) -> Result<Vec<Member>> {
     if r.sources.is_empty() {
         return Err(Error::new("array.no_source", "the array has no component"));
     }
     let g = path_geometry(store, &r.path)?;
-    let mut pts = g.points.clone();
-    if g.closed {
-        pts.push(pts[0]);
-    }
-    let along = cumulative(&pts);
-    let total = *along.last().expect("points");
-    // Distances along the whole path.
-    let mut dist: Vec<f64> = Vec::new();
-    let value_for = |side: usize| -> f64 {
-        if r.distribution.mode == Mode::Number && !r.distribution.counts.is_empty() {
-            r.distribution.counts[side % r.distribution.counts.len()] as f64
-        } else {
-            r.distribution.value
-        }
-    };
-    let (s0, s1) = if g.closed {
-        (0.0, total)
-    } else {
-        (r.start_inset.max(0.0), total - r.end_inset.max(0.0))
-    };
-    if s1 < s0 {
-        return Err(Error::new(
-            "array.bad_path",
-            "the insets are longer than the path",
-        ));
-    }
-    match r.corners {
-        Corners::Through => {
-            let ends = (r.include_start, r.include_end);
-            for d in spaced(
-                s1 - s0,
-                r.distribution.mode,
-                value_for(0),
-                r.distribution.justify,
-                g.closed,
-                ends,
-            )? {
-                dist.push(s0 + d);
-            }
-        }
-        Corners::EveryCorner | Corners::Skip => {
-            // Runs between corners.
-            let mut marks: Vec<f64> = (0..g.points.len())
-                .filter(|i| g.corner[*i])
-                .map(|i| along[i])
-                .filter(|a| *a >= s0 - 1e-9 && *a <= s1 + 1e-9)
-                .collect();
-            if g.closed {
-                if marks.is_empty() {
-                    marks.push(0.0);
-                }
-                marks.push(marks[0] + total);
-            } else {
-                if marks.first().is_none_or(|m| *m > s0 + 1e-9) {
-                    marks.insert(0, s0);
-                }
-                if marks.last().is_none_or(|m| *m < s1 - 1e-9) {
-                    marks.push(s1);
-                }
-            }
-            let runs = marks.len() - 1;
-            for k in 0..runs {
-                let (a, b) = (marks[k], marks[k + 1]);
-                let first = k == 0;
-                let last = k + 1 == runs;
-                let corner_mode = r.corners == Corners::EveryCorner;
-                // Each corner is placed once: by the run it starts.
-                let start_in = if !g.closed && first {
-                    r.include_start
-                } else {
-                    corner_mode
-                };
-                let end_in = if !g.closed && last {
-                    r.include_end
-                } else {
-                    false
-                };
-                // For counting, a run's count includes both its corners in Every Corner mode.
-                let ends_for_count = (
-                    corner_mode || (!g.closed && first && r.include_start),
-                    corner_mode || (!g.closed && last && r.include_end),
-                );
-                let mut ds = spaced(
-                    b - a,
-                    r.distribution.mode,
-                    value_for(k),
-                    r.distribution.justify,
-                    false,
-                    ends_for_count,
-                )?;
-                if ends_for_count.0 && !start_in {
-                    ds.retain(|d| *d > 1e-9);
-                }
-                if ends_for_count.1 && !end_in {
-                    ds.retain(|d| *d < b - a - 1e-9);
-                }
-                dist.extend(ds.into_iter().map(|d| (a + d) % (total + 1e-12)));
-            }
-        }
-    }
+    let run = duplication::Run::new(&g);
+    let dist = run.distances(
+        &r.distribution,
+        (r.include_start, r.include_end),
+        (r.start_inset, r.end_inset),
+        r.corners,
+    )?;
     if dist.len() > MAX_MEMBERS {
         return Err(Error::new(
             "array.too_many",
@@ -629,7 +162,7 @@ pub fn members(store: &Store, r: &PathArrayRecipe) -> Result<Vec<Member>> {
         if r.excluded.contains(&index) {
             continue;
         }
-        let (mut p, t) = at(&pts, &along, d, g.closed);
+        let (mut p, t) = run.at(d);
         let right = [t[1], -t[0]];
         let outward = if ccw { right } else { [-right[0], -right[1]] };
         let base = match r.orientation {
@@ -734,25 +267,6 @@ pub struct SourceArg {
     pub weight: f64,
 }
 
-/// A path to follow.
-#[derive(Debug, Clone, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct PathArg {
-    /// Drawn points (with `shape` and `closed`) …
-    #[serde(default)]
-    pub points: Vec<[f64; 2]>,
-    #[serde(default)]
-    pub shape: Shape,
-    #[serde(default)]
-    pub closed: bool,
-    /// … or a wall or grid line to follow …
-    pub element: Option<ElementRef>,
-    /// … or a floor, ceiling or deck whose edges to follow (`loop`: which boundary).
-    pub host_edges: Option<ElementRef>,
-    #[serde(default)]
-    pub r#loop: usize,
-}
-
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AlongPathParams {
@@ -829,27 +343,6 @@ fn resolve_sources(
             })
         })
         .collect()
-}
-
-fn path_spec(store: &Store, p: &PathArg) -> Result<PathSpec> {
-    match (&p.element, &p.host_edges, p.points.is_empty()) {
-        (Some(e), None, true) => Ok(PathSpec::Element {
-            element: guid_of(store, e, "path element")?,
-        }),
-        (None, Some(h), true) => Ok(PathSpec::HostEdges {
-            element: guid_of(store, h, "host")?,
-            r#loop: p.r#loop,
-        }),
-        (None, None, false) => Ok(PathSpec::Drawn {
-            points: p.points.clone(),
-            shape: p.shape,
-            closed: p.closed,
-        }),
-        _ => Err(Error::new(
-            "array.bad_path",
-            "give the path as points, an element, or host_edges (one of them)",
-        )),
-    }
 }
 
 fn write(txn: &mut crate::txn::Transaction<'_>, id: ElementId, r: &PathArrayRecipe) -> Result<()> {
@@ -1106,6 +599,7 @@ pub(crate) fn transform(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::duplication::spaced;
 
     #[test]
     fn spacing_modes() {
